@@ -39,6 +39,8 @@ import {
   shareUrl,
   saveCover,
   isUsableCoverUrl,
+  fetchEnrichmentSummary,
+  EnrichmentSummary,
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
@@ -416,6 +418,13 @@ export default function SettingsScreen() {
     setArtState('done');
   };
 
+  // ── Album details (background enrich-records job) ─────────────────
+  const [details, setDetails] = useState<EnrichmentSummary | null>(null);
+  useEffect(() => {
+    if (!records.length) return;
+    fetchEnrichmentSummary(records).then(setDetails).catch(() => {});
+  }, [records]);
+
   const missingArtCount = records.filter((r) => !isUsableCoverUrl(r.album_art_url)).length;
   const isRefreshing = artState === 'running';
 
@@ -683,6 +692,55 @@ export default function SettingsScreen() {
         <Text style={styles.sectionFooter}>
           Fetches artwork from Discogs for records missing art, or replaces all existing art. Lookups are paced to stay within Discogs' limits, about one album every 1–3 seconds. Covers are saved to Vinyly's own storage automatically.
         </Text>
+
+        {/* ── Album details section ── */}
+        {details ? (
+          <>
+            <Text style={styles.sectionLabel}>ALBUM DETAILS</Text>
+            <View style={styles.section}>
+              <View style={styles.sectionRow}>
+                <Ionicons name="sparkles-outline" size={20} color="#34C759" style={styles.rowIcon} />
+                <Text style={styles.sectionRowText}>
+                  {details.filled} {details.filled === 1 ? 'album' : 'albums'} filled in automatically
+                </Text>
+              </View>
+              {details.suggested > 0 ? (
+                <>
+                  <View style={styles.sectionDivider} />
+                  <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/review' as never)} activeOpacity={0.7}>
+                    <Ionicons name="help-circle-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+                    <Text style={styles.sectionRowText}>
+                      Review {details.suggested} {details.suggested === 1 ? 'suggestion' : 'suggestions'}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+                  </TouchableOpacity>
+                </>
+              ) : null}
+              {details.pending > 0 ? (
+                <>
+                  <View style={styles.sectionDivider} />
+                  <View style={styles.sectionRow}>
+                    <Ionicons name="time-outline" size={20} color="#8E8E93" style={styles.rowIcon} />
+                    <Text style={styles.sectionRowText}>Still checking {details.pending} {details.pending === 1 ? 'album' : 'albums'}</Text>
+                  </View>
+                </>
+              ) : null}
+              {details.noMatch > 0 ? (
+                <>
+                  <View style={styles.sectionDivider} />
+                  <View style={styles.sectionRow}>
+                    <Ionicons name="remove-circle-outline" size={20} color="#8E8E93" style={styles.rowIcon} />
+                    <Text style={styles.sectionRowText}>{details.noMatch} couldn't be matched</Text>
+                  </View>
+                </>
+              ) : null}
+            </View>
+            <Text style={styles.sectionFooter}>
+              Vinyly fills in missing years, labels, genres and covers in the background from Discogs and
+              MusicBrainz, a few albums a minute. It only fills empty details — nothing you've entered is changed.
+            </Text>
+          </>
+        ) : null}
 
         {/* ── Account section ── */}
         <Text style={styles.sectionLabel}>ACCOUNT USERNAME</Text>

@@ -135,3 +135,38 @@ $$);
 -- MusicBrainz fallback and tracklists (Nov 2026)
 alter table public.records add column if not exists musicbrainz_id text;  -- release-group id
 alter table public.records add column if not exists tracklist jsonb;      -- [{position,title,duration}], [] = none found
+
+-- ── Fill in missing details (Nov 2026) ──
+create table if not exists public.record_enrichment (
+  record_id  uuid primary key references public.records(id) on delete cascade,
+  status     text not null check (status in ('filled', 'suggested', 'accepted', 'dismissed', 'no_match', 'error')),
+  source     text,
+  filled     text[],
+  suggestion jsonb,
+  tries      int not null default 0,
+  last_error text,
+  checked_at timestamptz not null default now()
+);
+create index if not exists record_enrichment_status_idx on public.record_enrichment (status);
+alter table public.record_enrichment enable row level security;
+create policy "read own enrichment" on public.record_enrichment for select
+  using (exists (select 1 from public.records r where r.id = record_id and r.user_id = auth.uid()));
+create policy "decide own suggestions" on public.record_enrichment for update
+  using (exists (select 1 from public.records r where r.id = record_id and r.user_id = auth.uid()))
+  with check (status in ('accepted', 'dismissed'));
+
+-- Discogs token for server-side lookups lives in Vault (secret 'discogs_token').
+create or replace function public.get_discogs_token()
+returns text language sql security definer set search_path = '' as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'discogs_token';
+$$;
+revoke all on function public.get_discogs_token() from public, anon, authenticated;
+grant execute on function public.get_discogs_token() to service_role;
+
+select cron.schedule('enrich-records', '* * * * *', $$
+  select net.http_post(
+    url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/enrich-records',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+    body := '{}'::jsonb, timeout_milliseconds := 150000);
+$$);
