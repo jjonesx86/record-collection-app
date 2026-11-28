@@ -50,6 +50,7 @@ import {
 import { VinylRecord } from '../src/types';
 import { Thumb } from '../src/components/Thumb';
 import { BuyLinks } from '../src/components/BuyLinks';
+import { FlipCover } from '../src/components/FlipCover';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -327,7 +328,7 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
               <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
                 <Ionicons name="close" size={22} color="#fff" />
               </TouchableOpacity>
-              <AlbumArtImage uri={record.album_art_url} size={art} style={styles.sheetArt} />
+              <FlipCover uri={record.album_art_url} size={art} style={styles.sheetArt} tracks={tracks} loading={tracks === null} />
               {record.is_wishlist ? (
                 <View style={styles.wishBadge}>
                   <Ionicons name="gift" size={13} color="#1a1a2e" />

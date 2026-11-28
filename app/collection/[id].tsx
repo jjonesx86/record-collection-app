@@ -24,6 +24,7 @@ import { findAlbumArt, findTracklist } from '../../src/services/albumLookup';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
 import { BuyLinks } from '../../src/components/BuyLinks';
 import { HeroGlow } from '../../src/components/HeroGlow';
+import { FlipCover } from '../../src/components/FlipCover';
 import { colors, column, radius, space, type, webHover } from '../../src/theme';
 import { Track } from '../../src/types';
 
@@ -327,7 +328,14 @@ export default function RecordDetailScreen() {
         <View style={styles.hero}>
           <HeroGlow uri={record.album_art_url} />
           <View style={[styles.coverShadow, { width: coverSize, height: coverSize }]}>
-            <AlbumArtImage uri={record.album_art_url} size={coverSize} style={styles.cover} />
+            <FlipCover
+              uri={record.album_art_url}
+              size={coverSize}
+              tracks={record.tracklist}
+              loading={loadingTracks}
+              onFind={handleRefreshTracks}
+              message={trackMessage}
+            />
           </View>
           {busy ? <Text style={styles.heroStatus}>{refreshingArt ? 'Fetching album art…' : 'Uploading photo…'}</Text> : null}
         </View>
