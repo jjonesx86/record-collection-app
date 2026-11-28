@@ -194,12 +194,14 @@ the ones that matter.
   via RPC `get_discogs_token` (rotate with `vault.update_secret`).
 - Confident = linked `discogs_id`, or Discogs/MusicBrainz result with exactly
   the same artist + title after normalising (accents, case, punctuation,
-  "The", "&") → **fills EMPTY fields only**, never overwrites. Year and label
-  come from the album's ORIGINAL release (Discogs master → main_release):
-  individual pressings often have no year or list a publisher as the label,
-  and search results' `label` lists every company on the release. "Not On
-  Label (…)" is stored as "Self-released". Year falls back to MusicBrainz
-  first-release-date. Close-but-not-exact → `record_enrichment` row with
+  "The", "&") → **fills EMPTY fields only**, never overwrites. Year = the
+  album's original year (Discogs master; else MusicBrainz first-release-date).
+  Label = the matched pressing's own `labels[0]` (the family owns mostly US
+  pressings; UK originals have different labels). Only if that pressing has
+  no year or no label is the master's main_release label used instead.
+  Never use search results' `label` field — it lists every company on the
+  release (publishers, plants). Bootlegs ("Unofficial Release" format) are
+  skipped. "Not On Label (…)" is stored as "Self-released". Close-but-not-exact → `record_enrichment` row with
   `status = 'suggested'` and a `suggestion`; owners accept/skip in
   `app/review.tsx` (RLS lets owners set only 'accepted'/'dismissed').
 - Suggestions: close matches only; one title inside another counts only for
