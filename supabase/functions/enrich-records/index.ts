@@ -122,19 +122,21 @@ const DETAIL_KEYS = ['year', 'label', 'genre', 'album_art_url'] as const;
 const hasDetail = (f: Fields) => DETAIL_KEYS.some((k) => f[k] != null);
 
 /**
- * Original year and label, from the album's master and its main (original)
- * release. Individual pressings on Discogs often have incomplete data (no
- * year, a publisher listed as the label), so the original release is the most
- * reliable source. Falls back to the pressing's own year/label.
+ * Year = the album's ORIGINAL year (Discogs master). Label = the pressing's own
+ * record label (the family mostly owns US pressings, whose label often differs
+ * from the UK original). Only when the pressing's data is incomplete (no label,
+ * or no year — e.g. a Houses of the Holy entry listing only its publisher) is
+ * the label taken from the master's main (original) release instead.
  */
 // deno-lint-ignore no-explicit-any
 async function original(masterId: any, fallback: { year?: number; label?: string }): Promise<{ year?: number; label?: string }> {
+  const pressingComplete = !!(fallback.year && fallback.year > 0 && cleanLabel(fallback.label));
   let year = fallback.year && fallback.year > 0 ? fallback.year : undefined;
   let label = cleanLabel(fallback.label);
   if (masterId) {
     const master = await discogs<{ year?: number; main_release?: number }>(`/masters/${masterId}`);
     if (master?.year) year = master.year;
-    if (master?.main_release) {
+    if (master?.main_release && !pressingComplete) {
       const main = await discogs<{ labels?: { name: string }[] }>(`/releases/${master.main_release}`);
       label = cleanLabel(main?.labels?.[0]?.name) ?? label;
     }
@@ -180,20 +182,23 @@ async function searchDiscogs(rec: Rec): Promise<{ exact?: Candidate; close?: Can
     q.set('release_title', bare);
     data = await discogs(`/database/search?${q}&format=Vinyl`);
   }
-  const results = data?.results ?? [];
+  // Skip bootlegs ("Unofficial Release"): their labels and years are unreliable.
+  const all = data?.results ?? [];
+  const official = all.filter((r) => !(r.format ?? []).includes('Unofficial Release'));
+  const results = official.length ? official : all;
   // US pressings first, like the app.
   results.sort((a, b) => Number(b.country === 'US') - Number(a.country === 'US'));
   // deno-lint-ignore no-explicit-any
   const toCandidate = async (r: any): Promise<Candidate> => {
     const { artist, title } = splitTitle(r);
     // Search results list every company on the release (publishers, pressing
-    // plants…) under `label`, in no useful order — so the label comes from the
-    // original release (see original()), or this release's own `labels`.
+    // plants…) under `label`, in no useful order — so read the pressing's own
+    // `labels` (see original() for when the original release is used instead).
     // deno-lint-ignore no-explicit-any
-    const rel = r.master_id ? null : await discogs<any>(`/releases/${r.id}`);
+    const rel = await discogs<any>(`/releases/${r.id}`);
     const orig = await original(r.master_id, {
-      year: r.year ? parseInt(r.year, 10) : undefined,
-      label: rel?.labels?.[0]?.name || r.label?.[0],
+      year: rel?.year || (r.year ? parseInt(r.year, 10) : undefined),
+      label: rel?.labels?.[0]?.name,
     });
     return {
       source: 'discogs',
