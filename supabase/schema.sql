@@ -92,3 +92,9 @@ create policy "public read profiles" on user_profiles for select to anon using (
 -- ── Nov 2026 ──
 -- Hidden profiles (the automated test account) are left off the social/Explore list.
 alter table user_profiles add column if not exists hidden boolean not null default false;
+
+-- Album covers copied into our own storage by the cache-cover edge function.
+-- Public read; no user write policies (only the function, as service role, writes).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('album-covers', 'album-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;

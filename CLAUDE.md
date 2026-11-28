@@ -15,7 +15,9 @@ stable — ask before deleting it.
 ## Stack
 
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
-- **Supabase**: auth, Postgres, storage (`profile-images` bucket), one edge function
+- **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
+  `album-covers` buckets), edge functions `sms-lookup` and `cache-cover`.
+  Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
 - **Discogs API** for album lookup (`src/services/discogs.ts`)
 - **@zxing/browser** for barcode scanning on web (`app/(tabs)/add/scan.web.tsx`)
@@ -81,6 +83,8 @@ supabase/
   schema.sql            reference schema (run manually in SQL Editor; may lag the live DB)
   migrate_to_multiuser.sql, delete_test_user.sql
   functions/sms-lookup/ edge function: answers "do we have X by Y" texts
+  functions/cache-cover/ edge function: copies a cover image into the album-covers bucket
+                        (deploy with the Supabase connector's deploy_edge_function)
 ```
 
 Platform-specific files use the `.web.tsx` / `.web.ts` suffix; on web, those are
@@ -118,9 +122,29 @@ the ones that matter.
 - Run `scripts/e2e/real-supabase.js` (instructions at its top) after changes to
   sharing, stats, login or the social page. It ends with the test account's
   sharing turned off.
-- The `record-collection-app` cloud environment allows `ppbwntqurqzibrbtmvvb.supabase.co`
-  and `vinyly.ai`, so Playwright can run the built site against real Supabase.
+- The `record-collection-app` cloud environment allows `ppbwntqurqzibrbtmvvb.supabase.co`,
+  `api.discogs.com`, `i.discogs.com` and `vinyly.ai`, so Playwright can run the built site against real Supabase.
   Node's `fetch` ignores the proxy; use curl or the browser.
+
+## Discogs and album covers
+
+- `src/services/discogs.ts` sends every Discogs request through one queue:
+  ≥1.1 s apart, ≤50 per 60 s, 429 → pause all + backoff retry, in-memory cache.
+  Discogs allows 60/min per IP, and browsers can't read its rate-limit headers
+  (not CORS-exposed), so the client must pace itself. Never add parallel or
+  speculative Discogs calls (the old code burst 18 requests per search).
+  On web the token goes in the `token` query param (no custom headers → no
+  CORS preflight). Bulk loops need no sleeps; the queue paces them.
+- Covers live in our `album-covers` bucket, not on i.discogs.com. Use
+  `saveCover(recordId, sourceUrl)` from `supabase.ts` whenever a record gets
+  art; it calls the `cache-cover` function (owner-checked, image-host
+  allowlist) and falls back to saving the source URL if copying fails. The
+  browser can't copy images itself: i.discogs.com sends no CORS headers.
+- `isUsableCoverUrl()` — CSV imports left some `album_art_url = '#NAME?'`;
+  treat anything not starting with https:// as missing.
+- Deleting a record does not delete its stored cover file (small orphan files).
+- The Discogs token ships in the web bundle and is in `.env.example` in this
+  public repo — treat it as public; rotate it if abused.
 
 ## Gotchas
 
