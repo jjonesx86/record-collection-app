@@ -21,7 +21,8 @@ const text = async p => (await p.innerText('body')).replace(/\s+/g, ' ');
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const p = await ctx.newPage(); p.writes = [];
     p.on('pageerror', e => results.push('PAGEERROR ' + e.message.slice(0, 90)));
-    p.on('request', r => { if (r.url().includes('supabase.co/rest') && r.method() !== 'GET') p.writes.push(r.method() + ' ' + new URL(r.url()).pathname + ' ' + (r.postData() ?? '')); });
+    // RPCs are read-only functions called with POST; they aren't writes.
+    p.on('request', r => { if (r.url().includes('supabase.co/rest') && !r.url().includes('/rest/v1/rpc/') && r.method() !== 'GET') p.writes.push(r.method() + ' ' + new URL(r.url()).pathname + ' ' + (r.postData() ?? '')); });
     return p;
   };
 

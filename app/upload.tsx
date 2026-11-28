@@ -44,6 +44,7 @@ import {
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
+import { thumbUrl } from '../src/services/images';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
 type ArtState = 'idle' | 'running' | 'done';
@@ -86,27 +87,43 @@ export default function SettingsScreen() {
   const [shareLoaded, setShareLoaded] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [shareStatus, setShareStatus] = useState<{ text: string; isError: boolean } | null>(null);
+  // What the switch shows. Flips the moment it's tapped; saving happens after
+  // (and flips it back if that fails).
+  const [sharingOn, setSharingOn] = useState(false);
+  const cachedSlug = useCollectionStore((s) => s.shareSlug);
+  const setCachedSlug = useCollectionStore((s) => s.setShareSlug);
+
+  const applySlug = (slug: string | null) => {
+    setSavedSlug(slug);
+    setSharingOn(!!slug);
+    setSlugInput(slug ?? '');
+    setCachedSlug(slug);
+  };
 
   useEffect(() => {
+    // Last known value first (saved in this browser), so a refresh doesn't
+    // flash "off"; then confirm with the database. In an effect, not the
+    // initial state: the page is pre-rendered without it.
+    if (cachedSlug !== undefined) {
+      applySlug(cachedSlug);
+      setShareLoaded(true);
+    }
     fetchMyShareSlug()
-      .then((slug) => {
-        setSavedSlug(slug);
-        setSlugInput(slug ?? '');
-      })
+      .then(applySlug)
       .catch(() => {})
       .finally(() => setShareLoaded(true));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveSlug = async (slug: string | null, successText: string) => {
     setShareBusy(true);
     setShareStatus(null);
     try {
       await updateShareSlug(slug);
-      setSavedSlug(slug);
-      if (slug) setSlugInput(slug);
+      applySlug(slug);
       setShareStatus({ text: successText, isError: false });
       return true;
     } catch (e) {
+      setSharingOn(!!savedSlug); // undo the optimistic flip
       setShareStatus({ text: e instanceof Error ? e.message : 'Could not update sharing.', isError: true });
       return false;
     } finally {
@@ -115,6 +132,8 @@ export default function SettingsScreen() {
   };
 
   const handleToggleSharing = async (enabled: boolean) => {
+    if (shareBusy) return;
+    setSharingOn(enabled);
     if (!enabled) {
       await saveSlug(null, 'Sharing is off. Your collection is now private.');
       return;
@@ -510,7 +529,7 @@ export default function SettingsScreen() {
           <View style={styles.profileRow}>
             <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
               {profileImageUri ? (
-                <Image source={{ uri: profileImageUri }} style={styles.profileImage} />
+                <Image source={{ uri: thumbUrl(profileImageUri, 72) ?? profileImageUri }} style={styles.profileImage} />
               ) : (
                 <View style={styles.profilePlaceholder}>
                   <Ionicons name="person-outline" size={36} color="#888" />
@@ -562,14 +581,20 @@ export default function SettingsScreen() {
           <View style={styles.sectionRow}>
             <Ionicons name="globe-outline" size={20} color="#007AFF" style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Share my collection</Text>
-            <Switch
-              value={!!savedSlug}
+            {shareBusy || !shareLoaded ? <ActivityIndicator size="small" color="#8E8E93" style={{ marginRight: 8 }} /> : null}
+            {/* Hidden until the real state is known: the pre-rendered page can't know it. */}
+            {shareLoaded ? <Switch
+              value={sharingOn}
               onValueChange={handleToggleSharing}
-              disabled={!shareLoaded || shareBusy}
-            />
+              disabled={!shareLoaded}
+              trackColor={{ false: '#D1D1D6', true: '#34C759' }}
+              thumbColor="#FFFFFF"
+              {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
+              accessibilityLabel="Share my collection"
+            /> : null}
           </View>
 
-          {savedSlug ? (
+          {sharingOn && savedSlug ? (
             <>
               <View style={styles.sectionDivider} />
               <View style={styles.fieldRow}>

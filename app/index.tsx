@@ -111,13 +111,13 @@ export default function SplashScreen() {
         <Text style={styles.appName}>Vinyly</Text>
         {isWeb ? (
           <Image
-            source={require('../assets/icon.png')}
+            source={require('../assets/logo-web.jpg')}
             style={styles.logo}
             resizeMode="contain"
           />
         ) : (
           <Animated.Image
-            source={require('../assets/icon.png')}
+            source={require('../assets/logo-web.jpg')}
             style={[styles.logo, { transform: [{ scale: logoScale }] }]}
             resizeMode="contain"
           />

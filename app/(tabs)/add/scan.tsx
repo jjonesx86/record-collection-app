@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
-import { Alert, ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { CameraView } from 'expo-camera';
+import { Alert, ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +7,12 @@ import { useCamera } from '../../../src/hooks/useCamera';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
 import { useCollectionStore } from '../../../src/store/collectionStore';
 import { DiscogsResult } from '../../../src/types';
+
+// Native only (the web screen is scan.web.tsx). Expo Router still bundles this
+// file on web, and importing expo-camera there starts a QR-scanner worker that
+// downloads jsQR from a CDN on every page load, so only load it off web.
+const CameraView: typeof import('expo-camera').CameraView =
+  Platform.OS === 'web' ? (null as never) : require('expo-camera').CameraView;
 
 type Params = {
   destination?: 'collection' | 'wishlist';

@@ -13,6 +13,8 @@ export interface CollectionState {
   profileImageUri: string | null;
   /** Grid or list on the Collection screen (remembered across visits). */
   viewMode: ViewMode;
+  /** Last known share link name (null = private, undefined = not known yet). */
+  shareSlug?: string | null;
 
   setRecords: (records: VinylRecord[]) => void;
   addRecord: (record: VinylRecord) => void;
@@ -24,6 +26,7 @@ export interface CollectionState {
   setCollectionName: (name: string) => void;
   setProfileImageUri: (uri: string | null) => void;
   setViewMode: (mode: ViewMode) => void;
+  setShareSlug: (slug: string | null) => void;
   clearAll: () => void;
 
   hasDuplicate: (artist: string, album: string, excludeId?: string) => boolean;
@@ -67,6 +70,7 @@ export const useCollectionStore = create<CollectionState>()(
       setCollectionName: (collectionName) => set({ collectionName }),
       setProfileImageUri: (profileImageUri) => set({ profileImageUri }),
       setViewMode: (viewMode) => set({ viewMode }),
+      setShareSlug: (shareSlug) => set({ shareSlug }),
 
       clearAll: () =>
         set({
@@ -74,6 +78,7 @@ export const useCollectionStore = create<CollectionState>()(
           lastFetched: null,
           collectionName: 'My Record Collection',
           profileImageUri: null,
+          shareSlug: undefined,
         }),
 
       hasDuplicate: (artist, album, excludeId) => {
@@ -112,6 +117,7 @@ export const useCollectionStore = create<CollectionState>()(
         collectionName: state.collectionName,
         profileImageUri: state.profileImageUri,
         viewMode: state.viewMode,
+        shareSlug: state.shareSlug,
       }),
       // Also clears isLoading/error from copies saved by older versions.
       merge: (persisted, current) => ({
