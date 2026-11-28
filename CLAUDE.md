@@ -330,6 +330,14 @@ the ones that matter.
   glyphs; without it every page with an icon threw hydration error #418. Use
   only Ionicons, or register any other icon font there too. (A dev-only
   warning about the header title's maxWidth remains; it's harmless.)
+- `app/+html.tsx` is the HTML shell of every page (Expo's default plus:
+  apple-touch-icon / manifest / favicon from `public/`, theme colour, and
+  `viewport-fit=cover` + `black-translucent` status bar so a saved home-screen
+  web app gets safe-area padding — headers below the notch, tab bar above the
+  home indicator). Keep `ScrollViewStyleReset` in it. Screens without a stack
+  header must use `SafeAreaView` (top edge) to stay clear of the notch.
+  Icons in `public/` are made from `assets/icon.png`; phones cache home-screen
+  icons, so after changing them remove and re-add the bookmark.
 - Supabase's built-in email only reaches org members and is heavily rate
   limited; real users need custom SMTP configured.
 
