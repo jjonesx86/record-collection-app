@@ -549,7 +549,7 @@ const styles = StyleSheet.create({
   },
   artRefreshText: { fontSize: 13, color: '#007AFF' },
   artButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  buyLinks: { alignSelf: 'stretch', marginTop: -2, marginBottom: 16 },
+  buyLinks: { marginTop: -6, marginBottom: 14 },
   trackRefreshBtn: { alignSelf: 'center', marginTop: 12, marginBottom: 8 },
   artMessage: { fontSize: 13, color: '#34C759', textAlign: 'center' },
   artMessageError: { color: '#FF3B30' },

@@ -220,11 +220,12 @@ the ones that matter.
 
 ## Where to buy (wish lists)
 
-- Wish-list albums show "Where to buy" buttons (`src/components/BuyLinks.tsx`,
+- Wish-list albums show a compact "Buy:" row (`src/components/BuyLinks.tsx`,
   links built in `src/services/buyLinks.ts`) in the public page's album
-  sheet and on the album page: **Amazon** (CDs & Vinyl search + "vinyl"),
-  **Discogs** (marketplace for the exact pressing, `/sell/release/<discogs_id>`,
-  else a vinyl search), **Target** (search + "vinyl"). Plain links: no APIs,
+  sheet and on the album page, in this order: **Amazon** (CDs & Vinyl search
+  + "vinyl"), **Walmart** (search + "vinyl"; owner's pick — they used to work
+  there), **Discogs** (marketplace for the exact pressing,
+  `/sell/release/<discogs_id>`, else a vinyl search). Plain links: no APIs,
   **no affiliate tags** (owner's choice). Exact Amazon product links would
   need Amazon's product API (Associates account with sales) — not used.
 
