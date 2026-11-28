@@ -7,7 +7,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -32,6 +34,10 @@ import {
   updateEmail,
   updatePassword,
   deleteAllUserRecords,
+  fetchMyShareSlug,
+  updateShareSlug,
+  slugify,
+  shareUrl,
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/discogs';
 import { useCollectionStore } from '../src/store/collectionStore';
@@ -69,6 +75,80 @@ export default function SettingsScreen() {
       .then((user) => { if (user?.email) setEmailInput(user.email); })
       .catch(() => {});
   }, []);
+
+  // ── Public sharing ───────────────────────────────────────────────
+  // savedSlug null = sharing off. Inline status text instead of Alert,
+  // which silently does nothing on web.
+  const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const [slugInput, setSlugInput] = useState('');
+  const [shareLoaded, setShareLoaded] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareStatus, setShareStatus] = useState<{ text: string; isError: boolean } | null>(null);
+
+  useEffect(() => {
+    fetchMyShareSlug()
+      .then((slug) => {
+        setSavedSlug(slug);
+        setSlugInput(slug ?? '');
+      })
+      .catch(() => {})
+      .finally(() => setShareLoaded(true));
+  }, []);
+
+  const saveSlug = async (slug: string | null, successText: string) => {
+    setShareBusy(true);
+    setShareStatus(null);
+    try {
+      await updateShareSlug(slug);
+      setSavedSlug(slug);
+      if (slug) setSlugInput(slug);
+      setShareStatus({ text: successText, isError: false });
+      return true;
+    } catch (e) {
+      setShareStatus({ text: e instanceof Error ? e.message : 'Could not update sharing.', isError: true });
+      return false;
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleToggleSharing = async (enabled: boolean) => {
+    if (!enabled) {
+      await saveSlug(null, 'Public link turned off.');
+      return;
+    }
+    const candidate = slugify(slugInput || collectionName) || 'mycollection';
+    setSlugInput(candidate);
+    await saveSlug(candidate, 'Public link is on. Anyone with the link can view your collection.');
+  };
+
+  const handleSaveSlug = async () => {
+    const candidate = slugify(slugInput);
+    if (candidate === savedSlug) return;
+    await saveSlug(candidate, 'Link name saved. The old link no longer works.');
+  };
+
+  const handleCopyLink = async () => {
+    if (!savedSlug) return;
+    const url = shareUrl(savedSlug);
+    try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+        setShareStatus({ text: 'Link copied.', isError: false });
+      } else {
+        await Share.share({ message: url, url });
+      }
+    } catch {
+      setShareStatus({ text: url, isError: false });
+    }
+  };
+
+  const handleOpenLink = () => {
+    if (!savedSlug) return;
+    const url = shareUrl(savedSlug);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank');
+    else Linking.openURL(url);
+  };
 
   // ── Profile image ────────────────────────────────────────────────
   const handlePickImage = async () => {
@@ -470,6 +550,76 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.sectionFooter}>Used on the home screen and loading screen.</Text>
 
+        {/* ── Public link (part of the collection profile) ── */}
+        <View style={[styles.section, styles.shareSection]}>
+          <View style={styles.sectionRow}>
+            <Ionicons name="globe-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Text style={styles.sectionRowText}>Public link</Text>
+            <Switch
+              value={!!savedSlug}
+              onValueChange={handleToggleSharing}
+              disabled={!shareLoaded || shareBusy}
+            />
+          </View>
+
+          {savedSlug ? (
+            <>
+              <View style={styles.sectionDivider} />
+              <View style={styles.fieldRow}>
+                <Text style={styles.fieldLabel}>Link Name</Text>
+                <TextInput
+                    style={styles.fieldInput}
+                    value={slugInput}
+                    onChangeText={(t) => setSlugInput(t.toLowerCase())}
+                    placeholder="jonesfamily"
+                    placeholderTextColor="#AAA"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSaveSlug}
+                  />
+                <Text style={styles.slugPreview} numberOfLines={1}>
+                  {shareUrl(slugify(slugInput) || savedSlug).replace(/^https?:\/\//, '')}
+                </Text>
+              </View>
+              {slugify(slugInput) !== savedSlug ? (
+                <>
+                  <View style={styles.sectionDivider} />
+                  <TouchableOpacity
+                    style={styles.actionRow}
+                    onPress={handleSaveSlug}
+                    disabled={shareBusy}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.actionText}>Save Link Name</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+              <View style={styles.sectionDivider} />
+              <TouchableOpacity style={styles.sectionRow} onPress={handleCopyLink} activeOpacity={0.7}>
+                <Ionicons name="copy-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+                <Text style={styles.sectionRowText}>Copy Link</Text>
+              </TouchableOpacity>
+              <View style={styles.sectionDivider} />
+              <TouchableOpacity style={styles.sectionRow} onPress={handleOpenLink} activeOpacity={0.7}>
+                <Ionicons name="open-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+                <Text style={styles.sectionRowText}>View Public Page</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+        {shareStatus ? (
+          <Text style={[styles.sectionFooter, shareStatus.isError && styles.shareError]}>
+            {shareStatus.text}
+          </Text>
+        ) : (
+          <Text style={styles.sectionFooter}>
+            {savedSlug
+              ? `Anyone with ${shareUrl(savedSlug).replace(/^https?:\/\//, '')} can view your collection and wish list, without signing in.`
+              : 'Turn on to get a link anyone can use to view your collection, without signing in.'}
+          </Text>
+        )}
+
         {/* ── Collection Data section ── */}
         <Text style={styles.sectionLabel}>COLLECTION DATA</Text>
         <View style={styles.section}>
@@ -697,6 +847,11 @@ const styles = StyleSheet.create({
   },
   rowIcon: { marginRight: 12 },
   rowDisabled: { opacity: 0.4 },
+
+  // Public link
+  shareSection: { marginTop: 12 },
+  slugPreview: { fontSize: 13, color: '#8E8E93', marginTop: 6 },
+  shareError: { color: '#FF3B30' },
 
   // Profile
   profileRow: {

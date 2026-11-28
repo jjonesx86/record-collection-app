@@ -110,6 +110,81 @@ export interface PublicProfile {
   profile_image_url: string | null;
 }
 
+// ── Public sharing ────────────────────────────────────────────────────────────
+// A collection is public when its profile has a url_slug; it's then viewable,
+// signed out, at /c?u=<slug> (a query param because the site is a static export). Slugs are stored lowercase (unique index on
+// lower(url_slug)). Turning sharing off sets url_slug back to null.
+
+export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
+
+/** "Jones Family Records!" → "jonesfamilyrecords" */
+export function slugify(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+}
+
+export function shareUrl(slug: string): string {
+  const origin = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.origin
+    : 'https://vinyly.ai';
+  return `${origin}/c?u=${encodeURIComponent(slug)}`;
+}
+
+export async function fetchMyShareSlug(): Promise<string | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const { data, error } = await db()
+    .from('user_profiles')
+    .select('url_slug')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.url_slug ?? null;
+}
+
+/** Set (enable) or clear (disable, pass null) the current user's public link name. */
+export async function updateShareSlug(slug: string | null): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) throw new Error('Not authenticated');
+  if (slug !== null && !SLUG_PATTERN.test(slug)) {
+    throw new Error('Use 3–40 lowercase letters, numbers or hyphens.');
+  }
+  const { error } = await db()
+    .from('user_profiles')
+    .upsert({ user_id: user.id, url_slug: slug, updated_at: new Date().toISOString() });
+  if (error) {
+    if (error.code === '23505') throw new Error('That link name is already taken. Try another.');
+    throw error;
+  }
+}
+
+export interface PublicCollection {
+  collectionName: string;
+  profileImageUrl: string | null;
+  records: VinylRecord[];
+}
+
+/** Read-only collection for the public /c?u=<slug> page. Works signed out. */
+export async function fetchPublicCollection(slug: string): Promise<PublicCollection | null> {
+  const { data: profile, error } = await db()
+    .from('user_profiles')
+    .select('user_id, collection_name, profile_image_url')
+    .eq('url_slug', slug.toLowerCase())
+    .maybeSingle();
+  if (error) throw error;
+  if (!profile) return null;
+  const { data: records, error: recError } = await db()
+    .from('records')
+    .select('id, artist, album, genre, album_art_url, year, label, is_wishlist')
+    .eq('user_id', profile.user_id)
+    .order('artist');
+  if (recError) throw recError;
+  return {
+    collectionName: profile.collection_name,
+    profileImageUrl: profile.profile_image_url,
+    records: records ?? [],
+  };
+}
+
 export async function fetchAllProfiles(): Promise<PublicProfile[]> {
   const { data, error } = await db()
     .from('user_profiles')

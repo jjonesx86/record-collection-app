@@ -5,12 +5,13 @@ import { VinylRecord } from '../types';
 
 interface Props {
   record: VinylRecord;
-  onPress: () => void;
+  /** Omit for a read-only card (e.g. the public collection page). */
+  onPress?: () => void;
 }
 
 export function RecordCard({ record, onPress }: Props) {
-  return (
-    <TouchableOpacity style={styles.container} onPress={onPress} activeOpacity={0.7}>
+  const content = (
+    <>
       <AlbumArtImage uri={record.album_art_url} size={56} />
       <View style={styles.info}>
         <Text style={styles.album} numberOfLines={1}>{record.album}</Text>
@@ -19,6 +20,12 @@ export function RecordCard({ record, onPress }: Props) {
           <Text style={styles.genre} numberOfLines={1}>{record.genre}</Text>
         ) : null}
       </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.container}>{content}</View>;
+  return (
+    <TouchableOpacity style={styles.container} onPress={onPress} activeOpacity={0.7}>
+      {content}
     </TouchableOpacity>
   );
 }

@@ -14,6 +14,11 @@ function webRedirect(path: string) {
 // Password-reset links land here signed in; never bounce users off it.
 const RESET_PATH = '/auth/reset';
 
+// Public, read-only shared collections (/c?u=<slug>) are viewable signed out.
+function isPublicPath(pathname: string): boolean {
+  return pathname === '/c' || pathname.startsWith('/c/');
+}
+
 function currentPath(): string {
   return typeof window !== 'undefined' ? window.location.pathname : '/';
 }
@@ -41,7 +46,7 @@ export default function RootLayout() {
               }
             })
             .catch(() => {});
-        } else if (!session && !pathname.startsWith('/auth')) {
+        } else if (!session && !pathname.startsWith('/auth') && !isPublicPath(pathname)) {
           router.replace('/auth/login' as Href);
         }
         initialised.current = true;
@@ -105,6 +110,8 @@ export default function RootLayout() {
         <Stack.Screen name="auth/reset" options={{ headerShown: false }} />
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="c" options={{ headerShown: false }} />
+        <Stack.Screen name="stats" options={{ title: 'Collection Stats', headerBackTitle: 'Collection' }} />
         <Stack.Screen name="collection/[id]" options={{ title: 'Record Details', headerBackTitle: 'Collection' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy', headerBackTitle: 'Settings' }} />
         <Stack.Screen name="terms" options={{ title: 'Terms of Service', headerBackTitle: 'Settings' }} />

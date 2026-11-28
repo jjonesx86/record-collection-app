@@ -52,6 +52,15 @@ export default function HomeScreen() {
           )}
         </TouchableOpacity>
         <Text style={styles.title} numberOfLines={1}>{collectionName}</Text>
+        <TouchableOpacity
+          onPress={() => router.push('/stats')}
+          style={styles.statsButton}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Collection stats"
+        >
+          <Ionicons name="stats-chart" size={20} color="#ffffff" />
+        </TouchableOpacity>
       </View>
 
       <SearchBar value={query} onChangeText={setQuery} autoFocus={false} />
@@ -125,6 +134,14 @@ const styles = StyleSheet.create({
     borderRadius: 19,
   },
   profileBubblePlaceholder: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statsButton: {
     width: 38,
     height: 38,
     borderRadius: 19,

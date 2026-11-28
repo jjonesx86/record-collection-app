@@ -64,3 +64,27 @@ create policy "update own profile" on user_profiles for update using (auth.uid()
 -- DROP INDEX IF EXISTS records_user_artist_album_unique;
 -- CREATE UNIQUE INDEX IF NOT EXISTS records_user_artist_album_wishlist_unique
 --   ON records (user_id, lower(artist), lower(album), is_wishlist);
+
+-- ── Changes applied in March 2026 (Supabase migrations, never committed until Nov 2026) ──
+-- Recorded from the live database. The policies below REPLACE the
+-- "select own records" / "select own profile" policies above.
+
+-- Public sharing: a collection is public at vinyly.ai/c?u=<url_slug> when url_slug is set.
+alter table user_profiles add column if not exists url_slug text;
+create unique index if not exists user_profiles_url_slug_idx
+  on user_profiles (lower(url_slug)) where url_slug is not null;
+
+-- Record condition grading (feature since removed from the app; column kept).
+alter table records add column if not exists condition text;
+
+-- Signed-in users can read everyone's records/profiles (Explore/social page).
+create policy "select records" on records for select using (auth.uid() is not null);
+create policy "select profiles" on user_profiles for select using (auth.uid() is not null);
+
+-- Signed-out (anon) visitors can read ALL records/profiles. Needed for the public
+-- page, but note this exposes every collection via the API, not only shared ones.
+create policy "public read all records" on records for select to anon using (true);
+create policy "public read profiles" on user_profiles for select to anon using (true);
+
+-- Live update policy also allows rows with no owner (left from the multi-user migration):
+--   using ((auth.uid() = user_id) or (user_id is null)) with check (auth.uid() = user_id)

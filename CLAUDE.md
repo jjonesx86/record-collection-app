@@ -66,9 +66,12 @@ app/
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
   social.tsx            other users' collections
   upload.tsx            CSV import, profile image
+  c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out)
+  stats.tsx             collection stats, linked from the Collection header
   privacy.tsx, terms.tsx
 src/
   services/supabase.ts  ALL database/auth/storage calls go through here
+  services/stats.ts     pure stats calculations for app/stats.tsx
   services/discogs.ts, csvImport.ts, fileSystem(.web).ts
   hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
   store/                zustand store, selectors, storage(.web)
@@ -88,15 +91,28 @@ the ones that matter.
 - `records`: id, user_id → auth.users, artist, album, genre, album_art_url,
   discogs_id, year, label, is_wishlist, created_at, updated_at.
   Unique per (user_id, lower(artist), lower(album), is_wishlist).
-- `user_profiles`: user_id (PK), collection_name, profile_image_url, timestamps.
-- RLS is on: users read/write only their own rows. If social features need to
-  read other users' data, check the live policies in the dashboard first —
-  `schema.sql` may not reflect them.
+- `user_profiles`: user_id (PK), collection_name, profile_image_url, url_slug,
+  timestamps. `url_slug` set = collection is publicly shared at `/c?u=<slug>`
+  (Settings → Collection Profile → Public link); null = not shared.
+- `records.condition` exists but is unused (grading feature was dropped).
+- RLS is on. Users write only their own rows; signed-in users can read all
+  records/profiles (social page); anon can read all records/profiles (public
+  sharing — by design, owner confirmed). The Supabase MCP connector, when
+  connected, can read the live schema/policies; prefer it over `schema.sql`.
 - There is no migrations tooling; schema changes are SQL run by hand in the
   Supabase SQL Editor. When changing the schema, update `schema.sql` too and
   give the user the SQL to run.
 
 ## Gotchas
+
+- **The live site must only ever be deployed from GitHub `main`.** In 2026,
+  features (public sharing, stats) were deployed from a laptop without being
+  committed; the first deploy from GitHub wiped them and they had to be
+  rebuilt. Never deploy uncommitted work.
+- The web build is a **static export**: only pre-rendered pages exist on EAS
+  Hosting, so dynamic paths (`/c/<slug>`, `/collection/<id>`) 404 when opened
+  directly. Anything people open from a link must be a static route with query
+  params (that's why sharing is `/c?u=<slug>`).
 
 - Auth on web has been fiddly (see March 2026 commits): don't call `getUser()`
   or `await` inside the `onAuthStateChange` callback — it blocks Supabase's
