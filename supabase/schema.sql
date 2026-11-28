@@ -131,3 +131,7 @@ select cron.schedule('sync-covers', '* * * * *', $$
       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
     body := '{}'::jsonb, timeout_milliseconds := 120000);
 $$);
+
+-- MusicBrainz fallback and tracklists (Nov 2026)
+alter table public.records add column if not exists musicbrainz_id text;  -- release-group id
+alter table public.records add column if not exists tracklist jsonb;      -- [{position,title,duration}], [] = none found

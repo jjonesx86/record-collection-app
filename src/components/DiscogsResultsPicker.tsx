@@ -54,16 +54,16 @@ export function DiscogsResultsPicker({ visible, results, isLoading, error, onSel
         {!isLoading && results.length > 0 && (
           <FlatList
             data={results}
-            keyExtractor={(item) => String(item.id)}
+            keyExtractor={(item) => `${item.source ?? 'discogs'}-${item.id}`}
             renderItem={({ item }) => (
               <TouchableOpacity style={styles.resultRow} onPress={() => onSelect(item)} activeOpacity={0.7}>
                 <AlbumArtImage uri={item.cover_image ?? item.thumb} size={52} />
                 <View style={styles.resultInfo}>
                   <Text style={styles.resultAlbum} numberOfLines={1}>{item.title}</Text>
                   <Text style={styles.resultArtist} numberOfLines={1}>{item.artist}</Text>
-                  {(item.year || item.label) && (
+                  {(item.year || item.label || item.source === 'musicbrainz') && (
                     <Text style={styles.resultMeta} numberOfLines={1}>
-                      {[item.year, item.label].filter(Boolean).join(' · ')}
+                      {[item.year, item.label, item.source === 'musicbrainz' ? 'via MusicBrainz' : null].filter(Boolean).join(' · ')}
                     </Text>
                   )}
                 </View>

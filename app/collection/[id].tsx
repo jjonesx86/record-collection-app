@@ -17,8 +17,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCollectionStore } from '../../src/store/collectionStore';
 import { deleteRecord, moveToCollection, updateRecord, saveCover } from '../../src/services/supabase';
-import { findAlbumArt } from '../../src/services/discogs';
+import { findAlbumArt, findTracklist } from '../../src/services/albumLookup';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
+import { Track } from '../../src/types';
+
+// Records whose tracklist lookup already ran this session (avoid repeat lookups).
+const tracklistAttempted = new Set<string>();
 
 export default function RecordDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,6 +36,7 @@ export default function RecordDetailScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [refreshingArt, setRefreshingArt] = useState(false);
   const [movingToCollection, setMovingToCollection] = useState(false);
+  const [loadingTracks, setLoadingTracks] = useState(false);
 
   // Edit form state — initialised from record when edit mode opens
   const [artist, setArtist] = useState('');
@@ -41,6 +46,24 @@ export default function RecordDetailScreen() {
   const [label, setLabel] = useState('');
 
   const navigation = useNavigation();
+
+  // Fetch the tracklist once, then keep it on the record. [] = looked, none found.
+  useEffect(() => {
+    if (!record || record.tracklist != null || tracklistAttempted.has(record.id)) return;
+    tracklistAttempted.add(record.id);
+    let cancelled = false;
+    setLoadingTracks(true);
+    findTracklist(record)
+      .then(async ({ tracklist, musicbrainz_id }) => {
+        const updates: { tracklist: Track[]; musicbrainz_id?: string } = { tracklist: tracklist ?? [] };
+        if (musicbrainz_id && !record.musicbrainz_id) updates.musicbrainz_id = musicbrainz_id;
+        updateStoreRecord(record.id, updates);
+        await updateRecord(record.id, updates).catch(() => {});
+      })
+      .catch(() => { /* leave unset; try again next session */ })
+      .finally(() => { if (!cancelled) setLoadingTracks(false); });
+    return () => { cancelled = true; };
+  }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -190,7 +213,7 @@ export default function RecordDetailScreen() {
     try {
       const artUrl = await findAlbumArt({ artist: record.artist, album: record.album });
       if (!artUrl) {
-        Alert.alert('Not Found', 'No album art found on Discogs for this record.');
+        Alert.alert('Not Found', 'No album art found on Discogs or MusicBrainz for this record.');
         return;
       }
       const saved = await saveCover(record.id, artUrl);
@@ -252,7 +275,7 @@ export default function RecordDetailScreen() {
         >
           <Ionicons name="refresh-outline" size={15} color="#007AFF" />
           <Text style={styles.artRefreshText}>
-            {refreshingArt ? 'Fetching…' : 'Refresh Art from Discogs'}
+            {refreshingArt ? 'Fetching…' : 'Refresh Album Art'}
           </Text>
         </TouchableOpacity>
 
@@ -285,6 +308,12 @@ export default function RecordDetailScreen() {
           <Ionicons name="pencil-outline" size={18} color="#007AFF" />
           <Text style={styles.editButtonText}>Edit Details</Text>
         </TouchableOpacity>
+
+        {loadingTracks ? (
+          <Text style={styles.tracksLoading}>Looking up tracklist…</Text>
+        ) : record.tracklist && record.tracklist.length > 0 ? (
+          <Tracklist tracks={record.tracklist} />
+        ) : null}
 
         <TouchableOpacity
           style={[styles.deleteButton, deleting && styles.disabled]}
@@ -353,6 +382,35 @@ function EditField({
   );
 }
 
+/** Groups vinyl positions ("A1", "B2") under "Side A" / "Side B" headings. */
+function Tracklist({ tracks }: { tracks: Track[] }) {
+  const sides: { side: string | null; tracks: Track[] }[] = [];
+  for (const t of tracks) {
+    const side = /^[A-Z]\d+$/i.test(t.position) ? t.position[0].toUpperCase() : null;
+    const last = sides[sides.length - 1];
+    if (last && last.side === side) last.tracks.push(t);
+    else sides.push({ side, tracks: [t] });
+  }
+  const showSides = sides.some((s) => s.side);
+  return (
+    <View style={styles.tracksCard}>
+      <Text style={styles.tracksTitle}>Tracklist</Text>
+      {sides.map((group, gi) => (
+        <View key={`${group.side}-${gi}`}>
+          {showSides && group.side ? <Text style={styles.sideLabel}>Side {group.side}</Text> : null}
+          {group.tracks.map((t, i) => (
+            <View key={`${t.position}-${i}`} style={styles.trackRow}>
+              <Text style={styles.trackPos}>{t.position}</Text>
+              <Text style={styles.trackTitle} numberOfLines={2}>{t.title}</Text>
+              {t.duration ? <Text style={styles.trackDuration}>{t.duration}</Text> : null}
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.metaRow}>
@@ -395,6 +453,14 @@ const styles = StyleSheet.create({
   artist: { fontSize: 18, color: '#444', textAlign: 'center' },
 
   metaGrid: { marginTop: 12, width: '100%', gap: 8 },
+  tracksLoading: { marginTop: 4, fontSize: 14, color: '#888', textAlign: 'center' },
+  tracksCard: { alignSelf: 'stretch', marginTop: 4, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14 },
+  tracksTitle: { fontSize: 13, fontWeight: '700', color: '#6D6D72', textTransform: 'uppercase', letterSpacing: 0.5, paddingVertical: 8 },
+  sideLabel: { fontSize: 12, fontWeight: '600', color: '#8E8E93', marginTop: 10, marginBottom: 2 },
+  trackRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 7, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E5E5EA' },
+  trackPos: { width: 32, fontSize: 14, color: '#8E8E93', fontVariant: ['tabular-nums'] },
+  trackTitle: { flex: 1, fontSize: 15, color: '#111' },
+  trackDuration: { fontSize: 14, color: '#8E8E93', fontVariant: ['tabular-nums'] },
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

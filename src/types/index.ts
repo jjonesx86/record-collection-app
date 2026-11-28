@@ -8,12 +8,15 @@ export interface VinylRecord {
   year?: number;
   label?: string;
   is_wishlist?: boolean;
+  musicbrainz_id?: string;
+  tracklist?: Track[] | null;
   created_at?: string;
   updated_at?: string;
 }
 
+/** A lookup result from Discogs (default) or MusicBrainz (fallback). */
 export interface DiscogsResult {
-  id: number;
+  id: number | string;
   title: string;
   artist: string;
   year?: number;
@@ -22,7 +25,17 @@ export interface DiscogsResult {
   cover_image?: string;
   genre?: string[];
   style?: string[];
+  /** Empty for MusicBrainz results. */
   discogs_id: string;
+  source?: 'discogs' | 'musicbrainz';
+  /** MusicBrainz release-group (album) id, for MusicBrainz results. */
+  musicbrainz_id?: string;
+}
+
+export interface Track {
+  position: string;   // "A1", "B2", or "1"
+  title: string;
+  duration?: string;  // "3:41"
 }
 
 export interface DiscogsSearchResponse {

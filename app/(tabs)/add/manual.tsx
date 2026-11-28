@@ -21,7 +21,7 @@ import { DiscogsResultsPicker } from '../../../src/components/DiscogsResultsPick
 import { useDiscogs } from '../../../src/hooks/useDiscogs';
 import { useCollectionStore } from '../../../src/store/collectionStore';
 import { insertRecord, saveCover } from '../../../src/services/supabase';
-import { findAlbumArt } from '../../../src/services/discogs';
+import { findAlbumArt } from '../../../src/services/albumLookup';
 import { DiscogsResult, VinylRecord } from '../../../src/types';
 
 type Params = {
@@ -51,6 +51,7 @@ export default function ManualEntryScreen() {
   const [label, setLabel] = useState(params.prefillLabel ?? '');
   const [artUrl, setArtUrl] = useState(params.prefillArt ?? '');
   const [discogsId, setDiscogsId] = useState(params.prefillDiscogsId ?? '');
+  const [musicbrainzId, setMusicbrainzId] = useState('');
   const [pickerVisible, setPickerVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedRecord, setSavedRecord] = useState<VinylRecord | null>(null);
@@ -101,6 +102,7 @@ export default function ManualEntryScreen() {
     setLabel(result.label ?? '');
     setArtUrl(result.cover_image ?? result.thumb ?? '');
     setDiscogsId(result.discogs_id);
+    setMusicbrainzId(result.musicbrainz_id ?? '');
     setPickerVisible(false);
   };
 
@@ -152,6 +154,7 @@ export default function ManualEntryScreen() {
         label: label.trim() || undefined,
         album_art_url: artUrl.trim() || undefined,
         discogs_id: discogsId || undefined,
+        musicbrainz_id: musicbrainzId || undefined,
         is_wishlist: isWishlist,
       });
       addRecord(newRecord);
