@@ -98,3 +98,36 @@ alter table user_profiles add column if not exists hidden boolean not null defau
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('album-covers', 'album-covers', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
+
+-- ── Automatic cover sync (Nov 2026) ──
+-- pg_cron runs the sync-covers edge function every minute. The function copies
+-- outside-hosted covers into album-covers. Auth: header x-sync-secret must
+-- match the Vault secret 'cover_sync_secret' (created with
+-- vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'cover_sync_secret')).
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+create table if not exists public.cover_sync_failures (
+  record_id  uuid primary key references public.records(id) on delete cascade,
+  source_url text not null,
+  tries      int  not null default 1,
+  last_error text,
+  updated_at timestamptz not null default now()
+);
+alter table public.cover_sync_failures enable row level security;
+
+create or replace function public.cover_sync_secret_matches(candidate text)
+returns boolean language sql security definer set search_path = '' as $$
+  select exists (select 1 from vault.decrypted_secrets
+                 where name = 'cover_sync_secret' and decrypted_secret = candidate);
+$$;
+revoke all on function public.cover_sync_secret_matches(text) from public, anon, authenticated;
+grant execute on function public.cover_sync_secret_matches(text) to service_role;
+
+select cron.schedule('sync-covers', '* * * * *', $$
+  select net.http_post(
+    url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/sync-covers',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+    body := '{}'::jsonb, timeout_milliseconds := 120000);
+$$);
