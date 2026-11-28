@@ -96,7 +96,7 @@ supabase/
   functions/_shared/covers.ts  download + store helper used by both cover functions
   functions/cache-cover/ copies one record's cover right away (called by the app)
   functions/sync-covers/ background job: copies any outside-hosted covers (pg_cron)
-  functions/enrich-records/ background job: fills in missing year/label/genre/cover (pg_cron)
+  functions/enrich-records/ background job: fills in missing year/label/genre/cover + tracklists (pg_cron)
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
@@ -175,8 +175,17 @@ the ones that matter.
   original year, cover from Cover Art Archive (`coverartarchive.org/release-group/<id>/front-500`,
   redirects to archive.org; allowed by the cover functions). Track "numbers"
   are free text; only A1-style numbering is shown as vinyl sides.
-- Tracklists: the album page fetches once (Discogs release if `discogs_id`,
-  else MusicBrainz) and saves to `records.tracklist`.
+- Tracklists (`records.tracklist`; null = not looked up, `[]` = none found):
+  source is the linked Discogs release if `discogs_id`, else MusicBrainz
+  (saved `musicbrainz_id`, or an exact artist+title match). Filled by
+  - the `enrich-records` job: up to 6 per minute for records with null
+    tracklist; errors count in `records.tracklist_tries`, given up after 3;
+  - the album page, when opened with none saved;
+  - the album page's "Refresh Tracklist" / "Find Tracklist" button.
+  DB trigger `reset_tracklist_on_identity_change` clears `tracklist` (and
+  `tracklist_tries`) when artist/album change (also clears `musicbrainz_id`)
+  or `discogs_id` changes, so it is looked up again. To force a re-check:
+  `update records set tracklist = null, tracklist_tries = 0 where id = '…';`
 - Own photo as cover: album page → "Use My Own Photo" → `uploadAlbumCoverPhoto`
   (`supabase.ts`). On web `src/services/coverPhoto.web.ts` crops to a centred
   square, max 1000×1000 JPEG, before upload to `album-covers/<user_id>/<record_id>.jpg`.

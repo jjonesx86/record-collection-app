@@ -38,6 +38,7 @@ export default function RecordDetailScreen() {
   const [refreshingArt, setRefreshingArt] = useState(false);
   const [movingToCollection, setMovingToCollection] = useState(false);
   const [loadingTracks, setLoadingTracks] = useState(false);
+  const [trackMessage, setTrackMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [artMessage, setArtMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
@@ -51,6 +52,8 @@ export default function RecordDetailScreen() {
   const navigation = useNavigation();
 
   // Fetch the tracklist once, then keep it on the record. [] = looked, none found.
+  // (The background job also fills these in, and the database clears a saved
+  // tracklist when the artist, title or Discogs link changes.)
   useEffect(() => {
     if (!record || record.tracklist != null || tracklistAttempted.has(record.id)) return;
     tracklistAttempted.add(record.id);
@@ -66,7 +69,38 @@ export default function RecordDetailScreen() {
       .catch(() => { /* leave unset; try again next session */ })
       .finally(() => { if (!cancelled) setLoadingTracks(false); });
     return () => { cancelled = true; };
-  }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [record?.id, record?.tracklist == null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Refresh Tracklist": look it up again now. Without a Discogs link, match
+  // MusicBrainz afresh (a saved MusicBrainz id may be the wrong album).
+  const handleRefreshTracks = async () => {
+    if (!record || loadingTracks) return;
+    setLoadingTracks(true);
+    setTrackMessage(null);
+    try {
+      const { tracklist, musicbrainz_id } = await findTracklist({
+        ...record,
+        musicbrainz_id: record.discogs_id ? record.musicbrainz_id : undefined,
+      });
+      if (!tracklist?.length) {
+        setTrackMessage({ text: 'No tracklist found on Discogs or MusicBrainz.', isError: true });
+        if (record.tracklist == null) {
+          updateStoreRecord(record.id, { tracklist: [] });
+          await updateRecord(record.id, { tracklist: [] }).catch(() => {});
+        }
+        return;
+      }
+      const updates: { tracklist: Track[]; musicbrainz_id?: string } = { tracklist };
+      if (musicbrainz_id) updates.musicbrainz_id = musicbrainz_id;
+      await updateRecord(record.id, updates);
+      updateStoreRecord(record.id, updates);
+      setTrackMessage({ text: 'Tracklist updated.', isError: false });
+    } catch {
+      setTrackMessage({ text: "Couldn't reach Discogs or MusicBrainz. Try again in a minute.", isError: true });
+    } finally {
+      setLoadingTracks(false);
+    }
+  };
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -126,8 +160,12 @@ export default function RecordDetailScreen() {
         year: year ? parseInt(year, 10) : undefined,
         label: label.trim() || undefined,
       };
-      await updateRecord(record.id, updates);
-      updateStoreRecord(record.id, updates);
+      // The database clears the saved tracklist if the artist or title changed;
+      // take the saved row so the page looks it up again.
+      const saved = await updateRecord(record.id, updates);
+      if (saved.tracklist == null) tracklistAttempted.delete(record.id);
+      updateStoreRecord(record.id, { ...updates, tracklist: saved.tracklist, musicbrainz_id: saved.musicbrainz_id ?? undefined });
+      setTrackMessage(null);
       setEditing(false);
     } catch (e) {
       Alert.alert('Error', e instanceof Error ? e.message : 'Failed to save.');
@@ -357,6 +395,20 @@ export default function RecordDetailScreen() {
         ) : record.tracklist && record.tracklist.length > 0 ? (
           <Tracklist tracks={record.tracklist} />
         ) : null}
+        <TouchableOpacity
+          style={[styles.artRefreshBtn, styles.trackRefreshBtn, loadingTracks && styles.disabled]}
+          onPress={handleRefreshTracks}
+          disabled={loadingTracks}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="musical-notes-outline" size={15} color="#007AFF" />
+          <Text style={styles.artRefreshText}>
+            {record.tracklist?.length ? 'Refresh Tracklist' : 'Find Tracklist'}
+          </Text>
+        </TouchableOpacity>
+        {trackMessage ? (
+          <Text style={[styles.artMessage, trackMessage.isError && styles.artMessageError]}>{trackMessage.text}</Text>
+        ) : null}
 
         <TouchableOpacity
           style={[styles.deleteButton, deleting && styles.disabled]}
@@ -491,6 +543,7 @@ const styles = StyleSheet.create({
   },
   artRefreshText: { fontSize: 13, color: '#007AFF' },
   artButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  trackRefreshBtn: { alignSelf: 'center', marginTop: 12, marginBottom: 8 },
   artMessage: { fontSize: 13, color: '#34C759', textAlign: 'center' },
   artMessageError: { color: '#FF3B30' },
 
