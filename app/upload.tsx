@@ -39,7 +39,6 @@ import {
   shareUrl,
   saveCover,
   isUsableCoverUrl,
-  isStoredCover,
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/discogs';
 import { useCollectionStore } from '../src/store/collectionStore';
@@ -55,8 +54,6 @@ export default function SettingsScreen() {
   const [skippedCount, setSkippedCount] = useState(0);
   const [artState, setArtState] = useState<ArtState>('idle');
   const [artProgress, setArtProgress] = useState({ done: 0, total: 0, found: 0 });
-  // Which bulk job the progress box describes.
-  const [artJob, setArtJob] = useState<'fetch' | 'copy'>('fetch');
 
   const records = useCollectionStore((s) => s.records);
   const setRecords = useCollectionStore((s) => s.setRecords);
@@ -397,7 +394,6 @@ export default function SettingsScreen() {
       Alert.alert('All Good', 'No records to update.');
       return;
     }
-    setArtJob('fetch');
     setArtState('running');
     setArtProgress({ done: 0, total: targets.length, found: 0 });
     let found = 0;
@@ -420,33 +416,7 @@ export default function SettingsScreen() {
     setArtState('done');
   };
 
-  // Copy covers still hosted on Discogs into our own storage. Uses no Discogs
-  // API requests (the edge function downloads the image directly).
-  const runCoverCopy = async () => {
-    const targets = records.filter((r) => isUsableCoverUrl(r.album_art_url) && !isStoredCover(r.album_art_url));
-    if (targets.length === 0) return;
-    setArtJob('copy');
-    setArtState('running');
-    setArtProgress({ done: 0, total: targets.length, found: 0 });
-    let copied = 0;
-    for (let i = 0; i < targets.length; i++) {
-      const record = targets[i];
-      try {
-        const saved = await saveCover(record.id);
-        if (saved && isStoredCover(saved)) {
-          updateStoreRecord(record.id, { album_art_url: saved });
-          copied++;
-        }
-      } catch {
-        // leave the Discogs link in place; try again next run
-      }
-      setArtProgress({ done: i + 1, total: targets.length, found: copied });
-    }
-    setArtState('done');
-  };
-
   const missingArtCount = records.filter((r) => !isUsableCoverUrl(r.album_art_url)).length;
-  const uncopiedCount = records.filter((r) => isUsableCoverUrl(r.album_art_url) && !isStoredCover(r.album_art_url)).length;
   const isRefreshing = artState === 'running';
 
   // ── Preview / importing state ────────────────────────────────────
@@ -674,7 +644,7 @@ export default function SettingsScreen() {
             <View style={styles.progressBox}>
               <ActivityIndicator color="#007AFF" size="small" />
               <Text style={styles.progressText}>
-                {artProgress.done} / {artProgress.total} {artJob === 'copy' ? 'copied' : 'checked'} — {artProgress.found} {artJob === 'copy' ? 'saved' : 'found'}
+                {artProgress.done} / {artProgress.total} checked — {artProgress.found} found
               </Text>
             </View>
           )}
@@ -682,9 +652,7 @@ export default function SettingsScreen() {
             <View style={styles.progressBox}>
               <Ionicons name="checkmark-circle-outline" size={20} color="#34C759" />
               <Text style={styles.progressText}>
-                {artJob === 'copy'
-                  ? `Done — saved ${artProgress.found} of ${artProgress.total} covers to Vinyly`
-                  : `Done — found art for ${artProgress.found} of ${artProgress.total} records`}
+                Done — found art for {artProgress.found} of {artProgress.total} records
               </Text>
             </View>
           )}
@@ -711,21 +679,9 @@ export default function SettingsScreen() {
               Refresh All Art ({records.length})
             </Text>
           </TouchableOpacity>
-          <View style={styles.sectionDivider} />
-          <TouchableOpacity
-            style={[styles.sectionRow, (isRefreshing || uncopiedCount === 0) && styles.rowDisabled]}
-            onPress={runCoverCopy}
-            disabled={isRefreshing || uncopiedCount === 0}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="cloud-download-outline" size={20} color="#007AFF" style={styles.rowIcon} />
-            <Text style={styles.sectionRowText}>
-              {uncopiedCount === 0 ? 'All Covers Saved to Vinyly' : `Save Covers to Vinyly (${uncopiedCount})`}
-            </Text>
-          </TouchableOpacity>
         </View>
         <Text style={styles.sectionFooter}>
-          Fetches artwork from Discogs for records missing art, or replaces all existing art. New covers are saved to Vinyly's own storage; "Save Covers" copies older ones still loaded from Discogs. Lookups are paced to stay within Discogs' limits, about one album every 1–3 seconds.
+          Fetches artwork from Discogs for records missing art, or replaces all existing art. Lookups are paced to stay within Discogs' limits, about one album every 1–3 seconds. Covers are saved to Vinyly's own storage automatically.
         </Text>
 
         {/* ── Account section ── */}

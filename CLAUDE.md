@@ -16,7 +16,8 @@ stable — ask before deleting it.
 
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
-  `album-covers` buckets), edge functions `sms-lookup` and `cache-cover`.
+  `album-covers` buckets), edge functions `sms-lookup`, `cache-cover` and
+  `sync-covers`, and a pg_cron job (`sync-covers`, every minute).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
 - **Discogs API** for album lookup (`src/services/discogs.ts`)
@@ -83,8 +84,11 @@ supabase/
   schema.sql            reference schema (run manually in SQL Editor; may lag the live DB)
   migrate_to_multiuser.sql, delete_test_user.sql
   functions/sms-lookup/ edge function: answers "do we have X by Y" texts
-  functions/cache-cover/ edge function: copies a cover image into the album-covers bucket
-                        (deploy with the Supabase connector's deploy_edge_function)
+  functions/_shared/covers.ts  download + store helper used by both cover functions
+  functions/cache-cover/ copies one record's cover right away (called by the app)
+  functions/sync-covers/ background job: copies any outside-hosted covers (pg_cron)
+                        Deploy with the Supabase connector's deploy_edge_function,
+                        entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
 
 Platform-specific files use the `.web.tsx` / `.web.ts` suffix; on web, those are
@@ -135,11 +139,22 @@ the ones that matter.
   speculative Discogs calls (the old code burst 18 requests per search).
   On web the token goes in the `token` query param (no custom headers → no
   CORS preflight). Bulk loops need no sleeps; the queue paces them.
-- Covers live in our `album-covers` bucket, not on i.discogs.com. Use
-  `saveCover(recordId, sourceUrl)` from `supabase.ts` whenever a record gets
-  art; it calls the `cache-cover` function (owner-checked, image-host
-  allowlist) and falls back to saving the source URL if copying fails. The
-  browser can't copy images itself: i.discogs.com sends no CORS headers.
+- Covers live in our `album-covers` bucket, not on i.discogs.com. Copying is
+  **automatic** — no user action:
+  - the app calls `saveCover(recordId, sourceUrl)` (`supabase.ts` →
+    `cache-cover` function) when a record gets art, so new covers are copied
+    immediately; if that fails it saves the source URL instead, and
+  - pg_cron job `sync-covers` runs every minute and copies up to 20 records
+    whose `album_art_url` is still an outside https URL (CSV imports, failed
+    copies, anything else). Failures are tracked in `cover_sync_failures` and
+    skipped after 3 tries per source URL. It's authorized by header
+    `x-sync-secret` = Vault secret `cover_sync_secret`, compared via the
+    `cover_sync_secret_matches` RPC; never print or copy that secret.
+  - Check it: `select * from cron.job_run_details order by start_time desc limit 5;`
+    and `select content from net._http_response order by id desc limit 5;`
+  - `cover_url_backup_20261128` holds every cover URL from before the first
+    sync (undo SQL is in the migration comment). Safe to drop once happy.
+  The browser can't copy images itself: i.discogs.com sends no CORS headers.
 - `isUsableCoverUrl()` — CSV imports left some `album_art_url = '#NAME?'`;
   treat anything not starting with https:// as missing.
 - Deleting a record does not delete its stored cover file (small orphan files).

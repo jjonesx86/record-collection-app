@@ -1,5 +1,6 @@
-// cache-cover: copy a record's cover image into our own Supabase Storage
-// (bucket "album-covers") and point the record at it.
+// cache-cover: copy one record's cover into our own Storage right away
+// (called by the app when an album is added or its art is refreshed).
+// Older covers are copied automatically by the sync-covers background job.
 //
 // Why server-side: Discogs' image host (i.discogs.com) sends no CORS headers,
 // so the browser can display covers but can't read their bytes to upload them.
@@ -10,17 +11,7 @@
 // - source_url defaults to the record's current album_art_url.
 // - Only https images from known cover hosts are fetched (no open proxy).
 // Returns { url } — the new public URL saved on the record — or { url, skipped }.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const BUCKET = 'album-covers';
-const MAX_BYTES = 5 * 1024 * 1024;
-const ALLOWED_HOSTS = [
-  /^i\.discogs\.com$/,
-  /^img\.discogs\.com$/,
-  /^coverartarchive\.org$/,
-  /(^|\.)archive\.org$/,      // Cover Art Archive redirects to archive.org mirrors
-  /(^|\.)mzstatic\.com$/,     // iTunes artwork
-];
+import { adminClient, allowedSource, CoverError, isOurUrl, storeCover } from '../_shared/covers.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -32,21 +23,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
-const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-
-function isOurUrl(url: string) {
-  return url.includes(`/storage/v1/object/public/${BUCKET}/`);
-}
-
-function allowedSource(raw: string): URL | null {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'https:') return null;
-    return ALLOWED_HOSTS.some((re) => re.test(u.hostname)) ? u : null;
-  } catch {
-    return null;
-  }
-}
+const admin = adminClient();
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -77,28 +54,12 @@ Deno.serve(async (req) => {
   const source = allowedSource(sourceRaw);
   if (!source) return json({ error: 'Cover URL is missing or not from a supported image host' }, 422);
 
-  let image: Response;
+  let url: string;
   try {
-    image = await fetch(source, { signal: AbortSignal.timeout(15_000), headers: { 'User-Agent': 'VinylyApp/1.0 +https://vinyly.ai' } });
+    url = await storeCover(admin, user.id, record.id, source);
   } catch (e) {
-    return json({ error: `Could not download cover: ${e instanceof Error ? e.message : e}` }, 502);
+    return json({ error: e instanceof Error ? e.message : String(e) }, e instanceof CoverError ? e.status : 500);
   }
-  if (!image.ok) return json({ error: `Cover host returned ${image.status}` }, 502);
-  const type = (image.headers.get('content-type') ?? '').split(';')[0].trim();
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return json({ error: `Not a supported image (${type})` }, 422);
-  const bytes = new Uint8Array(await image.arrayBuffer());
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) return json({ error: 'Image is empty or too large' }, 422);
-
-  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
-  const path = `${user.id}/${record.id}.${ext}`;
-  const { error: upError } = await admin.storage
-    .from(BUCKET)
-    .upload(path, bytes, { contentType: type, upsert: true, cacheControl: '31536000' });
-  if (upError) return json({ error: upError.message }, 500);
-
-  // Version param so browsers don't show a previously cached cover at the same path.
-  const { data: pub } = admin.storage.from(BUCKET).getPublicUrl(path);
-  const url = `${pub.publicUrl}?v=${Date.now()}`;
   const { error: updError } = await admin
     .from('records')
     .update({ album_art_url: url })
