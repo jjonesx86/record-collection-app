@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Alert,
   ActivityIndicator,
@@ -34,6 +34,7 @@ import {
   updatePassword,
   deleteAllUserRecords,
   fetchMyShareSlug,
+  fetchUserProfile,
   updateShareSlug,
   slugify,
   shareUrl,
@@ -67,7 +68,14 @@ export default function SettingsScreen() {
   const profileImageUri = useCollectionStore((s) => s.profileImageUri);
   const setProfileImageUri = useCollectionStore((s) => s.setProfileImageUri);
 
-  const [nameInput, setNameInput] = useState(collectionName);
+  // The name box is filled from the database, not just the remembered value:
+  // that could be stale or the default "My Record Collection" (the page is
+  // pre-rendered without it, and opening Settings directly didn't load the
+  // profile). Save stays disabled until the real name has loaded, so it can't
+  // overwrite the name with the default.
+  const [nameInput, setNameInput] = useState('');
+  const [nameLoaded, setNameLoaded] = useState(false);
+  const nameEdited = useRef(false);
   const [emailInput, setEmailInput] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -77,7 +85,20 @@ export default function SettingsScreen() {
     getCurrentUser()
       .then((user) => { if (user?.email) setEmailInput(user.email); })
       .catch(() => {});
-  }, []);
+    fetchUserProfile()
+      .then((profile) => {
+        if (!profile) return;
+        setCollectionName(profile.collection_name);
+        setProfileImageUri(profile.profile_image_url);
+        if (!nameEdited.current) setNameInput(profile.collection_name);
+        setNameLoaded(true);
+      })
+      .catch(() => {
+        // Offline: fall back to the remembered name.
+        if (!nameEdited.current) setNameInput(useCollectionStore.getState().collectionName);
+        setNameLoaded(true);
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Public sharing ───────────────────────────────────────────────
   // savedSlug null = sharing off. Inline status text instead of Alert,
@@ -223,6 +244,7 @@ export default function SettingsScreen() {
 
   // ── Collection name ──────────────────────────────────────────────
   const handleSaveName = async () => {
+    if (!nameLoaded) return;
     const trimmed = nameInput.trim();
     if (!trimmed) {
       Alert.alert('Invalid Name', 'Collection name cannot be empty.');
@@ -561,8 +583,9 @@ export default function SettingsScreen() {
             <TextInput
               style={styles.fieldInput}
               value={nameInput}
-              onChangeText={setNameInput}
-              placeholder="e.g. Jones Record Collection"
+              onChangeText={(t) => { nameEdited.current = true; setNameInput(t); }}
+              editable={nameLoaded}
+              placeholder={nameLoaded ? 'e.g. Jones Record Collection' : 'Loading…'}
               placeholderTextColor="#AAA"
               autoCorrect={false}
               returnKeyType="done"
@@ -570,7 +593,12 @@ export default function SettingsScreen() {
             />
           </View>
           <View style={styles.sectionDivider} />
-          <TouchableOpacity style={styles.actionRow} onPress={handleSaveName} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={[styles.actionRow, !nameLoaded && { opacity: 0.4 }]}
+            onPress={handleSaveName}
+            disabled={!nameLoaded}
+            activeOpacity={0.7}
+          >
             <Text style={styles.actionText}>Save Name</Text>
           </TouchableOpacity>
         </View>
