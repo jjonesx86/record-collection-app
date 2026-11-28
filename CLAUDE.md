@@ -188,11 +188,21 @@ the ones that matter.
   auth as sync-covers. Discogs token comes from Vault secret `discogs_token`
   via RPC `get_discogs_token` (rotate with `vault.update_secret`).
 - Confident = linked `discogs_id`, or Discogs/MusicBrainz result with exactly
-  the same artist + title after normalising → **fills EMPTY fields only**,
-  never overwrites. Year = original year (Discogs master, else MusicBrainz
-  first-release-date). Close-but-not-exact → `record_enrichment` row with
+  the same artist + title after normalising (accents, case, punctuation,
+  "The", "&") → **fills EMPTY fields only**, never overwrites. Year and label
+  come from the album's ORIGINAL release (Discogs master → main_release):
+  individual pressings often have no year or list a publisher as the label,
+  and search results' `label` lists every company on the release. "Not On
+  Label (…)" is stored as "Self-released". Year falls back to MusicBrainz
+  first-release-date. Close-but-not-exact → `record_enrichment` row with
   `status = 'suggested'` and a `suggestion`; owners accept/skip in
   `app/review.tsx` (RLS lets owners set only 'accepted'/'dismissed').
+- Suggestions: close matches only; one title inside another counts only for
+  titles ≥ 6 chars as whole words (so "HER" ≠ "I Used To Know Her").
+- Most "can't find art" cases are data problems (typos, label in the artist
+  field, series like Vinyl Moon that Discogs lists as artist "Various"). Fix
+  the record, then delete its `record_enrichment` row so the job re-checks it.
+  `record_title_backup_20261128` holds the 8 albums corrected in Nov 2026.
 - Each record is looked at once (`record_enrichment` row); errors retry ≤3 times.
   To re-check a record, delete its `record_enrichment` row.
 - `record_details_backup_20261128` holds every record's details from before
