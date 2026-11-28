@@ -4,6 +4,7 @@
 //   1. linked to Discogs (discogs_id)      → read that release        → confident
 //   2. Discogs search, exact artist+title  → that release             → confident
 //      Discogs search, close match         → suggestion for the owner
+//      nothing? Discogs keyword search     → suggestion for the owner
 //   3. MusicBrainz album, exact match      → year (+ CAA cover)       → confident
 // Confident matches fill EMPTY fields only — existing values are never changed.
 // Uncertain matches are stored in record_enrichment.suggestion for the owner to
@@ -221,7 +222,30 @@ async function searchDiscogs(rec: Rec): Promise<{ exact?: Candidate; close?: Can
     const { artist, title } = splitTitle(r);
     return similar(title, rec.album) && similar(artist, rec.artist);
   });
-  return close ? { close: await toCandidate(close) } : {};
+  if (close) return { close: await toCandidate(close) };
+
+  // Keyword fallback: the artist/title fields above are strict, so classical
+  // records (credited "Brahms, The Juilliard String Quartet, Leon Fleisher"),
+  // split credits, or slightly different titles find nothing. A plain keyword
+  // search does; anything found this way is only ever a SUGGESTION. The year
+  // and label already on the record pick the best of several pressings.
+  if (results.length) return {};
+  const kw = new URLSearchParams({ type: 'release', q: `${rec.artist} ${rec.album}`, per_page: '25' });
+  // deno-lint-ignore no-explicit-any
+  const kdata = await discogs<{ results: any[] }>(`/database/search?${kw}`);
+  const fits = (kdata?.results ?? []).filter((r) => {
+    if ((r.format ?? []).includes('Unofficial Release')) return false;
+    const { artist, title } = splitTitle(r);
+    return similar(title, rec.album) && similar(artist, rec.artist);
+  });
+  // deno-lint-ignore no-explicit-any
+  const hint = (r: any) =>
+    (rec.year && parseInt(r.year, 10) === rec.year ? 4 : 0) +
+    (rec.label && (r.label ?? []).some((l: string) => norm(l) === norm(rec.label!)) ? 2 : 0) +
+    ((r.format ?? []).includes('Vinyl') ? 1 : 0) +
+    (r.country === 'US' ? 1 : 0);
+  fits.sort((a, b) => hint(b) - hint(a));
+  return fits[0] ? { close: await toCandidate(fits[0]) } : {};
 }
 
 async function searchMusicBrainz(rec: Rec): Promise<Candidate | null> {
