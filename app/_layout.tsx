@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { Stack, router, Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChange, fetchUserProfileById } from '../src/services/supabase';
 import { useCollectionStore } from '../src/store/collectionStore';
 
@@ -26,6 +28,11 @@ function currentPath(): string {
 
 export default function RootLayout() {
   const initialised = useRef(false);
+  // Register the icon font before any icon renders. During the static web
+  // export this makes icons pre-render with their glyphs (and puts the font in
+  // the page <head>); without it the HTML had empty icons that didn't match
+  // the browser's first render: React hydration error #418. Not awaited.
+  useFonts(Ionicons.font);
 
   useEffect(() => {
     const { data: { subscription } } = onAuthStateChange((event, session) => {

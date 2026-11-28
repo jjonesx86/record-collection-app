@@ -262,6 +262,10 @@ the ones that matter.
 - Static web pages are pre-rendered without the URL, so don't read
   `window.location` during render (hydration error #418) — read it in an
   effect.
+- `_layout.tsx` calls `useFonts(Ionicons.font)` so icons pre-render with their
+  glyphs; without it every page with an icon threw hydration error #418. Use
+  only Ionicons, or register any other icon font there too. (A dev-only
+  warning about the header title's maxWidth remains; it's harmless.)
 - Supabase's built-in email only reaches org members and is heavily rate
   limited; real users need custom SMTP configured.
 
