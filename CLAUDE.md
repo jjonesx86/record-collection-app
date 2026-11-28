@@ -204,6 +204,12 @@ the ones that matter.
   skipped. "Not On Label (…)" is stored as "Self-released". Close-but-not-exact → `record_enrichment` row with
   `status = 'suggested'` and a `suggestion`; owners accept/skip in
   `app/review.tsx` (RLS lets owners set only 'accepted'/'dismissed').
+- Keyword fallback: when Discogs' strict artist/title search finds nothing
+  (classical credits like "Brahms, The Juilliard String Quartet, …", split
+  credits, spelling variants), a plain `q=artist album` search runs. In the
+  job its result is ALWAYS a suggestion, ranked by the record's existing year
+  and label; in the app it's used only for interactive "Search Discogs"
+  (`keywordFallback: true`), never for automatic art lookups.
 - Suggestions: close matches only; one title inside another counts only for
   titles ≥ 6 chars as whole words (so "HER" ≠ "I Used To Know Her").
 - Most "can't find art" cases are data problems (typos, label in the artist

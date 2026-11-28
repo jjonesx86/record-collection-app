@@ -208,7 +208,11 @@ function usFirst(results: DiscogsRawResult[]): DiscogsRawResult[] {
   return us.length ? [...us, ...results.filter((r) => r.country !== 'US')] : results;
 }
 
-async function searchReleases(query: { artist?: string; album?: string }, signal?: AbortSignal): Promise<DiscogsResult[]> {
+async function searchReleases(
+  query: { artist?: string; album?: string },
+  signal?: AbortSignal,
+  opts: { keywordFallback?: boolean } = {}
+): Promise<DiscogsResult[]> {
   const artist = query.artist ? normalizeSearchTerm(query.artist) : undefined;
   const album = query.album ? normalizeSearchTerm(query.album) : undefined;
   const build = (extra: Record<string, string>) => {
@@ -221,7 +225,16 @@ async function searchReleases(query: { artist?: string; album?: string }, signal
   // 1. Vinyl, any country (US sorted first). 2. Any format, for miscategorised releases.
   const vinyl = await fetchSearch(build({ format: 'Vinyl' }), signal);
   if (vinyl.length) return usFirst(vinyl).map(mapResult);
-  return usFirst(await fetchSearch(build({}), signal)).map(mapResult);
+  const anyFormat = await fetchSearch(build({}), signal);
+  if (anyFormat.length || !opts.keywordFallback) return usFirst(anyFormat).map(mapResult);
+
+  // 3. Keyword search (interactive searches only, where the person picks the
+  //    result): the artist/title fields are strict, so classical records
+  //    ("Brahms, The Juilliard String Quartet, …") or split credits find nothing.
+  const q = [query.artist, query.album].filter(Boolean).join(' ').trim();
+  if (!q) return [];
+  const keyword = await fetchSearch(new URLSearchParams({ type: 'release', q }), signal);
+  return usFirst(keyword.filter((r) => !(r as { format?: string[] }).format?.includes('Unofficial Release'))).map(mapResult);
 }
 
 // ── Public API ──────────────────────────────────────────────────────────────
@@ -242,7 +255,7 @@ export function searchDiscogs(
 
   searchDebounceTimer = setTimeout(async () => {
     try {
-      const results = await searchReleases(query, controller.signal);
+      const results = await searchReleases(query, controller.signal, { keywordFallback: true });
       if (!controller.signal.aborted) callback(results);
     } catch (e) {
       if (controller.signal.aborted || (e instanceof Error && e.name === 'AbortError')) return;
@@ -251,8 +264,9 @@ export function searchDiscogs(
   }, debounceMs);
 }
 
+/** Interactive search (the person picks from the results), so the keyword fallback is on. */
 export async function searchDiscogsImmediate(query: { artist?: string; album?: string }): Promise<DiscogsResult[]> {
-  return searchReleases(query);
+  return searchReleases(query, undefined, { keywordFallback: true });
 }
 
 export async function lookupByBarcode(barcode: string): Promise<DiscogsResult[]> {
