@@ -178,3 +178,30 @@ create policy "replace own album covers" on storage.objects for update to authen
   using (bucket_id = 'album-covers' and (auth.uid())::text = (storage.foldername(name))[1]);
 create policy "see own album covers" on storage.objects for select to authenticated
   using (bucket_id = 'album-covers' and (auth.uid())::text = (storage.foldername(name))[1]);
+
+-- Tracklists filled by the enrich-records job; re-looked-up after identity edits (Nov 2026)
+alter table public.records add column if not exists tracklist_tries smallint not null default 0;
+
+create or replace function public.reset_tracklist_on_identity_change()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if lower(new.artist) is distinct from lower(old.artist)
+     or lower(new.album) is distinct from lower(old.album) then
+    new.tracklist := null;
+    new.tracklist_tries := 0;
+    -- the MusicBrainz id was matched on the old name
+    if new.musicbrainz_id is not distinct from old.musicbrainz_id then
+      new.musicbrainz_id := null;
+    end if;
+  elsif new.discogs_id is distinct from old.discogs_id
+     and new.tracklist is not distinct from old.tracklist then
+    new.tracklist := null;
+    new.tracklist_tries := 0;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists reset_tracklist_on_identity_change on public.records;
+create trigger reset_tracklist_on_identity_change
+  before update of artist, album, discogs_id on public.records
+  for each row execute function public.reset_tracklist_on_identity_change();

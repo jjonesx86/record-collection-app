@@ -11,11 +11,18 @@
 // accept or skip in the app. Year = original release year (Discogs master year,
 // else MusicBrainz first-release-date, else the pressing's year).
 //
+// Each run also saves tracklists for up to TRACK_BATCH records that have none
+// yet (records.tracklist null): the linked Discogs release, else MusicBrainz
+// (saved id, or an exact artist+title match). [] = looked, none found. Errors
+// count in records.tracklist_tries; given up after MAX_TRIES. A DB trigger
+// clears tracklist when artist/album/discogs_id change, so those get redone.
+//
 // Auth: header x-sync-secret (same Vault secret as sync-covers).
 // Optional body { "user_id": "<uuid>" } limits a run to one user (testing).
 import { adminClient } from '../_shared/covers.ts';
 
 const BATCH = 4;
+const TRACK_BATCH = 6;
 const MAX_TRIES = 3;
 const UA = 'VinylyApp/1.0 ( https://vinyly.ai )';
 const admin = adminClient();
@@ -55,7 +62,8 @@ async function musicbrainz<T>(path: string): Promise<T | null> {
     if (!res.ok) throw new Error(`MusicBrainz ${res.status}`);
     return res.json();
   }
-  return null; // busy; treat as no data this time
+  // Still busy: an error (retried on a later run), not "nothing found".
+  throw new Error('MusicBrainz busy');
 }
 
 // ── Matching ───────────────────────────────────────────────────────────────────
@@ -248,7 +256,7 @@ async function searchDiscogs(rec: Rec): Promise<{ exact?: Candidate; close?: Can
   return fits[0] ? { close: await toCandidate(fits[0]) } : {};
 }
 
-async function searchMusicBrainz(rec: Rec): Promise<Candidate | null> {
+async function searchMusicBrainz(rec: Pick<Rec, 'artist' | 'album'>, opts = { cover: true }): Promise<Candidate | null> {
   const q = `releasegroup:"${rec.album.replace(/"/g, ' ')}" AND artist:"${rec.artist.replace(/"/g, ' ')}"`;
   // deno-lint-ignore no-explicit-any
   const data = await musicbrainz<{ 'release-groups'?: any[] }>(`/release-group?query=${encodeURIComponent(q)}&limit=10`);
@@ -259,7 +267,7 @@ async function searchMusicBrainz(rec: Rec): Promise<Candidate | null> {
   });
   if (!exact) return null;
   let cover: string | undefined;
-  try {
+  if (opts.cover) try {
     const caa = await fetch(`https://coverartarchive.org/release-group/${exact.id}`, { signal: AbortSignal.timeout(10_000) });
     if (caa.ok) {
       const j = await caa.json();
@@ -313,6 +321,100 @@ async function enrich(rec: Rec): Promise<{ status: string; source?: string; fill
     if (hasDetail(fields)) return { status: 'suggested', source: close.source, suggestion: { fields, match: close.match } };
   }
   return { status: 'no_match' };
+}
+
+// ── Tracklists ─────────────────────────────────────────────────────────────────
+interface Track { position: string; title: string; duration?: string }
+interface TrackRec { id: string; artist: string; album: string; discogs_id: string | null; musicbrainz_id: string | null; tracklist_tries: number }
+
+async function discogsTracklist(id: string): Promise<Track[]> {
+  // deno-lint-ignore no-explicit-any
+  const rel = await discogs<any>(`/releases/${encodeURIComponent(id)}`);
+  // Side headings ("Side A") have type_ "heading"; keep real tracks only.
+  return (rel?.tracklist ?? [])
+    .filter((t: { type_?: string }) => !t.type_ || t.type_ === 'track')
+    .map((t: { position?: string; title: string; duration?: string }, i: number) => ({
+      position: t.position || String(i + 1),
+      title: t.title,
+      ...(t.duration ? { duration: t.duration } : {}),
+    }));
+}
+
+const formatLength = (ms?: number | null) => {
+  if (!ms) return undefined;
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** Same choice as the app: an official release, preferring vinyl with A1-style numbers. */
+async function musicbrainzTracklist(groupId: string): Promise<Track[]> {
+  // deno-lint-ignore no-explicit-any
+  const data = await musicbrainz<{ releases?: any[] }>(
+    `/release?release-group=${encodeURIComponent(groupId)}&status=official&inc=recordings+media&limit=10`
+  );
+  // deno-lint-ignore no-explicit-any
+  type R = any;
+  const releases: R[] = (data?.releases ?? []).filter((r: R) => r.media?.some((m: R) => m.tracks?.length));
+  const isVinyl = (r: R) => (r.media ?? []).some((m: R) => /vinyl/i.test(m.format ?? ''));
+  const sideNumbered = (r: R) => (r.media ?? []).every((m: R) => (m.tracks ?? []).every((t: R) => /^[A-Z]\d+$/i.test(t.number ?? '')));
+  const release = releases.find((r) => isVinyl(r) && sideNumbered(r)) ?? releases.find(isVinyl) ?? releases[0];
+  if (!release) return [];
+  const useNumbers = sideNumbered(release);
+  const tracks: Track[] = [];
+  for (const m of release.media ?? []) {
+    for (const t of m.tracks ?? []) {
+      const duration = formatLength(t.length);
+      tracks.push({
+        position: useNumbers ? String(t.number).toUpperCase() : String(tracks.length + 1),
+        title: t.title,
+        ...(duration ? { duration } : {}),
+      });
+    }
+  }
+  return tracks;
+}
+
+async function fillTracklist(rec: TrackRec): Promise<{ tracklist: Track[]; musicbrainz_id?: string }> {
+  if (rec.discogs_id) {
+    const tracks = await discogsTracklist(rec.discogs_id);
+    if (tracks.length) return { tracklist: tracks };
+  }
+  let mbid = rec.musicbrainz_id ?? undefined;
+  let found: string | undefined;
+  if (!mbid) {
+    const mb = await searchMusicBrainz(rec, { cover: false });
+    mbid = found = mb?.fields.musicbrainz_id ?? undefined;
+  }
+  if (!mbid) return { tracklist: [] };
+  return { tracklist: await musicbrainzTracklist(mbid), ...(found ? { musicbrainz_id: found } : {}) };
+}
+
+async function tracklistPass(onlyUser?: string): Promise<Record<string, number>> {
+  let query = admin
+    .from('records')
+    .select('id, artist, album, discogs_id, musicbrainz_id, tracklist_tries')
+    .is('tracklist', null)
+    .lt('tracklist_tries', MAX_TRIES);
+  if (onlyUser) query = query.eq('user_id', onlyUser);
+  const { data, error } = await query.order('tracklist_tries').order('created_at').limit(TRACK_BATCH);
+  if (error) return { tracklist_error: 1 };
+  const out: Record<string, number> = {};
+  for (const rec of (data ?? []) as TrackRec[]) {
+    try {
+      const { tracklist, musicbrainz_id } = await fillTracklist(rec);
+      const update: Record<string, unknown> = { tracklist };
+      if (musicbrainz_id) update.musicbrainz_id = musicbrainz_id;
+      // Only if still unset (the app may have saved one meanwhile).
+      await admin.from('records').update(update).eq('id', rec.id).is('tracklist', null);
+      const k = tracklist.length ? 'tracklist_found' : 'tracklist_none';
+      out[k] = (out[k] ?? 0) + 1;
+    } catch (e) {
+      if (e instanceof RateLimited) { out.rate_limited = 1; break; }
+      await admin.from('records').update({ tracklist_tries: rec.tracklist_tries + 1 }).eq('id', rec.id);
+      out.tracklist_error = (out.tracklist_error ?? 0) + 1;
+    }
+  }
+  return out;
 }
 
 Deno.serve(async (req) => {
@@ -370,5 +472,6 @@ Deno.serve(async (req) => {
     });
     results[outcome.status] = (results[outcome.status] ?? 0) + 1;
   }
-  return json({ checked: todo.length, ...results });
+  const tracks = results.rate_limited ? {} : await tracklistPass(onlyUser);
+  return json({ checked: todo.length, ...results, ...tracks });
 });
