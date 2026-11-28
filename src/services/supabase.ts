@@ -283,6 +283,42 @@ export async function insertRecord(record: Omit<VinylRecord, 'id' | 'created_at'
   return data;
 }
 
+// ── Album covers ────────────────────────────────────────────────────────────
+// Covers are copied into our own Storage bucket ("album-covers") by the
+// cache-cover edge function, so the app doesn't depend on Discogs' image
+// servers. The browser can't do the copy itself: i.discogs.com sends no CORS
+// headers.
+
+/** A real image link (CSV imports sometimes left junk like "#NAME?"). */
+export function isUsableCoverUrl(url?: string | null): url is string {
+  return !!url && /^https:\/\//i.test(url);
+}
+
+/** Already stored in our bucket. */
+export function isStoredCover(url?: string | null): boolean {
+  return !!url && url.includes('/storage/v1/object/public/album-covers/');
+}
+
+/**
+ * Copy a cover into our storage and point the record at it. Returns the URL the
+ * record now uses. If copying fails, falls back to saving the source URL
+ * directly (the old behaviour), so the album still gets its art.
+ */
+export async function saveCover(recordId: string, sourceUrl?: string): Promise<string | null> {
+  try {
+    const { data, error } = await db().functions.invoke('cache-cover', {
+      body: sourceUrl ? { record_id: recordId, source_url: sourceUrl } : { record_id: recordId },
+    });
+    if (error) throw error;
+    if (data?.url) return data.url as string;
+    throw new Error('No URL returned');
+  } catch {
+    if (!sourceUrl) return null;
+    await updateRecord(recordId, { album_art_url: sourceUrl });
+    return sourceUrl;
+  }
+}
+
 export async function updateRecord(id: string, updates: Partial<VinylRecord>): Promise<VinylRecord> {
   const { data, error } = await db()
     .from('records')

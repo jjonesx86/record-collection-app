@@ -1,13 +1,142 @@
+/**
+ * Discogs API client.
+ *
+ * Discogs allows 60 requests/minute per IP (a moving 60s window), and the app
+ * calls it straight from each user's browser. Earlier versions burst up to 18
+ * requests per search (3 sequential searches + 15 parallel release fetches),
+ * so a few searches or a bulk art run hit 429s. Now:
+ *
+ * - Every request goes through one queue: at most ~1 request/second and never
+ *   more than WINDOW_MAX in any 60s window. Browsers can't read Discogs'
+ *   X-Discogs-Ratelimit-* headers (not exposed via CORS), so we pace ourselves;
+ *   on native we also honour the remaining count when the headers are visible.
+ * - A 429 pauses the whole queue and retries with backoff; transient 5xx retry once.
+ * - Searches make at most 2 requests (vinyl, then any format), US pressings first.
+ * - No speculative release fetches: release details are fetched one at a time,
+ *   only when needed.
+ * - Responses are cached in memory for the session.
+ * - On web the token is sent as a query param with no custom headers, so the
+ *   browser doesn't send a CORS preflight before every request.
+ */
+import { Platform } from 'react-native';
 import { DiscogsResult, DiscogsSearchResponse, DiscogsRawResult } from '../types';
 
 const BASE_URL = 'https://api.discogs.com';
 const TOKEN = process.env.EXPO_PUBLIC_DISCOGS_TOKEN ?? '';
-const USER_AGENT = 'RecordCollectionApp/1.0';
+const IS_WEB = Platform.OS === 'web';
 
-const HEADERS = {
-  'User-Agent': USER_AGENT,
-  'Authorization': `Discogs token=${TOKEN}`,
-};
+const MIN_INTERVAL_MS = 1100;   // ~55 req/min at most, steady
+const WINDOW_MS = 60_000;
+const WINDOW_MAX = 50;          // stay under Discogs' 60/min with headroom for other tabs
+const BACKOFF_MS = [3000, 8000, 20000, 45000];
+const TIMEOUT_MS = 15_000;
+const CACHE_MAX = 300;
+
+export class DiscogsRateLimitError extends Error {
+  constructor() {
+    super('Discogs is busy right now. Please wait a minute and try again.');
+    this.name = 'DiscogsRateLimitError';
+  }
+}
+
+// ── Request queue ───────────────────────────────────────────────────────────
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+let chain: Promise<unknown> = Promise.resolve();
+let lastRequestAt = 0;
+let pausedUntil = 0;
+const sentAt: number[] = []; // timestamps of requests in the current window
+
+/** Test/diagnostic hook: how many requests have actually been sent. */
+export const discogsStats = { sent: 0, rateLimited: 0, cacheHits: 0 };
+
+async function waitForSlot(): Promise<void> {
+  for (;;) {
+    const now = Date.now();
+    while (sentAt.length && now - sentAt[0] > WINDOW_MS) sentAt.shift();
+    let wait = Math.max(lastRequestAt + MIN_INTERVAL_MS - now, pausedUntil - now, 0);
+    if (sentAt.length >= WINDOW_MAX) wait = Math.max(wait, sentAt[0] + WINDOW_MS - now + 50);
+    if (wait <= 0) break;
+    await sleep(wait);
+  }
+  lastRequestAt = Date.now();
+  sentAt.push(lastRequestAt);
+}
+
+function aborted(signal?: AbortSignal): Error {
+  const e = new Error('Aborted');
+  e.name = 'AbortError';
+  return e;
+}
+
+async function sendWithRetry(path: string, signal?: AbortSignal): Promise<unknown> {
+  const url = new URL(BASE_URL + path);
+  const init: RequestInit = {};
+  if (IS_WEB) {
+    if (TOKEN) url.searchParams.set('token', TOKEN);
+  } else {
+    init.headers = { 'User-Agent': 'VinylyApp/1.0 +https://vinyly.ai', Authorization: `Discogs token=${TOKEN}` };
+  }
+
+  for (let attempt = 0; ; attempt++) {
+    if (signal?.aborted) throw aborted(signal);
+    await waitForSlot();
+    if (signal?.aborted) throw aborted(signal);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const onAbort = () => controller.abort();
+    signal?.addEventListener('abort', onAbort);
+    let response: Response;
+    try {
+      discogsStats.sent++;
+      response = await fetch(url.toString(), { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    }
+
+    // Native can see the rate-limit headers; slow down before running out.
+    const remaining = Number(response.headers.get('x-discogs-ratelimit-remaining'));
+    if (Number.isFinite(remaining) && response.headers.has('x-discogs-ratelimit-remaining') && remaining <= 3) {
+      pausedUntil = Math.max(pausedUntil, Date.now() + 15_000);
+    }
+
+    if (response.status === 429) {
+      discogsStats.rateLimited++;
+      const delay = BACKOFF_MS[attempt];
+      if (delay === undefined) throw new DiscogsRateLimitError();
+      pausedUntil = Math.max(pausedUntil, Date.now() + delay); // pause everyone, not just this request
+      continue;
+    }
+    if (response.status >= 500 && attempt === 0) {
+      await sleep(2000);
+      continue;
+    }
+    if (!response.ok) throw new Error(`Discogs error: ${response.status}`);
+    return response.json();
+  }
+}
+
+const cache = new Map<string, unknown>();
+
+/** Queued, rate-limited, cached GET. Requests run one at a time, in order. */
+function discogsGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  if (cache.has(path)) {
+    discogsStats.cacheHits++;
+    return Promise.resolve(cache.get(path) as T);
+  }
+  const run = chain.then(() => sendWithRetry(path, signal));
+  chain = run.catch(() => undefined); // a failure must not block the queue
+  return run.then((data) => {
+    cache.set(path, data);
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+    return data as T;
+  });
+}
+
+// ── Result mapping ──────────────────────────────────────────────────────────
 
 function toHttps(url?: string): string | undefined {
   if (!url) return undefined;
@@ -52,8 +181,6 @@ function parseArtistFromTitle(title: string): { artist: string; album: string } 
 
 function mapResult(raw: DiscogsRawResult): DiscogsResult {
   const { artist, album } = parseArtistFromTitle(raw.title);
-  const cover = parseCoverImage(raw);
-
   return {
     id: raw.id,
     title: album || raw.title,
@@ -61,140 +188,102 @@ function mapResult(raw: DiscogsRawResult): DiscogsResult {
     year: raw.year ? parseInt(raw.year, 10) : undefined,
     label: raw.label?.[0],
     thumb: toHttps(raw.thumb),
-    cover_image: cover,
+    cover_image: parseCoverImage(raw),
     genre: raw.genre,
     style: raw.style,
     discogs_id: String(raw.id),
   };
 }
 
-async function fetchWithTimeout(url: string, timeoutMs = 10000): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { headers: HEADERS, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+async function fetchSearch(params: URLSearchParams, signal?: AbortSignal): Promise<DiscogsRawResult[]> {
+  params.set('per_page', '25');
+  const data = await discogsGet<DiscogsSearchResponse>(`/database/search?${params}`, signal);
+  return data.results ?? [];
 }
 
-async function fetchSearch(params: URLSearchParams): Promise<DiscogsResult[]> {
-  const response = await fetchWithTimeout(`${BASE_URL}/database/search?${params}`);
-  if (!response.ok) throw new Error(`Discogs error: ${response.status}`);
-  const data: DiscogsSearchResponse = await response.json();
-  return data.results.map(mapResult);
+/** US pressings first (the family's records are mostly US), otherwise Discogs' order. */
+function usFirst(results: DiscogsRawResult[]): DiscogsRawResult[] {
+  const us = results.filter((r) => r.country === 'US');
+  return us.length ? [...us, ...results.filter((r) => r.country !== 'US')] : results;
 }
 
-// Discogs search results often return empty cover_image/thumb. Fetch release
-// details for the first 5 imageless results to get actual artwork.
-async function enrichWithImages(results: DiscogsResult[]): Promise<DiscogsResult[]> {
-  const needsEnrichment = results.slice(0, 3).every(r => !r.cover_image);
-  if (!needsEnrichment) return results;
-
-  const enriched = await Promise.all(
-    results.slice(0, 15).map(async (result) => {
-      if (result.cover_image) return result;
-      try {
-        const details = await fetchReleaseDetails(result.discogs_id);
-        return details.cover_image ? { ...result, cover_image: details.cover_image } : result;
-      } catch {
-        return result;
-      }
-    })
-  );
-
-  return [...enriched, ...results.slice(15)];
-}
-
-async function searchWithVinylFallback(query: { artist?: string; album?: string }): Promise<DiscogsResult[]> {
+async function searchReleases(query: { artist?: string; album?: string }, signal?: AbortSignal): Promise<DiscogsResult[]> {
   const artist = query.artist ? normalizeSearchTerm(query.artist) : undefined;
   const album = query.album ? normalizeSearchTerm(query.album) : undefined;
-
-  function buildParams(extra: Record<string, string>): URLSearchParams {
+  const build = (extra: Record<string, string>) => {
     const p = new URLSearchParams({ type: 'release', ...extra });
     if (artist) p.set('artist', artist);
     if (album) p.set('release_title', album);
     return p;
-  }
+  };
 
-  // 1. US vinyl pressings first
-  const usVinyl = await fetchSearch(buildParams({ format: 'Vinyl', country: 'US' }));
-  if (usVinyl.length > 0) return enrichWithImages(usVinyl);
-
-  // 2. Any country vinyl
-  const anyVinyl = await fetchSearch(buildParams({ format: 'Vinyl' }));
-  if (anyVinyl.length > 0) return enrichWithImages(anyVinyl);
-
-  // 3. Any format (some vinyl releases are miscategorised on Discogs)
-  return enrichWithImages(await fetchSearch(buildParams({})));
+  // 1. Vinyl, any country (US sorted first). 2. Any format, for miscategorised releases.
+  const vinyl = await fetchSearch(build({ format: 'Vinyl' }), signal);
+  if (vinyl.length) return usFirst(vinyl).map(mapResult);
+  return usFirst(await fetchSearch(build({}), signal)).map(mapResult);
 }
 
-let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+// ── Public API ──────────────────────────────────────────────────────────────
 
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let searchController: AbortController | null = null;
+
+/** Debounced search for as-you-type UIs. A newer search cancels an older one still waiting in the queue. */
 export function searchDiscogs(
   query: { artist?: string; album?: string },
   callback: (results: DiscogsResult[], error?: string) => void,
   debounceMs = 600
 ): void {
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+  searchController?.abort();
+  const controller = new AbortController();
+  searchController = controller;
 
   searchDebounceTimer = setTimeout(async () => {
     try {
-      const results = await searchWithVinylFallback(query);
-      callback(results);
+      const results = await searchReleases(query, controller.signal);
+      if (!controller.signal.aborted) callback(results);
     } catch (e) {
+      if (controller.signal.aborted || (e instanceof Error && e.name === 'AbortError')) return;
       callback([], e instanceof Error ? e.message : 'Search failed');
     }
   }, debounceMs);
 }
 
 export async function searchDiscogsImmediate(query: { artist?: string; album?: string }): Promise<DiscogsResult[]> {
-  return searchWithVinylFallback(query);
+  return searchReleases(query);
 }
 
 export async function lookupByBarcode(barcode: string): Promise<DiscogsResult[]> {
-  const params = new URLSearchParams({ barcode, type: 'release', format: 'Vinyl' });
-  const results = await fetchSearch(params);
-  if (results.length > 0) return results;
-
-  // Retry without format filter
-  const broad = new URLSearchParams({ barcode, type: 'release' });
-  return fetchSearch(broad);
+  const vinyl = await fetchSearch(new URLSearchParams({ barcode, type: 'release', format: 'Vinyl' }));
+  if (vinyl.length) return usFirst(vinyl).map(mapResult);
+  return usFirst(await fetchSearch(new URLSearchParams({ barcode, type: 'release' }))).map(mapResult);
 }
 
 /**
- * Best-effort album art lookup: searches Discogs, and if the search result
- * has no usable image, fetches the full release to get the real artwork.
+ * Best-effort album art lookup. At most 3 requests: up to 2 searches, plus one
+ * release fetch only if no search result has a usable image.
  */
 export async function findAlbumArt(query: { artist: string; album: string }): Promise<string | undefined> {
-  const results = await searchWithVinylFallback(query);
+  const results = await searchReleases(query);
   if (results.length === 0) return undefined;
 
-  // Check the first several results — the top result often has no cover but later ones do
-  const candidates = results.slice(0, 5);
-  const withCover = candidates.find((r) => r.cover_image);
+  const withCover = results.slice(0, 10).find((r) => r.cover_image);
   if (withCover?.cover_image) return withCover.cover_image;
 
-  // None had a usable cover in search results — fetch full release details for the best match
-  const best = candidates[0];
-  if (best.discogs_id) {
-    try {
-      const details = await fetchReleaseDetails(best.discogs_id);
-      if (details.cover_image) return details.cover_image;
-    } catch {
-      // ignore — fall through to thumb
-    }
+  const best = results[0];
+  try {
+    const details = await fetchReleaseDetails(best.discogs_id);
+    if (details.cover_image) return details.cover_image;
+  } catch {
+    // fall through to thumb
   }
-
   return best.thumb ?? undefined;
 }
 
 export async function fetchReleaseDetails(discogsId: string): Promise<{ artist: string; label?: string; year?: number; cover_image?: string }> {
-  const response = await fetchWithTimeout(`${BASE_URL}/releases/${discogsId}`);
-
-  if (!response.ok) throw new Error(`Discogs error: ${response.status}`);
-
-  const data = await response.json();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data = await discogsGet<any>(`/releases/${encodeURIComponent(discogsId)}`);
   return {
     artist: data.artists?.[0]?.name ?? '',
     label: data.labels?.[0]?.name,

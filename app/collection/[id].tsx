@@ -16,7 +16,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCollectionStore } from '../../src/store/collectionStore';
-import { deleteRecord, moveToCollection, updateRecord } from '../../src/services/supabase';
+import { deleteRecord, moveToCollection, updateRecord, saveCover } from '../../src/services/supabase';
 import { findAlbumArt } from '../../src/services/discogs';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
 
@@ -193,8 +193,8 @@ export default function RecordDetailScreen() {
         Alert.alert('Not Found', 'No album art found on Discogs for this record.');
         return;
       }
-      await updateRecord(record.id, { album_art_url: artUrl });
-      updateStoreRecord(record.id, { album_art_url: artUrl });
+      const saved = await saveCover(record.id, artUrl);
+      if (saved) updateStoreRecord(record.id, { album_art_url: saved });
     } catch (e) {
       Alert.alert('Error', e instanceof Error ? e.message : 'Failed to fetch album art.');
     } finally {

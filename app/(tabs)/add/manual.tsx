@@ -20,7 +20,7 @@ import { AlbumArtImage } from '../../../src/components/AlbumArtImage';
 import { DiscogsResultsPicker } from '../../../src/components/DiscogsResultsPicker';
 import { useDiscogs } from '../../../src/hooks/useDiscogs';
 import { useCollectionStore } from '../../../src/store/collectionStore';
-import { insertRecord, updateRecord } from '../../../src/services/supabase';
+import { insertRecord, saveCover } from '../../../src/services/supabase';
 import { findAlbumArt } from '../../../src/services/discogs';
 import { DiscogsResult, VinylRecord } from '../../../src/types';
 
@@ -157,18 +157,17 @@ export default function ManualEntryScreen() {
       addRecord(newRecord);
       setSavedRecord(newRecord);
 
-      // If no art was found via Discogs, fetch it in the background
-      if (!artUrl.trim()) {
-        findAlbumArt({ artist: artist.trim(), album: album.trim() })
-          .then(url => {
-            if (url) {
-              updateRecord(newRecord.id, { album_art_url: url }).catch(() => {});
-              updateStoreRecord(newRecord.id, { album_art_url: url });
-              setSavedRecord(prev => prev ? { ...prev, album_art_url: url } : prev);
-            }
-          })
-          .catch(() => {});
-      }
+      // In the background: find art if Discogs gave none, then copy it into our storage.
+      const applyArt = (url: string | null) => {
+        if (!url) return;
+        updateStoreRecord(newRecord.id, { album_art_url: url });
+        setSavedRecord(prev => prev ? { ...prev, album_art_url: url } : prev);
+      };
+      const source = artUrl.trim();
+      (source ? Promise.resolve(source) : findAlbumArt({ artist: artist.trim(), album: album.trim() }))
+        .then(url => (url ? saveCover(newRecord.id, url) : null))
+        .then(applyArt)
+        .catch(() => {});
     } catch (e) {
       Alert.alert('Error', e instanceof Error ? e.message : 'Failed to save record.');
     } finally {

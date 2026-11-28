@@ -45,5 +45,6 @@ export interface DiscogsRawResult {
   thumb?: string;
   cover_image?: string;
   resource_url?: string;
+  country?: string;
   type: string;
 }
