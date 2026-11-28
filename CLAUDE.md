@@ -164,8 +164,6 @@ the ones that matter.
     `cover_sync_secret_matches` RPC; never print or copy that secret.
   - Check it: `select * from cron.job_run_details order by start_time desc limit 5;`
     and `select content from net._http_response order by id desc limit 5;`
-  - `cover_url_backup_20261128` holds every cover URL from before the first
-    sync (undo SQL is in the migration comment). Safe to drop once happy.
   The browser can't copy images itself: i.discogs.com sends no CORS headers.
 - MusicBrainz (fallback): ~1 req/s per IP, CORS allowed, but it often answers
   503 when its servers are busy (a "global" limit, not us) — its client queues
@@ -215,11 +213,8 @@ the ones that matter.
 - Most "can't find art" cases are data problems (typos, label in the artist
   field, series like Vinyl Moon that Discogs lists as artist "Various"). Fix
   the record, then delete its `record_enrichment` row so the job re-checks it.
-  `record_title_backup_20261128` holds the 8 albums corrected in Nov 2026.
 - Each record is looked at once (`record_enrichment` row); errors retry ≤3 times.
   To re-check a record, delete its `record_enrichment` row.
-- `record_details_backup_20261128` holds every record's details from before
-  the first run (undo SQL in the migration comment). Safe to drop once happy.
 - Check it: `select status, count(*) from record_enrichment group by 1;` and
   `select content from net._http_response order by id desc limit 5;`
 
