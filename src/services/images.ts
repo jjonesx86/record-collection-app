@@ -1,30 +1,38 @@
 /**
- * Small images for thumbnails. Covers and profile photos in our Supabase
- * storage are stored full size (often 100–900 KB); Supabase's image
- * transformation endpoint serves a resized WebP instead (a 170 px cover tile
- * is ~10 KB). Supabase Pro includes 100 source images a month, then about
- * $5 per 1,000; transformed images are cached by Supabase's CDN.
+ * Small images for thumbnails, at no cost: background job `make-thumbs`
+ * stores a small JPEG next to every image in our storage
+ *   album-covers/<user>/<record>.jpg?v=123  → <record>.123.thumb.jpg  (400×400)
+ *   profile-images/<user>/profile.jpg?t=456 → profile.456.thumb.jpg   (256×256)
+ * Originals are 100–900 KB; thumbnails ~20–40 KB.
  *
- * Anything not in our storage (e.g. a Discogs URL not copied yet) is
- * returned unchanged.
+ * We deliberately do NOT use Supabase's image transformation endpoint
+ * (/storage/v1/render/…): it's billed per image, and the owner wants no
+ * charges for this site.
+ *
+ * A brand-new image has no thumbnail for up to a minute: callers must fall
+ * back to the original when the thumbnail fails to load (AlbumArtImage and
+ * Thumb do).
  */
 const OBJECT_PATH = '/storage/v1/object/public/';
-const RENDER_PATH = '/storage/v1/render/image/public/';
+const THUMB_SIZE: Record<string, number> = { 'album-covers': 400, 'profile-images': 256 };
 
-/** Pixel sizes we request, so the CDN cache is shared between screens. */
-const STEPS = [64, 128, 256, 384, 512, 768];
-
-/** `displaySize` is the on-screen size in CSS pixels; 2× is requested for sharp phone screens. */
+/**
+ * The stored thumbnail for one of our storage images, when it's big enough
+ * for `displaySize` CSS pixels on a 2× screen; otherwise the original. Other
+ * URLs (e.g. a Discogs cover not copied yet) are returned unchanged.
+ */
 export function thumbUrl(url: string | null | undefined, displaySize: number): string | undefined {
   if (!url) return undefined;
-  if (!url.includes(OBJECT_PATH)) return url;
-  const want = Math.ceil(displaySize * 2);
-  const px = STEPS.find((s) => s >= want) ?? STEPS[STEPS.length - 1];
-  const [base, query] = url.split('?');
-  const params = new URLSearchParams(query ?? ''); // keeps ?v= (changes when the cover changes)
-  params.set('width', String(px));
-  params.set('height', String(px));
-  params.set('resize', 'cover');
-  params.set('quality', '70');
-  return `${base.replace(OBJECT_PATH, RENDER_PATH)}?${params}`;
+  const i = url.indexOf(OBJECT_PATH);
+  if (i === -1) return url;
+  const bucket = url.slice(i + OBJECT_PATH.length).split('/')[0];
+  const size = THUMB_SIZE[bucket];
+  if (!size || displaySize * 2 > size * 1.1) return url;
+  const [path, query] = url.split('?');
+  if (/\.thumb\.jpg$/.test(path)) return url;
+  // The thumbnail's name includes the original's version (?v= on covers, ?t= on
+  // profile photos), so a replaced image never shows an old cached thumbnail.
+  // Must match RPC thumbs_todo:  <path>.jpg?v=123 → <path>.123.thumb.jpg
+  const ver = /(?:^|&)[vt]=(\d+)/.exec(query ?? '')?.[1] ?? '0';
+  return path.replace(/\.[A-Za-z0-9]+$/, '') + `.${ver}.thumb.jpg`;
 }

@@ -48,7 +48,7 @@ import {
   ViewMode,
 } from '../src/services/browse';
 import { VinylRecord } from '../src/types';
-import { thumbUrl } from '../src/services/images';
+import { Thumb } from '../src/components/Thumb';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -268,14 +268,14 @@ function Hero({ collection, covers, width, albums, artists, wishlist, onBack }: 
     <View style={styles.hero}>
       <View style={[styles.mosaic, { height: tile * 2 }]}>
         {mosaic.map((r) => (
-          <Image key={r.id} source={{ uri: thumbUrl(r.album_art_url, tile) }} style={{ width: tile, height: tile }} />
+          <Thumb key={r.id} uri={r.album_art_url} size={tile} style={{ width: tile, height: tile }} />
         ))}
         <View style={styles.mosaicShade} />
       </View>
       {onBack ? <BackButton onPress={onBack} /> : null}
       <View style={styles.heroBody}>
         {collection.profileImageUrl ? (
-          <Image source={{ uri: thumbUrl(collection.profileImageUrl, 104) }} style={styles.avatar} />
+          <Thumb uri={collection.profileImageUrl} size={104} style={styles.avatar} />
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <Ionicons name="disc" size={34} color="rgba(255,255,255,0.7)" />

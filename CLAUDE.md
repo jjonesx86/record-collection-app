@@ -17,8 +17,8 @@ stable — ask before deleting it.
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `sms-lookup`, `cache-cover`,
-  `sync-covers` and `enrich-records`, and pg_cron jobs `sync-covers` and
-  `enrich-records` (each every minute).
+  `sync-covers`, `enrich-records` and `make-thumbs`, and pg_cron jobs
+  `sync-covers`, `enrich-records` and `make-thumbs` (each every minute).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
 - **Discogs API** for album lookup (`src/services/discogs.ts`), with **MusicBrainz +
@@ -82,7 +82,7 @@ src/
   services/supabase.ts  ALL database/auth/storage calls go through here
   services/stats.ts     pure stats calculations for app/stats.tsx
   services/browse.ts    sort/filter/grid-row helpers shared by home + public page
-  services/images.ts    thumbUrl(): resized WebP thumbnails of our storage images
+  services/images.ts    thumbUrl(): our stored thumbnail for a storage image (free)
   services/albumLookup.ts  search/barcode/art/tracklist: Discogs first, MusicBrainz fallback
   services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem(.web).ts
   hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
@@ -98,6 +98,7 @@ supabase/
   functions/cache-cover/ copies one record's cover right away (called by the app)
   functions/sync-covers/ background job: copies any outside-hosted covers (pg_cron)
   functions/enrich-records/ background job: fills in missing year/label/genre/cover + tracklists (pg_cron)
+  functions/make-thumbs/ background job: stores a small JPEG next to every stored image (pg_cron)
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
@@ -201,12 +202,19 @@ the ones that matter.
 - `isUsableCoverUrl()` — CSV imports left some `album_art_url = '#NAME?'`;
   treat anything not starting with https:// as missing.
 - Deleting a record does not delete its stored cover file (small orphan files).
-- **Show thumbnails, not originals:** wrap any storage image URL in
-  `thumbUrl(url, displaySize)` (`src/services/images.ts`); it points at
-  Supabase's image transformation endpoint (`/storage/v1/render/image/…`,
-  resized WebP, CDN-cached). `AlbumArtImage.web` does it automatically and
-  falls back to the original if the thumbnail fails. Originals are 100–900 KB;
-  thumbnails ~2–15 KB. Pro includes 100 source images/month, then ~$5/1,000.
+- **Show thumbnails, not originals — and never use paid image
+  transformations.** The owner wants NO usage charges, so don't use
+  Supabase's `/storage/v1/render/image/…` endpoint (billed per image; the
+  feature should be switched off in Storage → Settings). Instead job
+  `make-thumbs` (pg_cron, every minute, 8 per run, imagescript in Deno)
+  stores `<path>.<version>.thumb.jpg` next to each image used by a record or
+  profile (covers 400×400, profile photos 256×256, ~30–40 KB); the version is
+  the URL's `?v=` (covers) or `?t=` (profile photos), so replaced images get
+  new thumbnails. RPC `thumbs_todo` lists what's missing; failures go to
+  `thumb_failures` (3 tries). In the app use `AlbumArtImage` or `Thumb`
+  (both fall back to the original until the thumbnail exists) — or
+  `thumbUrl(url, displaySize)`, which returns the original when the display
+  is bigger than the thumbnail.
 - The Discogs token ships in the web bundle and is in `.env.example` in this
   public repo — treat it as public; rotate it if abused.
 
