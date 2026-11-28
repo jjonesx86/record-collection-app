@@ -65,6 +65,27 @@ export async function updatePassword(password: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Where password-reset emails send people. Must be in Supabase Auth → URL Configuration → Redirect URLs. */
+function passwordResetUrl(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return `${window.location.origin}/auth/reset`;
+  }
+  return 'https://vinyly.ai/auth/reset';
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await db().auth.resetPasswordForEmail(email, {
+    redirectTo: passwordResetUrl(),
+  });
+  if (error) throw error;
+}
+
+/** Current session from local storage (no network call). Waits for any auth tokens in the URL to be processed. */
+export async function getSession(): Promise<Session | null> {
+  const { data: { session } } = await db().auth.getSession();
+  return session;
+}
+
 export async function getCurrentUser() {
   const { data: { user } } = await db().auth.getUser();
   return user;

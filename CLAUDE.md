@@ -103,9 +103,15 @@ the ones that matter.
   event queue and caused spinning/blank pages. Keep that callback synchronous.
 - `babel.config.js` rewrites `import.meta` because Zustand devtools breaks
   Metro's web bundle otherwise. Don't remove it.
-- Supabase Auth "Site URL" must be `https://vinyly.ai` (it was defaulting to
-  localhost, breaking reset emails). There is no forgot/reset-password screen
-  yet.
+- Password reset: `auth/forgot.tsx` sends the email with
+  `redirectTo: <origin>/auth/reset`; `auth/reset.tsx` sets the new password.
+  `_layout.tsx` must never redirect away from `/auth/reset` (the user arrives
+  signed in), and handles `PASSWORD_RECOVERY`. Supabase Auth → URL
+  Configuration needs Site URL `https://vinyly.ai` and `https://vinyly.ai/**`
+  in Redirect URLs, or reset links fall back to the Site URL.
+- Static web pages are pre-rendered without the URL, so don't read
+  `window.location` during render (hydration error #418) — read it in an
+  effect.
 - Supabase's built-in email only reaches org members and is heavily rate
   limited; real users need custom SMTP configured.
 

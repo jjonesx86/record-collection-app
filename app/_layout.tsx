@@ -11,13 +11,24 @@ function webRedirect(path: string) {
   if (typeof window !== 'undefined') window.location.href = path;
 }
 
+// Password-reset links land here signed in; never bounce users off it.
+const RESET_PATH = '/auth/reset';
+
+function currentPath(): string {
+  return typeof window !== 'undefined' ? window.location.pathname : '/';
+}
+
 export default function RootLayout() {
   const initialised = useRef(false);
 
   useEffect(() => {
     const { data: { subscription } } = onAuthStateChange((event, session) => {
       if (event === 'INITIAL_SESSION' && Platform.OS === 'web') {
-        const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+        const pathname = currentPath();
+        if (pathname === RESET_PATH) {
+          initialised.current = true;
+          return;
+        }
         // Only reroute from the root or auth pages — if already in the app, do nothing
         if (session?.user && (pathname === '/' || pathname.startsWith('/auth'))) {
           // Navigate immediately; fetch profile in the background so we never block this callback
@@ -37,6 +48,15 @@ export default function RootLayout() {
         return;
       }
 
+      if (event === 'PASSWORD_RECOVERY') {
+        // User arrived from a reset email (possibly at the Site URL root if the
+        // redirect URL wasn't allowed). Send them to choose a new password.
+        if (Platform.OS !== 'web' || currentPath() !== RESET_PATH) {
+          router.replace(RESET_PATH as Href);
+        }
+        return;
+      }
+
       if (event === 'SIGNED_IN' && Platform.OS === 'web') {
         // Fetch profile in the background — never await inside this callback
         if (session?.user) {
@@ -49,8 +69,8 @@ export default function RootLayout() {
             })
             .catch(() => {});
         }
-        const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-        if (pathname === '/' || pathname.startsWith('/auth')) {
+        const pathname = currentPath();
+        if (pathname !== RESET_PATH && (pathname === '/' || pathname.startsWith('/auth'))) {
           router.replace('/home' as Href);
         }
         return;
@@ -81,6 +101,8 @@ export default function RootLayout() {
       >
         <Stack.Screen name="auth/login" options={{ headerShown: false }} />
         <Stack.Screen name="auth/signup" options={{ headerShown: false }} />
+        <Stack.Screen name="auth/forgot" options={{ headerShown: false }} />
+        <Stack.Screen name="auth/reset" options={{ headerShown: false }} />
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="collection/[id]" options={{ title: 'Record Details', headerBackTitle: 'Collection' }} />
