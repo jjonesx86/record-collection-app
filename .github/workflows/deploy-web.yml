@@ -1,0 +1,47 @@
+# Builds the web app and deploys it to EAS Hosting (vinyly.ai) on every push
+# to main. Can also be run by hand: GitHub → Actions → Deploy web → Run workflow.
+#
+# Needs the repository secret EXPO_TOKEN (an Expo access token from
+# expo.dev → Account settings → Access tokens).
+name: Deploy web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at once; a newer push waits for the current one.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The app's EXPO_PUBLIC_* values are public (they ship in the browser
+      # bundle) and are kept in .env.example, so use that as the build's .env.
+      - name: Create .env
+        run: cp .env.example .env
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build and deploy
+        run: npm run deploy:web

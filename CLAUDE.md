@@ -31,7 +31,10 @@ npx tsc --noEmit     # type check (there are no tests or linter configured)
 npm run deploy:web   # export web build → scripts/fix-web-bundle.js → EAS Hosting (alias "vinyly")
 ```
 
-Deploy needs `npx eas login` with the Expo account that owns project
+**Deploys are automatic:** `.github/workflows/deploy-web.yml` runs type check +
+`npm run deploy:web` on every push to `main` (or manually from GitHub → Actions →
+Deploy web → Run workflow), using the `EXPO_TOKEN` repo secret. Deploying by
+hand needs `npx eas login` with the Expo account that owns project
 `a9c63d3c-adc1-4f92-9ddf-ca06e87e1d63`.
 
 `scripts/fix-web-bundle.js` is a post-export safety net: it replaces any
