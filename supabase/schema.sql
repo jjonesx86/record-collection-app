@@ -88,3 +88,7 @@ create policy "public read profiles" on user_profiles for select to anon using (
 
 -- Live update policy also allows rows with no owner (left from the multi-user migration):
 --   using ((auth.uid() = user_id) or (user_id is null)) with check (auth.uid() = user_id)
+
+-- ── Nov 2026 ──
+-- Hidden profiles (the automated test account) are left off the social/Explore list.
+alter table user_profiles add column if not exists hidden boolean not null default false;

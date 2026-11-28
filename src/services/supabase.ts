@@ -189,6 +189,7 @@ export async function fetchAllProfiles(): Promise<PublicProfile[]> {
   const { data, error } = await db()
     .from('user_profiles')
     .select('user_id, collection_name, profile_image_url')
+    .eq('hidden', false) // e.g. the automated test account
     .order('collection_name');
   if (error) throw error;
   return data ?? [];
