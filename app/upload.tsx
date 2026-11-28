@@ -45,6 +45,8 @@ import {
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
+import { notify } from '../src/services/notify';
+import { colors, column, radius, type, webHover } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
@@ -197,7 +199,7 @@ export default function SettingsScreen() {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please allow access to your photo library in Settings.');
+        notify('Permission Required', 'Please allow access to your photo library in Settings.');
         return;
       }
 
@@ -214,7 +216,7 @@ export default function SettingsScreen() {
       await updateUserProfile({ profile_image_url: url });
       setProfileImageUri(url);
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to upload image.');
+      notify('Error', e instanceof Error ? e.message : 'Failed to upload image.');
     }
   };
 
@@ -247,15 +249,15 @@ export default function SettingsScreen() {
     if (!nameLoaded) return;
     const trimmed = nameInput.trim();
     if (!trimmed) {
-      Alert.alert('Invalid Name', 'Collection name cannot be empty.');
+      notify('Invalid Name', 'Collection name cannot be empty.');
       return;
     }
     try {
       await updateUserProfile({ collection_name: trimmed });
       setCollectionName(trimmed);
-      Alert.alert('Saved', 'Collection name updated.');
+      notify('Saved', 'Collection name updated.');
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to save name.');
+      notify('Error', e instanceof Error ? e.message : 'Failed to save name.');
     }
   };
 
@@ -263,38 +265,38 @@ export default function SettingsScreen() {
   const handleUpdateEmail = async () => {
     const trimmed = emailInput.trim();
     if (!trimmed) {
-      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      notify('Invalid Email', 'Please enter a valid email address.');
       return;
     }
     try {
       await updateEmail(trimmed);
-      Alert.alert('Email Updated', 'Your email address has been updated.');
+      notify('Email Updated', 'Your email address has been updated.');
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to update email.');
+      notify('Error', e instanceof Error ? e.message : 'Failed to update email.');
     }
   };
 
   // ── Password update ───────────────────────────────────────────────
   const handleUpdatePassword = async () => {
     if (!newPassword) {
-      Alert.alert('Enter Password', 'Please enter a new password.');
+      notify('Enter Password', 'Please enter a new password.');
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert('Too Short', 'Password must be at least 6 characters.');
+      notify('Too Short', 'Password must be at least 6 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Mismatch', 'Passwords do not match.');
+      notify('Mismatch', 'Passwords do not match.');
       return;
     }
     try {
       await updatePassword(newPassword);
       setNewPassword('');
       setConfirmPassword('');
-      Alert.alert('Password Updated', 'Your password has been changed.');
+      notify('Password Updated', 'Your password has been changed.');
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to update password.');
+      notify('Error', e instanceof Error ? e.message : 'Failed to update password.');
     }
   };
 
@@ -308,7 +310,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: async () => {
             try { await signOut(); } catch (e) {
-              Alert.alert('Error', e instanceof Error ? e.message : 'Failed to sign out.');
+              notify('Error', e instanceof Error ? e.message : 'Failed to sign out.');
             }
           },
         },
@@ -352,9 +354,9 @@ export default function SettingsScreen() {
                       await deleteAllUserRecords();
                       useCollectionStore.getState().setRecords([]);
                       useCollectionStore.getState().setLastFetched(0);
-                      Alert.alert('Done', 'Your catalog has been deleted.');
+                      notify('Done', 'Your catalog has been deleted.');
                     } catch (e) {
-                      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to delete catalog.');
+                      notify('Error', e instanceof Error ? e.message : 'Failed to delete catalog.');
                     }
                   },
                 },
@@ -380,17 +382,17 @@ export default function SettingsScreen() {
       const parsed = parseCsv(csvText);
 
       if (parsed.errors.length > 0) {
-        Alert.alert('Parse Warnings', parsed.errors.slice(0, 3).join('\n'));
+        notify('Parse Warnings', parsed.errors.slice(0, 3).join('\n'));
       }
       if (parsed.total === 0) {
-        Alert.alert('No Records Found', 'Make sure the CSV has Artist and Album columns.');
+        notify('No Records Found', 'Make sure the CSV has Artist and Album columns.');
         return;
       }
 
       setPreview(parsed);
       setImportState('preview');
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to read file.');
+      notify('Error', e instanceof Error ? e.message : 'Failed to read file.');
     }
   };
 
@@ -418,7 +420,7 @@ export default function SettingsScreen() {
       const msg = e instanceof Error ? e.message
         : (e && typeof e === 'object' && 'message' in e) ? String((e as any).message)
         : JSON.stringify(e);
-      Alert.alert('Import Failed', msg);
+      notify('Import Failed', msg);
       setImportState('preview');
     }
   };
@@ -434,7 +436,7 @@ export default function SettingsScreen() {
   const runArtRefresh = async (replaceAll: boolean) => {
     const targets = replaceAll ? records : records.filter((r) => !isUsableCoverUrl(r.album_art_url));
     if (targets.length === 0) {
-      Alert.alert('All Good', 'No records to update.');
+      notify('All Good', 'No records to update.');
       return;
     }
     setArtState('running');
@@ -504,7 +506,7 @@ export default function SettingsScreen() {
               activeOpacity={0.8}
             >
               {importState === 'importing' ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={colors.onAccent} />
               ) : (
                 <Text style={styles.primaryBtnText}>Import {preview?.total} Records</Text>
               )}
@@ -519,7 +521,7 @@ export default function SettingsScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <View style={styles.doneContainer}>
-          <Ionicons name="checkmark-circle-outline" size={72} color="#34C759" />
+          <Ionicons name="checkmark-circle-outline" size={72} color={colors.success} />
           <Text style={styles.doneHeading}>Import Complete</Text>
           <Text style={styles.doneSub}>{importedCount} album{importedCount !== 1 ? 's' : ''} added to your collection.</Text>
           {skippedCount > 0 && (
@@ -554,7 +556,7 @@ export default function SettingsScreen() {
                 <Thumb uri={profileImageUri} size={72} style={styles.profileImage} />
               ) : (
                 <View style={styles.profilePlaceholder}>
-                  <Ionicons name="person-outline" size={36} color="#888" />
+                  <Ionicons name="person-outline" size={36} color={colors.textMuted} />
                 </View>
               )}
               <View style={styles.profileEditBadge}>
@@ -586,7 +588,7 @@ export default function SettingsScreen() {
               onChangeText={(t) => { nameEdited.current = true; setNameInput(t); }}
               editable={nameLoaded}
               placeholder={nameLoaded ? 'e.g. Jones Record Collection' : 'Loading…'}
-              placeholderTextColor="#AAA"
+              placeholderTextColor={colors.textMuted}
               autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={handleSaveName}
@@ -607,15 +609,15 @@ export default function SettingsScreen() {
         {/* ── Sharing (part of the collection profile): one switch for Explore + public link ── */}
         <View style={[styles.section, styles.shareSection]}>
           <View style={styles.sectionRow}>
-            <Ionicons name="globe-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="globe-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Share my collection</Text>
-            {shareBusy || !shareLoaded ? <ActivityIndicator size="small" color="#8E8E93" style={{ marginRight: 8 }} /> : null}
+            {shareBusy || !shareLoaded ? <ActivityIndicator size="small" color={colors.textMuted} style={{ marginRight: 8 }} /> : null}
             {/* Hidden until the real state is known: the pre-rendered page can't know it. */}
             {shareLoaded ? <Switch
               value={sharingOn}
               onValueChange={handleToggleSharing}
               disabled={!shareLoaded}
-              trackColor={{ false: '#D1D1D6', true: '#34C759' }}
+              trackColor={{ false: '#3a3a55', true: colors.accent }}
               thumbColor="#FFFFFF"
               {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
               accessibilityLabel="Share my collection"
@@ -632,7 +634,7 @@ export default function SettingsScreen() {
                     value={slugInput}
                     onChangeText={(t) => setSlugInput(t.toLowerCase())}
                     placeholder="jonesfamily"
-                    placeholderTextColor="#AAA"
+                    placeholderTextColor={colors.textMuted}
                     autoCapitalize="none"
                     autoCorrect={false}
                     returnKeyType="done"
@@ -657,12 +659,12 @@ export default function SettingsScreen() {
               ) : null}
               <View style={styles.sectionDivider} />
               <TouchableOpacity style={styles.sectionRow} onPress={handleCopyLink} activeOpacity={0.7}>
-                <Ionicons name="copy-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+                <Ionicons name="copy-outline" size={20} color={colors.accent} style={styles.rowIcon} />
                 <Text style={styles.sectionRowText}>Copy Link</Text>
               </TouchableOpacity>
               <View style={styles.sectionDivider} />
               <TouchableOpacity style={styles.sectionRow} onPress={handleOpenLink} activeOpacity={0.7}>
-                <Ionicons name="open-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+                <Ionicons name="open-outline" size={20} color={colors.accent} style={styles.rowIcon} />
                 <Text style={styles.sectionRowText}>View Public Page</Text>
               </TouchableOpacity>
             </>
@@ -684,14 +686,9 @@ export default function SettingsScreen() {
         <Text style={styles.sectionLabel}>COLLECTION DATA</Text>
         <View style={styles.section}>
           <TouchableOpacity style={styles.sectionRow} onPress={pickFile} activeOpacity={0.7}>
-            <Ionicons name="document-text-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="document-text-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Import from CSV</Text>
-            <Ionicons name="chevron-forward" size={16} color="#C7C7CC" />
-          </TouchableOpacity>
-          <View style={styles.sectionDivider} />
-          <TouchableOpacity style={styles.sectionRow} onPress={handleDeleteCatalog} activeOpacity={0.7}>
-            <Ionicons name="trash-outline" size={20} color="#FF3B30" style={styles.rowIcon} />
-            <Text style={[styles.sectionRowText, styles.destructiveText]}>Delete Catalog</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
         <Text style={styles.sectionFooter}>
@@ -704,7 +701,7 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           {artState === 'running' && (
             <View style={styles.progressBox}>
-              <ActivityIndicator color="#007AFF" size="small" />
+              <ActivityIndicator color={colors.accent} size="small" />
               <Text style={styles.progressText}>
                 {artProgress.done} / {artProgress.total} checked — {artProgress.found} found
               </Text>
@@ -712,7 +709,7 @@ export default function SettingsScreen() {
           )}
           {artState === 'done' && (
             <View style={styles.progressBox}>
-              <Ionicons name="checkmark-circle-outline" size={20} color="#34C759" />
+              <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
               <Text style={styles.progressText}>
                 Done — found art for {artProgress.found} of {artProgress.total} records
               </Text>
@@ -724,7 +721,7 @@ export default function SettingsScreen() {
             disabled={isRefreshing}
             activeOpacity={0.7}
           >
-            <Ionicons name="image-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="image-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>
               {isRefreshing ? 'Fetching…' : `Fetch Missing Art (${missingArtCount})`}
             </Text>
@@ -736,7 +733,7 @@ export default function SettingsScreen() {
             disabled={isRefreshing}
             activeOpacity={0.7}
           >
-            <Ionicons name="refresh-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="refresh-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>
               Refresh All Art ({records.length})
             </Text>
@@ -752,7 +749,7 @@ export default function SettingsScreen() {
             <Text style={styles.sectionLabel}>ALBUM DETAILS</Text>
             <View style={styles.section}>
               <View style={styles.sectionRow}>
-                <Ionicons name="sparkles-outline" size={20} color="#34C759" style={styles.rowIcon} />
+                <Ionicons name="sparkles-outline" size={20} color={colors.success} style={styles.rowIcon} />
                 <Text style={styles.sectionRowText}>
                   {details.filled} {details.filled === 1 ? 'album' : 'albums'} filled in automatically
                 </Text>
@@ -761,11 +758,11 @@ export default function SettingsScreen() {
                 <>
                   <View style={styles.sectionDivider} />
                   <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/review' as never)} activeOpacity={0.7}>
-                    <Ionicons name="help-circle-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+                    <Ionicons name="help-circle-outline" size={20} color={colors.accent} style={styles.rowIcon} />
                     <Text style={styles.sectionRowText}>
                       Review {details.suggested} {details.suggested === 1 ? 'suggestion' : 'suggestions'}
                     </Text>
-                    <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+                    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
                   </TouchableOpacity>
                 </>
               ) : null}
@@ -773,7 +770,7 @@ export default function SettingsScreen() {
                 <>
                   <View style={styles.sectionDivider} />
                   <View style={styles.sectionRow}>
-                    <Ionicons name="time-outline" size={20} color="#8E8E93" style={styles.rowIcon} />
+                    <Ionicons name="time-outline" size={20} color={colors.textMuted} style={styles.rowIcon} />
                     <Text style={styles.sectionRowText}>Still checking {details.pending} {details.pending === 1 ? 'album' : 'albums'}</Text>
                   </View>
                 </>
@@ -782,7 +779,7 @@ export default function SettingsScreen() {
                 <>
                   <View style={styles.sectionDivider} />
                   <View style={styles.sectionRow}>
-                    <Ionicons name="remove-circle-outline" size={20} color="#8E8E93" style={styles.rowIcon} />
+                    <Ionicons name="remove-circle-outline" size={20} color={colors.textMuted} style={styles.rowIcon} />
                     <Text style={styles.sectionRowText}>{details.noMatch} couldn't be matched</Text>
                   </View>
                 </>
@@ -805,7 +802,7 @@ export default function SettingsScreen() {
               value={emailInput}
               onChangeText={setEmailInput}
               placeholder="Email address"
-              placeholderTextColor="#AAA"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               keyboardType="email-address"
               autoCorrect={false}
@@ -827,7 +824,7 @@ export default function SettingsScreen() {
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="Enter new password"
-              placeholderTextColor="#AAA"
+              placeholderTextColor={colors.textMuted}
               secureTextEntry
               textContentType="newPassword"
             />
@@ -840,7 +837,7 @@ export default function SettingsScreen() {
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Re-enter new password"
-              placeholderTextColor="#AAA"
+              placeholderTextColor={colors.textMuted}
               secureTextEntry
               textContentType="newPassword"
             />
@@ -854,15 +851,15 @@ export default function SettingsScreen() {
         <Text style={styles.sectionLabel}>ABOUT VINYLY</Text>
         <View style={styles.section}>
           <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/privacy' as any)} activeOpacity={0.7}>
-            <Ionicons name="shield-checkmark-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Privacy Policy</Text>
-            <Ionicons name="chevron-forward" size={16} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
           <View style={styles.sectionDivider} />
           <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/terms' as any)} activeOpacity={0.7}>
-            <Ionicons name="document-text-outline" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="document-text-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Terms of Service</Text>
-            <Ionicons name="chevron-forward" size={16} color="#C7C7CC" />
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
           <View style={styles.sectionDivider} />
           <TouchableOpacity
@@ -870,15 +867,25 @@ export default function SettingsScreen() {
             onPress={() => Linking.openURL('https://vinyly.ai/downloads/vinyly.apk')}
             activeOpacity={0.7}
           >
-            <Ionicons name="logo-android" size={20} color="#007AFF" style={styles.rowIcon} />
+            <Ionicons name="logo-android" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Latest Android Build</Text>
-            <Ionicons name="open-outline" size={16} color="#C7C7CC" />
+            <Ionicons name="open-outline" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
 
+        {/* Destructive actions live apart from everyday ones. */}
+        <Text style={[styles.sectionLabel, styles.dangerLabel]}>DANGER ZONE</Text>
+        <View style={[styles.section, styles.dangerSection]}>
+          <TouchableOpacity style={styles.sectionRow} onPress={handleDeleteCatalog} activeOpacity={0.7}>
+            <Ionicons name="trash-outline" size={20} color={colors.danger} style={styles.rowIcon} />
+            <Text style={[styles.sectionRowText, styles.destructiveText]}>Delete Entire Catalog</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.sectionFooter}>Permanently deletes every album in your collection and wish list. This can't be undone.</Text>
+
         <View style={[styles.section, { marginTop: 32 }]}>
           <TouchableOpacity style={styles.sectionRow} onPress={handleSignOut} activeOpacity={0.7}>
-            <Ionicons name="log-out-outline" size={20} color="#FF3B30" style={styles.rowIcon} />
+            <Ionicons name="log-out-outline" size={20} color={colors.danger} style={styles.rowIcon} />
             <Text style={[styles.sectionRowText, styles.signOutText]}>Sign Out</Text>
           </TouchableOpacity>
         </View>
@@ -910,209 +917,100 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F2F2F7' },
+  container: { flex: 1, backgroundColor: colors.bg },
   kav: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 48 },
+  scroll: { ...column(), padding: 16, paddingBottom: 48 },
 
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#6D6D72',
-    letterSpacing: 0.5,
-    marginTop: 24,
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  sectionFooter: {
-    fontSize: 12,
-    color: '#8E8E93',
-    marginTop: 6,
-    marginLeft: 4,
-    lineHeight: 17,
-  },
-  section: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  sectionRowText: {
-    flex: 1,
-    fontSize: 16,
-    color: '#111',
-  },
-  destructiveText: {
-    color: '#FF3B30',
-  },
-  sectionDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E5E5EA',
-    marginLeft: 16,
-  },
+  sectionLabel: { ...type.section, fontSize: 12, marginTop: 28, marginBottom: 8, marginLeft: 4 },
+  sectionFooter: { fontSize: 12, color: colors.textMuted, marginTop: 8, marginLeft: 4, lineHeight: 17 },
+  section: { backgroundColor: colors.card, borderRadius: radius.md, overflow: 'hidden' },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, ...webHover },
+  sectionRowText: { flex: 1, fontSize: 16, color: colors.text },
+  destructiveText: { color: colors.danger },
+  sectionDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 16 },
   rowIcon: { marginRight: 12 },
   rowDisabled: { opacity: 0.4 },
+  dangerLabel: { color: colors.danger, marginTop: 40 },
+  dangerSection: { borderWidth: 1, borderColor: 'rgba(255,107,107,0.3)', backgroundColor: colors.dangerSoft },
 
-  // Public link
+  // Sharing
   shareSection: { marginTop: 12 },
-  slugPreview: { fontSize: 13, color: '#8E8E93', marginTop: 6 },
-  shareError: { color: '#FF3B30' },
+  slugPreview: { fontSize: 13, color: colors.accent, marginTop: 8 },
+  shareError: { color: colors.danger },
 
   // Profile
-  profileRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    gap: 16,
-  },
-  profileImage: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-  },
-  profilePlaceholder: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: '#E5E5EA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  profileRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
+  profileImage: { width: 72, height: 72, borderRadius: 36 },
+  profilePlaceholder: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
   profileEditBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#007AFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#fff',
+    position: 'absolute', bottom: 0, right: 0, width: 24, height: 24, borderRadius: 12,
+    backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.card,
   },
   profileInfo: { flex: 1, gap: 2 },
-  profileLabel: { fontSize: 16, fontWeight: '500', color: '#111' },
-  profileSub: { fontSize: 13, color: '#8E8E93' },
-  chooseText: { fontSize: 13, color: '#007AFF', marginTop: 4 },
-  removeText: { fontSize: 13, color: '#FF3B30', marginTop: 4 },
+  profileLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
+  profileSub: { fontSize: 13, color: colors.textMuted },
+  chooseText: { fontSize: 14, color: colors.accent, marginTop: 6, fontWeight: '600' },
+  removeText: { fontSize: 14, color: colors.danger, marginTop: 6 },
 
   // Field rows (label + input)
-  fieldRow: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#8E8E93',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 6,
-  },
+  fieldRow: { paddingHorizontal: 16, paddingVertical: 12 },
+  fieldLabel: { ...type.section, fontSize: 11, marginBottom: 8 },
   fieldInput: {
-    fontSize: 16,
-    color: '#111',
-    backgroundColor: '#F2F2F7',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    fontSize: 16, color: colors.text, backgroundColor: colors.bg, borderRadius: 10,
+    borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 11,
   },
 
   // Action button rows
-  actionRow: {
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  actionText: {
-    fontSize: 16,
-    color: '#007AFF',
-    fontWeight: '500',
-  },
+  actionRow: { paddingVertical: 14, alignItems: 'center', ...webHover },
+  actionText: { fontSize: 16, color: colors.accent, fontWeight: '600' },
 
   // Progress
   progressBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E5EA',
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
-  progressText: { fontSize: 14, color: '#444', flex: 1 },
+  progressText: { fontSize: 14, color: colors.textSecondary, flex: 1 },
 
-  // Primary button
+  // Buttons
   primaryBtn: {
-    flexDirection: 'row',
-    backgroundColor: '#007AFF',
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    flexDirection: 'row', backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: 14,
+    paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', gap: 8, ...webHover,
   },
-  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  primaryBtnText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
   btnDisabled: { opacity: 0.4 },
   flex: { flex: 1 },
-
-  // Cancel button
-  cancelBtn: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-  },
-  cancelBtnText: { color: '#007AFF', fontSize: 16 },
+  cancelBtn: { paddingVertical: 14, paddingHorizontal: 20, alignItems: 'center', ...webHover },
+  cancelBtnText: { color: colors.textSecondary, fontSize: 16 },
 
   // Preview
-  previewContainer: { flex: 1, padding: 16, gap: 12 },
+  previewContainer: { ...column(), flex: 1, padding: 16, gap: 12 },
   previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  previewTitle: { fontSize: 20, fontWeight: '700', color: '#111' },
-  previewCount: { fontSize: 14, color: '#888' },
-  previewRow: { backgroundColor: '#fff', borderRadius: 8, padding: 12, marginBottom: 6 },
-  previewAlbum: { fontSize: 15, fontWeight: '600', color: '#111' },
-  previewArtist: { fontSize: 13, color: '#666' },
-  moreText: { textAlign: 'center', color: '#888', fontSize: 13, paddingVertical: 8 },
+  previewTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  previewCount: { fontSize: 14, color: colors.textMuted },
+  previewRow: { backgroundColor: colors.card, borderRadius: radius.sm, padding: 12, marginBottom: 6 },
+  previewAlbum: { fontSize: 15, fontWeight: '600', color: colors.text },
+  previewArtist: { fontSize: 13, color: colors.textSecondary },
+  moreText: { textAlign: 'center', color: colors.textMuted, fontSize: 13, paddingVertical: 8 },
   previewActions: { flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8 },
 
   // Done
   doneContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
-  doneHeading: { fontSize: 24, fontWeight: '700', color: '#111' },
-  doneSub: { fontSize: 15, color: '#666', textAlign: 'center' },
+  doneHeading: { fontSize: 24, fontWeight: '700', color: colors.text },
+  doneSub: { fontSize: 15, color: colors.textSecondary, textAlign: 'center' },
 
-  mono: {
-    fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
-    fontSize: 12,
-    color: '#333',
-  },
-  signOutText: { color: '#FF3B30' },
+  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 12, color: colors.textSecondary },
+  signOutText: { color: colors.danger },
 
   confirmOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center', justifyContent: 'center', padding: 32,
+    backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 32,
   },
-  confirmBox: {
-    backgroundColor: '#fff', borderRadius: 14, padding: 24,
-    width: '100%', maxWidth: 320, gap: 12,
-  },
-  confirmTitle: { fontSize: 17, fontWeight: '700', color: '#111', textAlign: 'center' },
-  confirmMsg: { fontSize: 15, color: '#444', textAlign: 'center', lineHeight: 22 },
+  confirmBox: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 24, width: '100%', maxWidth: 340, gap: 12 },
+  confirmTitle: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  confirmMsg: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
   confirmActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  confirmCancel: {
-    flex: 1, paddingVertical: 12, borderRadius: 10,
-    borderWidth: 1, borderColor: '#E5E5EA', alignItems: 'center',
-  },
-  confirmCancelText: { fontSize: 16, color: '#007AFF' },
-  confirmDestructive: {
-    flex: 1, paddingVertical: 12, borderRadius: 10,
-    backgroundColor: '#FF3B30', alignItems: 'center',
-  },
-  confirmDestructiveText: { fontSize: 16, color: '#fff', fontWeight: '600' },
+  confirmCancel: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', ...webHover },
+  confirmCancelText: { fontSize: 16, color: colors.text },
+  confirmDestructive: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.danger, alignItems: 'center', ...webHover },
+  confirmDestructiveText: { fontSize: 16, color: '#fff', fontWeight: '700' },
 });

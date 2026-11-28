@@ -2,10 +2,11 @@ import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-const TAB_BAR_BG = '#111827';
-const HEADER_BG = '#1a1a2e';
-const ACTIVE = '#5BB8FF';
-const INACTIVE = 'rgba(255,255,255,0.45)';
+import { colors, headerOptions } from '../../src/theme';
+
+const TAB_BAR_BG = colors.bgDeep;
+const ACTIVE = colors.accent;
+const INACTIVE = colors.textMuted;
 
 export default function TabLayout() {
   return (
@@ -13,8 +14,10 @@ export default function TabLayout() {
       screenOptions={{
         tabBarStyle: {
           backgroundColor: TAB_BAR_BG,
-          borderTopColor: 'rgba(255,255,255,0.08)',
+          borderTopColor: colors.border,
         },
+        ...headerOptions,
+        sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: ACTIVE,
         tabBarInactiveTintColor: INACTIVE,
         tabBarLabelStyle: {
@@ -38,9 +41,7 @@ export default function TabLayout() {
         name="add"
         options={{
           title: 'Add Album',
-          headerStyle: { backgroundColor: HEADER_BG },
-          headerTintColor: '#fff',
-          headerTitleStyle: { color: '#fff' },
+          headerShown: false, // the Add stack has its own header (no double header)
           tabBarLabel: 'Add',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="add-circle-outline" size={size} color={color} />
@@ -51,9 +52,6 @@ export default function TabLayout() {
         name="explore"
         options={{
           title: 'Explore Collections',
-          headerStyle: { backgroundColor: HEADER_BG },
-          headerTintColor: '#fff',
-          headerTitleStyle: { color: '#fff' },
           tabBarLabel: 'Explore',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="people-outline" size={size} color={color} />
@@ -64,9 +62,6 @@ export default function TabLayout() {
         name="account"
         options={{
           title: 'Settings',
-          headerStyle: { backgroundColor: HEADER_BG },
-          headerTintColor: '#fff',
-          headerTitleStyle: { color: '#fff' },
           tabBarLabel: 'Settings',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={color} />

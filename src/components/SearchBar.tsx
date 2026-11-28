@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '../theme';
 
 interface Props {
   value: string;
@@ -14,14 +15,14 @@ export function SearchBar({ value, onChangeText, placeholder = 'Search or ask e.
 
   return (
     <View style={styles.container}>
-      <Ionicons name="search" size={18} color="#888" style={styles.icon} />
+      <Ionicons name="search" size={18} color={colors.textMuted} style={styles.icon} />
       <TextInput
         ref={inputRef}
         style={styles.input}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#AAA"
+        placeholderTextColor={colors.textMuted}
         autoFocus={autoFocus}
         clearButtonMode="while-editing"
         returnKeyType="search"
@@ -30,7 +31,7 @@ export function SearchBar({ value, onChangeText, placeholder = 'Search or ask e.
       />
       {value.length > 0 && (
         <TouchableOpacity onPress={() => onChangeText('')} style={styles.clear}>
-          <Ionicons name="close-circle" size={18} color="#888" />
+          <Ionicons name="close-circle" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       )}
     </View>
@@ -41,7 +42,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
+    backgroundColor: colors.card,
     borderRadius: 10,
     margin: 12,
     paddingHorizontal: 10,
@@ -53,7 +54,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#111',
+    color: colors.text,
   },
   clear: {
     padding: 4,

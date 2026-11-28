@@ -374,6 +374,7 @@ function Footer() {
   };
   return (
     <TouchableOpacity style={styles.footer} onPress={goHome} activeOpacity={0.7}>
+      <Image source={require('../assets/logo-web.jpg')} style={styles.footerLogo} />
       <Text style={styles.footerText}>
         Shared with <Text style={styles.footerBrand}>Vinyly</Text> · Start your own collection
       </Text>
@@ -420,7 +421,8 @@ const styles = StyleSheet.create({
   sectionSub: { marginTop: 4, fontSize: 14, color: 'rgba(255,255,255,0.6)' },
   empty: { color: '#888', textAlign: 'center', padding: 32, fontSize: 15 },
 
-  footer: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 16 },
+  footerLogo: { width: 22, height: 22, borderRadius: 6 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 16 },
   footerText: { fontSize: 13, color: 'rgba(255,255,255,0.45)', textAlign: 'center' },
   footerBrand: { color: '#5BB8FF', fontWeight: '600' },
 

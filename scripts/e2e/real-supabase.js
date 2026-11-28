@@ -42,7 +42,7 @@ const text = async p => (await p.innerText('body')).replace(/\s+/g, ' ');
   await p.getByPlaceholder('Email').fill(env.TEST_EMAIL); await p.getByPlaceholder('Password').fill(env.TEST_PASSWORD);
   await p.getByText('Sign In', { exact: true }).click(); await p.waitForTimeout(6000);
   t = await text(p);
-  check('test login → home with test collection', new URL(p.url()).pathname === '/home' && t.includes('Vinyly Test Collection') && /MY COLLECTION\s*23/.test(t), p.url() + ' ' + t.slice(0, 200));
+  check('test login → home with test collection', new URL(p.url()).pathname === '/home' && t.includes('Vinyly Test Collection') && /my collection\s*23/i.test(t), p.url() + ' ' + t.slice(0, 200));
   await p.getByLabel('Collection stats').click(); await p.waitForTimeout(3000);
   t = await text(p);
   check('stats: 23 albums, 18 artists, 9 genres, 3 on wish list', /23\s*Albums/.test(t) && /18\s*Artists/.test(t) && /9\s*Genres/.test(t) && /3\s*On wish list/.test(t), t.slice(0, 200));

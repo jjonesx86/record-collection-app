@@ -6,8 +6,8 @@ import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChange, fetchUserProfileById } from '../src/services/supabase';
 import { useCollectionStore } from '../src/store/collectionStore';
+import { headerOptions } from '../src/theme';
 
-const HEADER_BG = '#1a1a2e';
 
 function webRedirect(path: string) {
   if (typeof window !== 'undefined') window.location.href = path;
@@ -111,11 +111,7 @@ export default function RootLayout() {
     <>
       <StatusBar style="light" />
       <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: HEADER_BG },
-          headerTintColor: '#fff',
-          headerTitleStyle: { color: '#fff', fontSize: 17, fontWeight: '600' },
-        }}
+        screenOptions={headerOptions}
       >
         <Stack.Screen name="auth/login" options={{ headerShown: false }} />
         <Stack.Screen name="auth/signup" options={{ headerShown: false }} />
@@ -124,11 +120,11 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="c" options={{ headerShown: false }} />
-        <Stack.Screen name="stats" options={{ title: 'Collection Stats', headerBackTitle: 'Collection' }} />
-        <Stack.Screen name="review" options={{ title: 'Review Suggestions', headerBackTitle: 'Settings' }} />
-        <Stack.Screen name="collection/[id]" options={{ title: 'Record Details', headerBackTitle: 'Collection' }} />
-        <Stack.Screen name="privacy" options={{ title: 'Privacy Policy', headerBackTitle: 'Settings' }} />
-        <Stack.Screen name="terms" options={{ title: 'Terms of Service', headerBackTitle: 'Settings' }} />
+        <Stack.Screen name="stats" options={{ title: 'Collection Stats' }} />
+        <Stack.Screen name="review" options={{ title: 'Review Suggestions' }} />
+        <Stack.Screen name="collection/[id]" options={{ title: '' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
+        <Stack.Screen name="terms" options={{ title: 'Terms of Service' }} />
       </Stack>
     </>
   );

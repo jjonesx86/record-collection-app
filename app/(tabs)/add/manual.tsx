@@ -17,6 +17,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AlbumArtImage } from '../../../src/components/AlbumArtImage';
+import { colors, column } from '../../../src/theme';
+import { confirmThen, notify } from '../../../src/services/notify';
 import { DiscogsResultsPicker } from '../../../src/components/DiscogsResultsPicker';
 import { useDiscogs } from '../../../src/hooks/useDiscogs';
 import { useCollectionStore } from '../../../src/store/collectionStore';
@@ -36,8 +38,8 @@ type Params = {
   discogsResults?: string;
 };
 
-const WISHLIST_COLOR = '#F5A623';
-const COLLECTION_COLOR = '#007AFF';
+const WISHLIST_COLOR = colors.gold;
+const COLLECTION_COLOR = colors.accent;
 
 export default function ManualEntryScreen() {
   const params = useLocalSearchParams<Params>();
@@ -87,7 +89,7 @@ export default function ManualEntryScreen() {
 
   const handleSearch = () => {
     if (!artist.trim() && !album.trim()) {
-      Alert.alert('Enter Details', 'Please enter at least an artist or album name.');
+      notify('Enter Details', 'Please enter at least an artist or album name.');
       return;
     }
     clearResults();
@@ -109,13 +111,11 @@ export default function ManualEntryScreen() {
   const handleSelectResult = (result: DiscogsResult) => {
     if (result.artist && result.title && checkDuplicate(result.artist, result.title)) {
       setPickerVisible(false);
-      Alert.alert(
+      confirmThen(
         `Already in ${destLabel}`,
         `"${result.title}" by ${result.artist} is already in your ${destLabel.toLowerCase()}.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Add Anyway', onPress: () => applyResult(result) },
-        ]
+        'Add Anyway',
+        () => applyResult(result),
       );
       return;
     }
@@ -124,18 +124,16 @@ export default function ManualEntryScreen() {
 
   const handleSave = async () => {
     if (!artist.trim() || !album.trim()) {
-      Alert.alert('Missing Info', 'Artist and album are required.');
+      notify('Missing Info', 'Artist and album are required.');
       return;
     }
 
     if (checkDuplicate(artist, album)) {
-      Alert.alert(
+      confirmThen(
         'Duplicate Found',
         `"${album}" by ${artist} is already in your ${destLabel.toLowerCase()}. Save anyway?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Save Anyway', onPress: () => doSave() },
-        ]
+        'Save Anyway',
+        () => doSave(),
       );
       return;
     }
@@ -172,7 +170,7 @@ export default function ManualEntryScreen() {
         .then(applyArt)
         .catch(() => {});
     } catch (e) {
-      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to save record.');
+      notify('Error', e instanceof Error ? e.message : 'Failed to save record.');
     } finally {
       setSaving(false);
     }
@@ -185,7 +183,7 @@ export default function ManualEntryScreen() {
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <View style={styles.successContainer}>
           <AlbumArtImage uri={savedRecord.album_art_url} size={140} style={styles.successArt} />
-          <Ionicons name="checkmark-circle" size={48} color="#34C759" style={styles.successIcon} />
+          <Ionicons name="checkmark-circle" size={48} color={colors.success} style={styles.successIcon} />
           <Text style={styles.successTitle}>{savedRecord.album}</Text>
           <Text style={styles.successArtist}>{savedRecord.artist}</Text>
           <Text style={styles.successDest}>
@@ -263,7 +261,7 @@ export default function ManualEntryScreen() {
             activeOpacity={0.8}
           >
             {saving ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.onAccent} />
             ) : (
               <Text style={styles.saveBtnText}>
                 {isWishlist ? 'Add to Wish List' : 'Add to Collection'}
@@ -316,7 +314,7 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#AAA"
+        placeholderTextColor={colors.textMuted}
         keyboardType={keyboardType ?? 'default'}
         autoCapitalize="words"
         autoCorrect={false}
@@ -328,12 +326,13 @@ function Field({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: colors.bg,
   },
   flex: {
     flex: 1,
   },
   content: {
+    ...column(560),
     padding: 16,
     gap: 12,
     paddingBottom: 40,
@@ -360,7 +359,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   field: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingTop: 10,
@@ -369,19 +368,19 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#888',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 4,
   },
   fieldInput: {
     fontSize: 17,
-    color: '#111',
+    color: colors.text,
     paddingVertical: 6,
     minHeight: 36,
   },
   searchBtn: {
-    backgroundColor: '#F2F2F7',
+    backgroundColor: 'transparent',
     borderWidth: 1.5,
     borderRadius: 12,
     paddingVertical: 14,
@@ -394,7 +393,7 @@ const styles = StyleSheet.create({
   },
   barcodeNote: {
     fontSize: 12,
-    color: '#888',
+    color: colors.textMuted,
     textAlign: 'center',
   },
   saveBtn: {
@@ -407,13 +406,14 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   saveBtnText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 
   // Success screen
   successContainer: {
+    ...column(480),
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -430,18 +430,18 @@ const styles = StyleSheet.create({
   successTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#111',
+    color: colors.text,
     textAlign: 'center',
     marginTop: 4,
   },
   successArtist: {
     fontSize: 16,
-    color: '#555',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   successDest: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: colors.textMuted,
     textAlign: 'center',
     marginBottom: 8,
   },
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   successBtnText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -464,10 +464,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: 'center',
-    backgroundColor: '#E5E5EA',
+    backgroundColor: colors.card,
   },
   successBtnSecondaryText: {
-    color: '#111',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '600',
   },

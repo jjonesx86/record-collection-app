@@ -3,6 +3,7 @@ import { Animated, Platform, StyleSheet, Text, View, Image } from 'react-native'
 import { router, useRootNavigationState, Href } from 'expo-router';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { getCurrentUser, fetchUserProfile } from '../src/services/supabase';
+import { colors } from '../src/theme';
 
 const isWeb = Platform.OS === 'web';
 
@@ -131,7 +132,7 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#111',
+    backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },

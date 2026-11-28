@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../src/theme';
 
 const LAST_UPDATED = 'March 26, 2025';
 
@@ -106,7 +107,7 @@ export default function PrivacyPolicy() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.bg,
   },
   content: {
     maxWidth: 680,
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#5BB8FF',
+    color: colors.accent,
     letterSpacing: 1.5,
     textTransform: 'uppercase',
     marginBottom: 8,
@@ -126,12 +127,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#111',
+    color: colors.text,
     marginBottom: 6,
   },
   updated: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textMuted,
     marginBottom: 24,
   },
   section: {
@@ -141,12 +142,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#111',
+    color: colors.text,
     marginBottom: 4,
   },
   body: {
     fontSize: 15,
-    color: '#444',
+    color: colors.textSecondary,
     lineHeight: 24,
   },
   bulletRow: {
@@ -156,12 +157,12 @@ const styles = StyleSheet.create({
   },
   bulletDot: {
     fontSize: 15,
-    color: '#5BB8FF',
+    color: colors.accent,
     lineHeight: 24,
   },
   bulletText: {
     fontSize: 15,
-    color: '#444',
+    color: colors.textSecondary,
     lineHeight: 24,
     flex: 1,
   },
@@ -169,11 +170,11 @@ const styles = StyleSheet.create({
     marginTop: 48,
     paddingTop: 24,
     borderTopWidth: 1,
-    borderTopColor: '#E5E5EA',
+    borderTopColor: colors.border,
   },
   footerText: {
     fontSize: 13,
-    color: '#AAA',
+    color: colors.textMuted,
     textAlign: 'center',
   },
 });
