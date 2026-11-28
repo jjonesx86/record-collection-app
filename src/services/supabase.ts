@@ -283,6 +283,81 @@ export async function insertRecord(record: Omit<VinylRecord, 'id' | 'created_at'
   return data;
 }
 
+// ── Fill in missing details (background job: edge function enrich-records) ──
+// The job fills empty fields automatically for confident matches and leaves
+// uncertain ones as suggestions in record_enrichment for the owner to review.
+
+export interface EnrichmentSummary {
+  filled: number;      // albums the job filled in automatically
+  suggested: number;   // waiting for review
+  noMatch: number;     // nothing found
+  pending: number;     // still missing details and not yet checked
+}
+
+export interface DetailSuggestion {
+  recordId: string;
+  fields: Partial<Pick<VinylRecord, 'year' | 'label' | 'genre' | 'album_art_url' | 'discogs_id' | 'musicbrainz_id'>>;
+  match: { artist: string; title: string; year?: number };
+}
+
+function missingDetails(r: VinylRecord): boolean {
+  return !r.year || !r.label || !r.genre || !isUsableCoverUrl(r.album_art_url);
+}
+
+/** Progress for the current user's albums. `records` = the user's records (from the store). */
+export async function fetchEnrichmentSummary(records: VinylRecord[]): Promise<EnrichmentSummary> {
+  const { data, error } = await db().from('record_enrichment').select('record_id, status');
+  if (error) throw error;
+  const rows = (data ?? []) as { record_id: string; status: string }[];
+  const mine = new Set(records.map((r) => r.id));
+  const byStatus = (st: string[]) => rows.filter((r) => mine.has(r.record_id) && st.includes(r.status)).length;
+  const checked = new Set(rows.filter((r) => r.status !== 'error').map((r) => r.record_id));
+  return {
+    filled: byStatus(['filled', 'accepted']),
+    suggested: byStatus(['suggested']),
+    noMatch: byStatus(['no_match', 'dismissed']),
+    pending: records.filter((r) => missingDetails(r) && !checked.has(r.id)).length,
+  };
+}
+
+export async function fetchDetailSuggestions(): Promise<DetailSuggestion[]> {
+  const { data, error } = await db()
+    .from('record_enrichment')
+    .select('record_id, suggestion')
+    .eq('status', 'suggested');
+  if (error) throw error;
+  return ((data ?? []) as { record_id: string; suggestion: { fields: DetailSuggestion['fields']; match: DetailSuggestion['match'] } }[])
+    .filter((d) => d.suggestion?.fields)
+    .map((d) => ({ recordId: d.record_id, fields: d.suggestion.fields, match: d.suggestion.match }));
+}
+
+/**
+ * Apply a suggestion. Only fills fields that are still empty on the record
+ * (the owner may have edited it since), then marks the suggestion accepted.
+ * A suggested cover is copied into our storage via saveCover.
+ */
+export async function acceptDetailSuggestion(s: DetailSuggestion, current: VinylRecord): Promise<VinylRecord> {
+  const updates: Partial<VinylRecord> = {};
+  if (!current.year && s.fields.year) updates.year = s.fields.year;
+  if (!current.label && s.fields.label) updates.label = s.fields.label;
+  if (!current.genre && s.fields.genre) updates.genre = s.fields.genre;
+  if (!current.discogs_id && s.fields.discogs_id) updates.discogs_id = s.fields.discogs_id;
+  if (!current.musicbrainz_id && s.fields.musicbrainz_id) updates.musicbrainz_id = s.fields.musicbrainz_id;
+  let updated = Object.keys(updates).length ? await updateRecord(current.id, updates) : current;
+  if (!isUsableCoverUrl(current.album_art_url) && s.fields.album_art_url) {
+    const url = await saveCover(current.id, s.fields.album_art_url);
+    if (url) updated = { ...updated, album_art_url: url };
+  }
+  const { error } = await db().from('record_enrichment').update({ status: 'accepted' }).eq('record_id', current.id);
+  if (error) throw error;
+  return updated;
+}
+
+export async function dismissDetailSuggestion(recordId: string): Promise<void> {
+  const { error } = await db().from('record_enrichment').update({ status: 'dismissed' }).eq('record_id', recordId);
+  if (error) throw error;
+}
+
 // ── Album covers ────────────────────────────────────────────────────────────
 // Covers are copied into our own Storage bucket ("album-covers") by the
 // cache-cover edge function, so the app doesn't depend on Discogs' image

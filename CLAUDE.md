@@ -16,8 +16,9 @@ stable — ask before deleting it.
 
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
-  `album-covers` buckets), edge functions `sms-lookup`, `cache-cover` and
-  `sync-covers`, and a pg_cron job (`sync-covers`, every minute).
+  `album-covers` buckets), edge functions `sms-lookup`, `cache-cover`,
+  `sync-covers` and `enrich-records`, and pg_cron jobs `sync-covers` and
+  `enrich-records` (each every minute).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
 - **Discogs API** for album lookup (`src/services/discogs.ts`), with **MusicBrainz +
@@ -73,6 +74,7 @@ app/
   upload.tsx            CSV import, profile image
   c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out)
   stats.tsx             collection stats, linked from the Collection header
+  review.tsx            review suggested album details (Settings → Album Details)
   privacy.tsx, terms.tsx
 src/
   services/supabase.ts  ALL database/auth/storage calls go through here
@@ -90,6 +92,7 @@ supabase/
   functions/_shared/covers.ts  download + store helper used by both cover functions
   functions/cache-cover/ copies one record's cover right away (called by the app)
   functions/sync-covers/ background job: copies any outside-hosted covers (pg_cron)
+  functions/enrich-records/ background job: fills in missing year/label/genre/cover (pg_cron)
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
@@ -177,6 +180,25 @@ the ones that matter.
 - Deleting a record does not delete its stored cover file (small orphan files).
 - The Discogs token ships in the web bundle and is in `.env.example` in this
   public repo — treat it as public; rotate it if abused.
+
+## Fill in missing details (background job)
+
+- pg_cron job `enrich-records` → edge function `enrich-records`, every minute,
+  up to 4 albums missing year / label / genre / cover. Same `x-sync-secret`
+  auth as sync-covers. Discogs token comes from Vault secret `discogs_token`
+  via RPC `get_discogs_token` (rotate with `vault.update_secret`).
+- Confident = linked `discogs_id`, or Discogs/MusicBrainz result with exactly
+  the same artist + title after normalising → **fills EMPTY fields only**,
+  never overwrites. Year = original year (Discogs master, else MusicBrainz
+  first-release-date). Close-but-not-exact → `record_enrichment` row with
+  `status = 'suggested'` and a `suggestion`; owners accept/skip in
+  `app/review.tsx` (RLS lets owners set only 'accepted'/'dismissed').
+- Each record is looked at once (`record_enrichment` row); errors retry ≤3 times.
+  To re-check a record, delete its `record_enrichment` row.
+- `record_details_backup_20261128` holds every record's details from before
+  the first run (undo SQL in the migration comment). Safe to drop once happy.
+- Check it: `select status, count(*) from record_enrichment group by 1;` and
+  `select content from net._http_response order by id desc limit 5;`
 
 ## Gotchas
 
