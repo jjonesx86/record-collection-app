@@ -302,6 +302,7 @@ language sql stable security definer set search_path = '' as $$
                     and t.name = regexp_replace(p.name, '\.[A-Za-z0-9]+$', '') || '.' || p.ver || '.thumb.jpg')
     and not exists (select 1 from public.thumb_failures f
                     where f.bucket_id = p.bucket_id and f.name = p.name and f.tries >= 3)
+  order by p.bucket_id desc  -- profile photos first (few, shown everywhere)
   limit max_rows;
 $$;
 revoke all on function public.thumbs_todo(int) from public, anon, authenticated;
