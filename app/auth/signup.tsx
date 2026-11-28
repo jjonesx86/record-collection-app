@@ -12,6 +12,7 @@ import {
 import { router, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { signUp } from '../../src/services/supabase';
+import { colors } from '../../src/theme';
 
 export default function SignupScreen() {
   const [email, setEmail] = useState('');
@@ -61,7 +62,7 @@ export default function SignupScreen() {
           <TextInput
             style={styles.input}
             placeholder="Email"
-            placeholderTextColor="#AAA"
+            placeholderTextColor={colors.textMuted}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -72,7 +73,7 @@ export default function SignupScreen() {
           <TextInput
             style={styles.input}
             placeholder="Password"
-            placeholderTextColor="#AAA"
+            placeholderTextColor={colors.textMuted}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -81,7 +82,7 @@ export default function SignupScreen() {
           <TextInput
             style={styles.input}
             placeholder="Confirm Password"
-            placeholderTextColor="#AAA"
+            placeholderTextColor={colors.textMuted}
             value={confirm}
             onChangeText={setConfirm}
             secureTextEntry
@@ -97,7 +98,7 @@ export default function SignupScreen() {
             activeOpacity={0.8}
           >
             {loading ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.onAccent} />
             ) : (
               <Text style={styles.primaryBtnText}>Create Account</Text>
             )}
@@ -118,38 +119,38 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#111' },
-  inner: { flex: 1, justifyContent: 'center', padding: 24, gap: 32 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  inner: { width: '100%', maxWidth: 440, alignSelf: 'center', flex: 1, justifyContent: 'center', padding: 24, gap: 32 },
 
   header: { alignItems: 'center', gap: 8 },
   vinyl: { fontSize: 56 },
   title: { fontSize: 28, fontWeight: '700', color: '#fff' },
-  subtitle: { fontSize: 15, color: '#AAA' },
+  subtitle: { fontSize: 15, color: colors.textMuted },
 
   form: { gap: 12 },
   input: {
-    backgroundColor: '#1E1E1E',
+    backgroundColor: colors.card,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
     color: '#fff',
     borderWidth: 1,
-    borderColor: '#333',
+    borderColor: colors.border,
   },
-  errorText: { fontSize: 14, color: '#FF453A', textAlign: 'center' },
+  errorText: { fontSize: 14, color: colors.danger, textAlign: 'center' },
 
   primaryBtn: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 4,
   },
-  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  primaryBtnText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
   btnDisabled: { opacity: 0.5 },
 
   linkBtn: { alignItems: 'center' },
-  linkText: { fontSize: 15, color: '#AAA' },
-  linkBold: { color: '#007AFF', fontWeight: '600' },
+  linkText: { fontSize: 15, color: colors.textMuted },
+  linkBold: { color: colors.accent, fontWeight: '600' },
 });

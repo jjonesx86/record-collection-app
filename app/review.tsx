@@ -14,6 +14,9 @@ import {
   DetailSuggestion,
 } from '../src/services/supabase';
 import { AlbumArtImage } from '../src/components/AlbumArtImage';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, column, radius, webHover } from '../src/theme';
+import { EmptyState } from '../src/components/EmptyState';
 
 const FIELD_LABELS: Record<string, string> = { year: 'Year', label: 'Label', genre: 'Genre' };
 
@@ -60,7 +63,7 @@ export default function ReviewSuggestionsScreen() {
   if (items === null) {
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
-        <View style={styles.centered}><ActivityIndicator color="#007AFF" /></View>
+        <View style={styles.centered}><ActivityIndicator color={colors.accent} /></View>
       </SafeAreaView>
     );
   }
@@ -75,7 +78,11 @@ export default function ReviewSuggestionsScreen() {
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
         {visible.length === 0 ? (
-          <Text style={styles.empty}>No suggestions to review. 🎉</Text>
+          <EmptyState
+            icon="checkmark-done-outline"
+            title="All caught up"
+            message="There are no suggested album details to review right now."
+          />
         ) : (
           <>
             <TouchableOpacity
@@ -98,7 +105,16 @@ export default function ReviewSuggestionsScreen() {
               return (
                 <View key={s.recordId} style={styles.card}>
                   <View style={styles.cardTop}>
-                    <AlbumArtImage uri={s.fields.album_art_url ?? rec.album_art_url} size={64} />
+                    {s.fields.album_art_url && rec.album_art_url && s.fields.album_art_url !== rec.album_art_url ? (
+                      // Yours → suggested, side by side.
+                      <View style={styles.coverPair}>
+                        <AlbumArtImage uri={rec.album_art_url} size={56} />
+                        <Ionicons name="arrow-forward" size={14} color={colors.textMuted} />
+                        <AlbumArtImage uri={s.fields.album_art_url} size={56} />
+                      </View>
+                    ) : (
+                      <AlbumArtImage uri={s.fields.album_art_url ?? rec.album_art_url} size={64} />
+                    )}
                     <View style={styles.cardText}>
                       <Text style={styles.album} numberOfLines={2}>{rec.album}</Text>
                       <Text style={styles.artist} numberOfLines={1}>{rec.artist}</Text>
@@ -138,25 +154,25 @@ export default function ReviewSuggestionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F2F2F7' },
+  container: { flex: 1, backgroundColor: colors.bg },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scroll: { padding: 16, paddingBottom: 40, gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  intro: { fontSize: 14, lineHeight: 20, color: '#6D6D72' },
-  error: { fontSize: 14, color: '#FF3B30' },
-  empty: { fontSize: 16, color: '#6D6D72', textAlign: 'center', marginTop: 32 },
-  acceptAll: { backgroundColor: '#007AFF', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  acceptAllText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  scroll: { ...column(), padding: 16, paddingBottom: 40, gap: 12 },
+  intro: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+  error: { fontSize: 14, color: colors.danger },
+  acceptAll: { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', ...webHover },
+  acceptAllText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.5 },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 10 },
-  cardTop: { flexDirection: 'row', gap: 12 },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, gap: 12 },
+  cardTop: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  coverPair: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardText: { flex: 1, gap: 2 },
-  album: { fontSize: 16, fontWeight: '600', color: '#111' },
-  artist: { fontSize: 14, color: '#6D6D72' },
-  match: { fontSize: 13, color: '#8E8E93', marginTop: 2 },
-  adds: { fontSize: 14, color: '#111' },
+  album: { fontSize: 16, fontWeight: '700', color: colors.text },
+  artist: { fontSize: 14, color: colors.textSecondary },
+  match: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  adds: { fontSize: 14, color: colors.text },
   actions: { flexDirection: 'row', gap: 10 },
-  skip: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center', backgroundColor: '#F2F2F7' },
-  skipText: { fontSize: 15, color: '#6D6D72', fontWeight: '600' },
-  accept: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: 'center', backgroundColor: '#34C759' },
-  acceptText: { fontSize: 15, color: '#fff', fontWeight: '600' },
+  skip: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center', borderWidth: 1, borderColor: colors.borderStrong, ...webHover },
+  skipText: { fontSize: 15, color: colors.textSecondary, fontWeight: '600' },
+  accept: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: 'center', backgroundColor: colors.accent, ...webHover },
+  acceptText: { fontSize: 15, color: colors.onAccent, fontWeight: '700' },
 });

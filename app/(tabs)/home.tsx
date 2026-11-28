@@ -32,6 +32,8 @@ import {
 } from '../../src/services/browse';
 import { VinylRecord } from '../../src/types';
 import { Thumb } from '../../src/components/Thumb';
+import { colors, column, MAX_WIDTH_WIDE } from '../../src/theme';
+import { EmptyState } from '../../src/components/EmptyState';
 
 export default function HomeScreen() {
   const { records, isLoading, error, refresh } = useCollection();
@@ -46,7 +48,9 @@ export default function HomeScreen() {
   const viewMode = useCollectionStore((s) => s.viewMode);
   const setViewMode = useCollectionStore((s) => s.setViewMode);
   const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  // Same readable width as the public page on desktop.
+  const width = Math.min(windowWidth, MAX_WIDTH_WIDE);
   const columns = gridColumns(width - 32);
   const tileSize = Math.floor((width - 32 - GRID_GAP * (columns - 1)) / columns);
 
@@ -79,8 +83,8 @@ export default function HomeScreen() {
         <View style={styles.sectionHeader}>
           <Ionicons
             name={row.wishlist ? 'gift-outline' : 'disc-outline'}
-            size={16}
-            color={row.wishlist ? '#F5A623' : '#ffffff'}
+            size={20}
+            color={row.wishlist ? colors.gold : colors.text}
           />
           <Text style={[styles.sectionHeaderText, row.wishlist && styles.sectionHeaderWishlist]}>{row.title}</Text>
           <Text style={styles.sectionCount}>{row.count}</Text>
@@ -94,6 +98,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      <View style={styles.column}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push('/account')} activeOpacity={0.8}>
           {profileImageUri ? (
@@ -140,13 +145,13 @@ export default function HomeScreen() {
         </View>
       ) : isEmpty ? (
         <View style={styles.centered}>
-          <Text style={styles.emptyText}>
-            {query
-              ? `No records matching "${query}"`
-              : filtersOn
-                ? 'No records match these filters.'
-                : 'No records yet. Tap + to add one!'}
-          </Text>
+          {query ? (
+            <EmptyState icon="search-outline" title={`No albums match "${query}"`} message="Try a shorter search, or check the spelling." />
+          ) : filtersOn ? (
+            <EmptyState icon="funnel-outline" title="No albums match these filters" actionLabel="Clear filters" onAction={() => setBrowse({ ...browse, genre: null, decade: null })} />
+          ) : (
+            <EmptyState icon="disc-outline" title="No albums yet" message="Scan a barcode or search to add your first record." actionLabel="Add an album" onAction={() => router.push('/add' as never)} />
+          )}
         </View>
       ) : (
         <FlatList
@@ -165,6 +170,7 @@ export default function HomeScreen() {
           windowSize={7}
         />
       )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -172,8 +178,9 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1a1a2e',
+    backgroundColor: colors.bg,
   },
+  column: { ...column(MAX_WIDTH_WIDE), flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -227,32 +234,30 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#888',
+    color: colors.textSecondary,
     textAlign: 'center',
   },
+  // Same headings as the public page: title case, count beside the title.
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingTop: 20,
+    paddingBottom: 10,
   },
   sectionHeaderText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#ffffff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    flex: 1,
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
   },
   sectionHeaderWishlist: {
-    color: '#F5A623',
+    color: colors.gold,
   },
   sectionCount: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.4)',
-    fontWeight: '600',
+    fontSize: 15,
+    color: colors.textMuted,
+    marginLeft: 2,
   },
   list: {
     paddingBottom: 24,

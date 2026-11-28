@@ -6,8 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 
 type Destination = 'collection' | 'wishlist';
 
-const COLLECTION_COLOR = '#007AFF';
-const WISHLIST_COLOR = '#F5A623';
+import { colors, column, radius, webHover } from '../../../src/theme';
+
+const COLLECTION_COLOR = colors.accent;
+const WISHLIST_COLOR = colors.gold;
 
 export default function AddChoiceScreen() {
   const [destination, setDestination] = useState<Destination>('collection');
@@ -28,9 +30,9 @@ export default function AddChoiceScreen() {
             <Ionicons
               name="disc-outline"
               size={16}
-              color={destination === 'collection' ? '#fff' : '#888'}
+              color={destination === 'collection' ? colors.onAccent : colors.textMuted}
             />
-            <Text style={[styles.pillText, destination === 'collection' && styles.pillTextActive]}>
+            <Text style={[styles.pillText, destination === 'collection' && styles.pillTextOnAccent]}>
               My Collection
             </Text>
           </TouchableOpacity>
@@ -42,9 +44,9 @@ export default function AddChoiceScreen() {
             <Ionicons
               name="gift-outline"
               size={16}
-              color={destination === 'wishlist' ? '#fff' : '#888'}
+              color={destination === 'wishlist' ? colors.onGold : colors.textMuted}
             />
-            <Text style={[styles.pillText, destination === 'wishlist' && styles.pillTextActive]}>
+            <Text style={[styles.pillText, destination === 'wishlist' && styles.pillTextOnGold]}>
               Wish List
             </Text>
           </TouchableOpacity>
@@ -55,11 +57,13 @@ export default function AddChoiceScreen() {
           onPress={() => router.push({ pathname: '/add/scan', params: { destination } })}
           activeOpacity={0.8}
         >
-          <Ionicons
-            name="barcode-outline"
-            size={40}
-            color={destination === 'wishlist' ? WISHLIST_COLOR : COLLECTION_COLOR}
-          />
+          <View style={[styles.iconCircle, destination === 'wishlist' && styles.iconCircleWish]}>
+            <Ionicons
+              name="barcode-outline"
+              size={30}
+              color={destination === 'wishlist' ? WISHLIST_COLOR : COLLECTION_COLOR}
+            />
+          </View>
           <Text style={styles.optionTitle}>Scan Barcode</Text>
           <Text style={styles.optionSub}>Point at the UPC/EAN barcode on the sleeve</Text>
         </TouchableOpacity>
@@ -69,11 +73,13 @@ export default function AddChoiceScreen() {
           onPress={() => router.push({ pathname: '/add/manual', params: { destination } })}
           activeOpacity={0.8}
         >
-          <Ionicons
-            name="search-outline"
-            size={40}
-            color={destination === 'wishlist' ? WISHLIST_COLOR : COLLECTION_COLOR}
-          />
+          <View style={[styles.iconCircle, destination === 'wishlist' && styles.iconCircleWish]}>
+            <Ionicons
+              name="search-outline"
+              size={30}
+              color={destination === 'wishlist' ? WISHLIST_COLOR : COLLECTION_COLOR}
+            />
+          </View>
           <Text style={styles.optionTitle}>Search Manually</Text>
           <Text style={styles.optionSub}>Type artist and album to search Discogs</Text>
         </TouchableOpacity>
@@ -83,79 +89,26 @@ export default function AddChoiceScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F2F2F7',
-  },
-  content: {
-    flex: 1,
-    padding: 24,
-    gap: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  heading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#111',
-    marginBottom: 4,
-  },
-  sub: {
-    fontSize: 16,
-    color: '#888',
-    marginBottom: 4,
-  },
-  toggle: {
-    flexDirection: 'row',
-    backgroundColor: '#E5E5EA',
-    borderRadius: 12,
-    padding: 4,
-    gap: 4,
-    marginBottom: 4,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-  },
-  pillActiveCollection: {
-    backgroundColor: '#007AFF',
-  },
-  pillActiveWishlist: {
-    backgroundColor: '#F5A623',
-  },
-  pillText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#888',
-  },
-  pillTextActive: {
-    color: '#fff',
-  },
+  container: { flex: 1, backgroundColor: colors.bg },
+  content: { ...column(520), flex: 1, padding: 24, gap: 16, justifyContent: 'center', alignItems: 'center' },
+  heading: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: 2 },
+  sub: { fontSize: 16, color: colors.textSecondary, marginBottom: 6 },
+  toggle: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.pill, padding: 4, gap: 4, marginBottom: 8 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 18, borderRadius: radius.pill, ...webHover },
+  pillActiveCollection: { backgroundColor: colors.accent },
+  pillActiveWishlist: { backgroundColor: colors.gold },
+  pillText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
+  pillTextOnAccent: { color: colors.onAccent },
+  pillTextOnGold: { color: colors.onGold },
   option: {
-    width: '100%',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 3,
+    width: '100%', backgroundColor: colors.card, borderRadius: radius.lg, padding: 24,
+    alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, ...webHover,
   },
-  optionTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111',
+  iconCircle: {
+    width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accentSoft, marginBottom: 4,
   },
-  optionSub: {
-    fontSize: 14,
-    color: '#888',
-    textAlign: 'center',
-  },
+  iconCircleWish: { backgroundColor: colors.goldSoft },
+  optionTitle: { fontSize: 19, fontWeight: '700', color: colors.text },
+  optionSub: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
 });

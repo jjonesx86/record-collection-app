@@ -263,6 +263,30 @@ the ones that matter.
 - Check it: `select status, count(*) from record_enrichment group by 1;` and
   `select content from net._http_response order by id desc limit 5;`
 
+## Design system (Nov 2026)
+
+- **One look everywhere:** dark navy (`colors.bg`), dark cards, covers first,
+  sky-blue accent, **gold = wish list**, red only for destructive actions.
+  All colours, sizes, header options and widths come from `src/theme.ts`;
+  don't hard-code hex colours in screens.
+- Headers: `headerOptions` from the theme (no hairline, chevron-only back).
+  The Add tab's header comes from its own stack (no double header).
+- Section headings on Collection and the public page: title case, 20 px, count
+  beside the title. Small uppercase labels (`type.section`) are for grouped
+  settings-style sections (Settings, Stats, Tracklist).
+- Desktop widths: `column()` (720 px) for forms/settings/legal,
+  `MAX_WIDTH_WIDE` (1100 px) for the Collection grid and public page.
+- Album page (`app/collection/[id].tsx`): cover hero with a CSS glow
+  (`HeroGlow.web.tsx`), one primary action ("I bought this!" for wish-list
+  albums), buy links, tracklist card; occasional actions in the header's ⋯
+  menu; editing has Cancel/Save in the header.
+- Shared bits: `EmptyState`, `Thumb`, `AlbumArtImage` (dark placeholder with
+  a disc icon, fade-in), `BuyLinks`, cover tiles lift on hover (web).
+- **`Alert.alert` does nothing on web.** Use `notify()` / `confirmThen()` from
+  `src/services/notify.ts`, or an in-page dialog. (It had silently broken
+  "I bought this!", duplicate confirmations and many Settings messages.)
+- Settings keeps "Delete Entire Catalog" alone in a red Danger Zone.
+
 ## Performance notes
 
 - Explore = one RPC `shared_collections()`; the public page = one RPC

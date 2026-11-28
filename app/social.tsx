@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Href, router, useFocusEffect } from 'expo-router';
 import { cachedSharedCollections, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
 import { Thumb } from '../src/components/Thumb';
+import { EmptyState } from '../src/components/EmptyState';
 
 const MAX_WIDTH = 900;
 
@@ -111,7 +112,7 @@ export default function ExploreScreen() {
         {error ? (
           <Text style={styles.error}>{error}</Text>
         ) : collections.length === 0 ? (
-          <Text style={styles.empty}>No shared collections yet.</Text>
+          <EmptyState icon="people-outline" title="No shared collections yet" message="When family members turn on sharing, their collections appear here." />
         ) : (
           <View style={styles.grid}>
             {collections.map((c) => (

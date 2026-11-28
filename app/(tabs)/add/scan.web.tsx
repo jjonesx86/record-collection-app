@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
 import { useCollectionStore } from '../../../src/store/collectionStore';
 import { DiscogsResult } from '../../../src/types';
+import { colors } from '../../../src/theme';
 
 const CONTAINER_ID = 'barcode-scanner-container';
 
@@ -200,7 +201,7 @@ export default function ScanScreen() {
 
       {status === 'denied' && (
         <View style={[styles.overlay, styles.deniedBg]}>
-          <Ionicons name="camera-outline" size={64} color="#888" />
+          <Ionicons name="camera-outline" size={64} color={colors.textMuted} />
           <Text style={styles.permissionText}>Camera access is needed to scan barcodes</Text>
           <TouchableOpacity
             style={styles.manualLink}
@@ -277,11 +278,11 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32,
   },
-  deniedBg: { backgroundColor: '#F2F2F7' },
+  deniedBg: { backgroundColor: colors.bg },
   loadingText: { color: '#fff', fontSize: 15, opacity: 0.8 },
-  permissionText: { fontSize: 16, color: '#444', textAlign: 'center' },
+  permissionText: { fontSize: 16, color: colors.textSecondary, textAlign: 'center' },
   manualLink: { padding: 8 },
-  manualLinkText: { color: '#007AFF', fontSize: 15 },
+  manualLinkText: { color: colors.accent, fontSize: 15 },
   scanOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center', justifyContent: 'center', gap: 16,
@@ -290,8 +291,8 @@ const styles = StyleSheet.create({
   scanHint: { color: '#fff', fontSize: 14, opacity: 0.8 },
   actionsOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0 },
   bottomActions: { padding: 24, gap: 12, alignItems: 'center' },
-  actionBtn: { backgroundColor: '#007AFF', paddingVertical: 14, paddingHorizontal: 40, borderRadius: 12 },
-  actionBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  actionBtn: { backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 12 },
+  actionBtnText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
   manualBtn: { padding: 8 },
   manualBtnText: { color: '#fff', fontSize: 15, opacity: 0.8 },
   dupeOverlay: {
@@ -304,6 +305,6 @@ const styles = StyleSheet.create({
   dupeActions: { flexDirection: 'row', gap: 12, marginTop: 8 },
   dupeCancel: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
   dupeCancelText: { color: '#fff', fontSize: 16 },
-  dupeAdd: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 10, backgroundColor: '#007AFF' },
-  dupeAddText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  dupeAdd: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 10, backgroundColor: colors.accent },
+  dupeAddText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
 });

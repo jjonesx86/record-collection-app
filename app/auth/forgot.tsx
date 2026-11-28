@@ -13,6 +13,7 @@ import {
 import { router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { requestPasswordReset } from '../../src/services/supabase';
+import { colors } from '../../src/theme';
 
 export default function ForgotPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string }>();
@@ -71,7 +72,7 @@ export default function ForgotPasswordScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Email"
-                placeholderTextColor="#888"
+                placeholderTextColor={colors.textMuted}
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
@@ -90,7 +91,7 @@ export default function ForgotPasswordScreen() {
                 activeOpacity={0.8}
               >
                 {loading ? (
-                  <ActivityIndicator color="#fff" />
+                  <ActivityIndicator color={colors.onAccent} />
                 ) : (
                   <Text style={styles.primaryBtnText}>Send Reset Link</Text>
                 )}
@@ -108,34 +109,34 @@ export default function ForgotPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#111' },
+  container: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  inner: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 32 },
+  inner: { width: '100%', maxWidth: 440, alignSelf: 'center', flexGrow: 1, justifyContent: 'center', padding: 24, gap: 32 },
   header: { alignItems: 'center', gap: 12 },
   title: { fontSize: 28, fontWeight: '700', color: '#fff', textAlign: 'center' },
   subtitle: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
   form: { gap: 12 },
   input: {
-    backgroundColor: '#1E1E1E',
+    backgroundColor: colors.card,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
     color: '#fff',
     borderWidth: 1,
-    borderColor: '#2C2C2E',
+    borderColor: colors.border,
   },
-  errorText: { fontSize: 14, color: '#FF453A', textAlign: 'center' },
+  errorText: { fontSize: 14, color: colors.danger, textAlign: 'center' },
   primaryBtn: {
-    backgroundColor: '#007AFF',
+    backgroundColor: colors.accent,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 4,
   },
-  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  primaryBtnText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
   btnDisabled: { opacity: 0.5 },
   linkBtn: { alignItems: 'center', paddingVertical: 8 },
   linkText: { fontSize: 15, color: 'rgba(255,255,255,0.45)' },
-  linkBold: { color: '#007AFF', fontWeight: '600' },
+  linkBold: { color: colors.accent, fontWeight: '600' },
 });

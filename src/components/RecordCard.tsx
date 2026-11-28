@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AlbumArtImage } from './AlbumArtImage';
 import { VinylRecord } from '../types';
+import { colors } from '../theme';
 
 interface Props {
   record: VinylRecord;
@@ -36,8 +37,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E0E0E0',
-    backgroundColor: '#fff',
+    borderBottomColor: colors.border,
+    backgroundColor: colors.card,
     gap: 12,
   },
   info: {
@@ -47,15 +48,15 @@ const styles = StyleSheet.create({
   album: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111',
+    color: colors.text,
   },
   artist: {
     fontSize: 14,
-    color: '#444',
+    color: colors.textSecondary,
   },
   genre: {
     fontSize: 12,
-    color: '#888',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

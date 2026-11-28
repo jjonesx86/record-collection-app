@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlbumArtImage } from './AlbumArtImage';
 import { DiscogsResult } from '../types';
+import { colors } from '../theme';
 
 interface Props {
   visible: boolean;
@@ -34,7 +35,7 @@ export function DiscogsResultsPicker({ visible, results, isLoading, error, onSel
 
         {isLoading && (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color="#007AFF" />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.statusText}>Searching Discogs…</Text>
           </View>
         )}
@@ -80,7 +81,7 @@ export function DiscogsResultsPicker({ visible, results, isLoading, error, onSel
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
   },
   header: {
     flexDirection: 'row',
@@ -89,7 +90,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E0E0E0',
+    borderBottomColor: colors.border,
   },
   title: {
     fontSize: 18,
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
   },
   closeText: {
     fontSize: 16,
-    color: '#007AFF',
+    color: colors.accent,
   },
   centered: {
     flex: 1,
@@ -111,11 +112,11 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 16,
-    color: '#888',
+    color: colors.textMuted,
   },
   errorText: {
     fontSize: 16,
-    color: '#FF3B30',
+    color: colors.danger,
     textAlign: 'center',
   },
   resultRow: {
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E0E0E0',
+    borderBottomColor: colors.border,
     gap: 12,
   },
   resultInfo: {
@@ -133,14 +134,14 @@ const styles = StyleSheet.create({
   resultAlbum: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#111',
+    color: colors.text,
   },
   resultArtist: {
     fontSize: 13,
-    color: '#444',
+    color: colors.textSecondary,
   },
   resultMeta: {
     fontSize: 12,
-    color: '#888',
+    color: colors.textMuted,
   },
 });

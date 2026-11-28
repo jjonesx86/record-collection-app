@@ -1,7 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlbumArtImage } from './AlbumArtImage';
 import { VinylRecord } from '../types';
+import { colors } from '../theme';
 
 export const GRID_GAP = 12;
 
@@ -26,15 +27,23 @@ export function CoverTile({ record, size, onPress, highlight }: TileProps) {
   );
   if (!onPress) return <View style={{ width: size }}>{body}</View>;
   return (
-    <TouchableOpacity
-      style={{ width: size }}
+    <Pressable
+      // Desktop: lift slightly on hover; touch: dim while pressed.
+      style={(state) => {
+        const { pressed, hovered } = state as { pressed: boolean; hovered?: boolean };
+        return [
+          { width: size },
+          Platform.OS === 'web' && ({ cursor: 'pointer', transition: 'transform 150ms ease-out' } as object),
+          hovered && { transform: [{ translateY: -3 }] },
+          pressed && { opacity: 0.75 },
+        ];
+      }}
       onPress={() => onPress(record)}
-      activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={`${record.album} by ${record.artist}`}
     >
       {body}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
@@ -59,10 +68,10 @@ const styles = StyleSheet.create({
   coverWrap: {
     borderRadius: 8,
     overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: colors.placeholder,
   },
-  coverHighlight: { borderWidth: 2, borderColor: '#F5A623' },
+  coverHighlight: { borderWidth: 2, borderColor: colors.gold },
   cover: { borderRadius: 0 },
-  title: { marginTop: 8, fontSize: 14, fontWeight: '600', color: '#ffffff' },
-  artist: { marginTop: 2, fontSize: 13, color: 'rgba(255,255,255,0.6)' },
+  title: { marginTop: 8, fontSize: 14, fontWeight: '600', color: colors.text },
+  artist: { marginTop: 2, fontSize: 13, color: colors.textSecondary },
 });
