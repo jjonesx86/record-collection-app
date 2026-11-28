@@ -16,7 +16,8 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCollectionStore } from '../../src/store/collectionStore';
-import { deleteRecord, moveToCollection, updateRecord, saveCover } from '../../src/services/supabase';
+import * as ImagePicker from 'expo-image-picker';
+import { deleteRecord, moveToCollection, updateRecord, saveCover, uploadAlbumCoverPhoto } from '../../src/services/supabase';
 import { findAlbumArt, findTracklist } from '../../src/services/albumLookup';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
 import { Track } from '../../src/types';
@@ -37,6 +38,8 @@ export default function RecordDetailScreen() {
   const [refreshingArt, setRefreshingArt] = useState(false);
   const [movingToCollection, setMovingToCollection] = useState(false);
   const [loadingTracks, setLoadingTracks] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [artMessage, setArtMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   // Edit form state — initialised from record when edit mode opens
   const [artist, setArtist] = useState('');
@@ -208,6 +211,29 @@ export default function RecordDetailScreen() {
     );
   };
 
+  // Pick a photo (on phones the browser also offers "Take Photo") and use it as the cover.
+  const handleOwnPhoto = async () => {
+    if (!record) return;
+    setArtMessage(null);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 1,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      setUploadingPhoto(true);
+      const url = await uploadAlbumCoverPhoto(record.id, result.assets[0].uri);
+      updateStoreRecord(record.id, { album_art_url: url });
+      setArtMessage({ text: 'Cover updated with your photo.', isError: false });
+    } catch (e) {
+      setArtMessage({ text: e instanceof Error ? e.message : 'Could not use that photo.', isError: true });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleRefreshArt = async () => {
     setRefreshingArt(true);
     try {
@@ -267,17 +293,34 @@ export default function RecordDetailScreen() {
           <AlbumArtImage uri={record.album_art_url} size={240} style={styles.art} />
         </View>
 
-        <TouchableOpacity
-          style={[styles.artRefreshBtn, refreshingArt && styles.disabled]}
-          onPress={handleRefreshArt}
-          disabled={refreshingArt}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="refresh-outline" size={15} color="#007AFF" />
-          <Text style={styles.artRefreshText}>
-            {refreshingArt ? 'Fetching…' : 'Refresh Album Art'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.artButtons}>
+          <TouchableOpacity
+            style={[styles.artRefreshBtn, (refreshingArt || uploadingPhoto) && styles.disabled]}
+            onPress={handleRefreshArt}
+            disabled={refreshingArt || uploadingPhoto}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="refresh-outline" size={15} color="#007AFF" />
+            <Text style={styles.artRefreshText}>
+              {refreshingArt ? 'Fetching…' : 'Refresh Album Art'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.artRefreshBtn, (refreshingArt || uploadingPhoto) && styles.disabled]}
+            onPress={handleOwnPhoto}
+            disabled={refreshingArt || uploadingPhoto}
+            activeOpacity={0.7}
+            accessibilityLabel="Use my own photo as the cover"
+          >
+            <Ionicons name="camera-outline" size={15} color="#007AFF" />
+            <Text style={styles.artRefreshText}>
+              {uploadingPhoto ? 'Uploading…' : 'Use My Own Photo'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {artMessage ? (
+          <Text style={[styles.artMessage, artMessage.isError && styles.artMessageError]}>{artMessage.text}</Text>
+        ) : null}
 
         <View style={styles.info}>
           <Text style={styles.album}>{record.album}</Text>
@@ -447,6 +490,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F7FF',
   },
   artRefreshText: { fontSize: 13, color: '#007AFF' },
+  artButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  artMessage: { fontSize: 13, color: '#34C759', textAlign: 'center' },
+  artMessageError: { color: '#FF3B30' },
 
   info: { width: '100%', gap: 6, alignItems: 'center' },
   album: { fontSize: 24, fontWeight: '700', color: '#111', textAlign: 'center' },

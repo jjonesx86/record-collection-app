@@ -175,6 +175,11 @@ the ones that matter.
   are free text; only A1-style numbering is shown as vinyl sides.
 - Tracklists: the album page fetches once (Discogs release if `discogs_id`,
   else MusicBrainz) and saves to `records.tracklist`.
+- Own photo as cover: album page → "Use My Own Photo" → `uploadAlbumCoverPhoto`
+  (`supabase.ts`). On web `src/services/coverPhoto.web.ts` crops to a centred
+  square, max 1000×1000 JPEG, before upload to `album-covers/<user_id>/<record_id>.jpg`.
+  Storage policies let signed-in users write only their own folder in that
+  bucket. Background jobs never replace it (it's already in our storage).
 - `isUsableCoverUrl()` — CSV imports left some `album_art_url = '#NAME?'`;
   treat anything not starting with https:// as missing.
 - Deleting a record does not delete its stored cover file (small orphan files).

@@ -2,6 +2,7 @@ import { createClient, AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readAsBase64 } from './fileSystem';
+import { prepareCoverPhoto } from './coverPhoto';
 import { VinylRecord } from '../types';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -254,6 +255,28 @@ export async function uploadProfileImage(uri: string): Promise<string> {
 
   const { data } = db().storage.from('profile-images').getPublicUrl(path);
   return `${data.publicUrl}?t=${Date.now()}`;
+}
+
+/**
+ * Use the owner's own photo as an album cover. Cropped square and resized
+ * (web), stored at album-covers/<user_id>/<record_id>.jpg — the same place
+ * copied covers go, so it simply replaces the old cover. Background jobs never
+ * touch it (they only copy covers still hosted elsewhere).
+ */
+export async function uploadAlbumCoverPhoto(recordId: string, uri: string): Promise<string> {
+  const user = await getCurrentUser();
+  if (!user) throw new Error('Not authenticated');
+  const body = await prepareCoverPhoto(uri);
+  const path = `${user.id}/${recordId}.jpg`;
+  const { error } = await db()
+    .storage
+    .from('album-covers')
+    .upload(path, body, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
+  if (error) throw error;
+  const { data } = db().storage.from('album-covers').getPublicUrl(path);
+  const url = `${data.publicUrl}?v=${Date.now()}`;
+  await updateRecord(recordId, { album_art_url: url });
+  return url;
 }
 
 // ── Records ───────────────────────────────────────────────────────────────────

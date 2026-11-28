@@ -170,3 +170,11 @@ select cron.schedule('enrich-records', '* * * * *', $$
       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
     body := '{}'::jsonb, timeout_milliseconds := 150000);
 $$);
+
+-- Owners can upload their own photo as an album cover, only in their own folder.
+create policy "upload own album covers" on storage.objects for insert to authenticated
+  with check (bucket_id = 'album-covers' and (auth.uid())::text = (storage.foldername(name))[1]);
+create policy "replace own album covers" on storage.objects for update to authenticated
+  using (bucket_id = 'album-covers' and (auth.uid())::text = (storage.foldername(name))[1]);
+create policy "see own album covers" on storage.objects for select to authenticated
+  using (bucket_id = 'album-covers' and (auth.uid())::text = (storage.foldername(name))[1]);
