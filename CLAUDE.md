@@ -218,6 +218,17 @@ the ones that matter.
 - The Discogs token ships in the web bundle and is in `.env.example` in this
   public repo — treat it as public; rotate it if abused.
 
+## Where to buy (wish lists)
+
+- Wish-list albums show a compact "Buy:" row (`src/components/BuyLinks.tsx`,
+  links built in `src/services/buyLinks.ts`) in the public page's album
+  sheet and on the album page, in this order: **Amazon** (CDs & Vinyl search
+  + "vinyl"), **Walmart** (search + "vinyl"; owner's pick — they used to work
+  there), **Discogs** (marketplace for the exact pressing,
+  `/sell/release/<discogs_id>`, else a vinyl search). Plain links: no APIs,
+  **no affiliate tags** (owner's choice). Exact Amazon product links would
+  need Amazon's product API (Associates account with sales) — not used.
+
 ## Fill in missing details (background job)
 
 - pg_cron job `enrich-records` → edge function `enrich-records`, every minute,

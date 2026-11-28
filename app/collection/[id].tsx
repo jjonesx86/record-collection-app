@@ -20,6 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { deleteRecord, moveToCollection, updateRecord, saveCover, uploadAlbumCoverPhoto } from '../../src/services/supabase';
 import { findAlbumArt, findTracklist } from '../../src/services/albumLookup';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
+import { BuyLinks } from '../../src/components/BuyLinks';
 import { Track } from '../../src/types';
 
 // Records whose tracklist lookup already ran this session (avoid repeat lookups).
@@ -384,6 +385,11 @@ export default function RecordDetailScreen() {
             </Text>
           </TouchableOpacity>
         )}
+        {record.is_wishlist ? (
+          <View style={styles.buyLinks}>
+            <BuyLinks record={record} theme="light" />
+          </View>
+        ) : null}
 
         <TouchableOpacity style={styles.editButton} onPress={openEdit} activeOpacity={0.8}>
           <Ionicons name="pencil-outline" size={18} color="#007AFF" />
@@ -543,6 +549,7 @@ const styles = StyleSheet.create({
   },
   artRefreshText: { fontSize: 13, color: '#007AFF' },
   artButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  buyLinks: { marginTop: -6, marginBottom: 14 },
   trackRefreshBtn: { alignSelf: 'center', marginTop: 12, marginBottom: 8 },
   artMessage: { fontSize: 13, color: '#34C759', textAlign: 'center' },
   artMessageError: { color: '#FF3B30' },

@@ -259,6 +259,7 @@ language sql stable security invoker set search_path = '' as $$
         'id', r.id, 'artist', r.artist, 'album', r.album, 'genre', r.genre,
         'album_art_url', r.album_art_url, 'year', r.year, 'label', r.label,
         'is_wishlist', r.is_wishlist, 'created_at', r.created_at,
+        'discogs_id', r.discogs_id,
         'has_tracklist', coalesce(jsonb_array_length(r.tracklist) > 0, false)
       ) order by r.artist)
       from public.records r where r.user_id = p.user_id), '[]'::json)

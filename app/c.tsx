@@ -49,6 +49,7 @@ import {
 } from '../src/services/browse';
 import { VinylRecord } from '../src/types';
 import { Thumb } from '../src/components/Thumb';
+import { BuyLinks } from '../src/components/BuyLinks';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -336,6 +337,7 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
               <Text style={styles.sheetAlbum}>{record.album}</Text>
               <Text style={styles.sheetArtist}>{record.artist}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
+              {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
               {tracks === null ? (
                 <ActivityIndicator style={{ marginTop: 18 }} color="rgba(255,255,255,0.5)" />
               ) : tracks.length ? (
