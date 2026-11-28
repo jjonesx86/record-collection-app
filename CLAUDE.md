@@ -66,11 +66,11 @@ app/
   index.tsx             entry; routes to /home or /auth/login
   auth/login.tsx, auth/signup.tsx
   (tabs)/home.tsx       the user's collection
-  (tabs)/explore.tsx    search/browse
+  (tabs)/explore.tsx    Explore tab (re-exports social.tsx)
   (tabs)/add/           index, manual, scan (+ scan.web)
   (tabs)/account.tsx    profile, email/password change, sign out
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
-  social.tsx            other users' collections
+  social.tsx            Explore: directory of SHARED collections; a card opens /c?u=<slug>
   upload.tsx            CSV import, profile image
   c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out).
                         Cover mosaic header, Wish List first (gift prompt), then the
@@ -113,12 +113,17 @@ the ones that matter.
   Unique per (user_id, lower(artist), lower(album), is_wishlist).
 - `user_profiles`: user_id (PK), collection_name, profile_image_url, url_slug,
   hidden, timestamps. `hidden` = left off the social page (test account).
-  `url_slug` set = collection is publicly shared at `/c?u=<slug>`
-  (Settings → Collection Profile → Public link); null = not shared.
+  **Sharing is one switch** (Settings → Collection Profile → "Share my
+  collection"): `url_slug` set = shared → public page `/c?u=<slug>` AND listed
+  in Explore; null = private (only the owner can read it, enforced by RLS).
+  Accounts in Explore before Nov 2026 were switched on with slugs from their
+  collection names. New accounts start private.
 - `records.condition` exists but is unused (grading feature was dropped).
-- RLS is on. Users write only their own rows; signed-in users can read all
-  records/profiles (social page); anon can read all records/profiles (public
-  sharing — by design, owner confirmed). The Supabase MCP connector, when
+- RLS is on. Users write only their own rows. Reading (anon and signed in):
+  your own rows, plus records/profiles of SHARED collections only (policies
+  "read own or shared records/profiles", helper `is_shared_collection(uuid)`).
+  Server code using the service role (sms-lookup, background jobs) is
+  unaffected and still sees every record. The Supabase MCP connector, when
   connected, can read the live schema/policies; prefer it over `schema.sql`.
 - There is no migrations tooling; schema changes are SQL run by hand in the
   Supabase SQL Editor. When changing the schema, update `schema.sql` too and
@@ -128,8 +133,9 @@ the ones that matter.
 
 - Test account: **`vinyly-test@example.com`** ("Vinyly Test Collection",
   ~23 fake records named "Zz Test Band …" so they never match the SMS lookup,
-  which searches every user's records). Its profile has `hidden = true`, so the
-  social page skips it. Use it for any test that writes data; never write with
+  which searches every user's records). It's normally private (not shared),
+  and its profile has `hidden = true` so Explore skips it even while a test
+  has sharing on. Use it for any test that writes data; never write with
   a real family account.
 - The password is not stored anywhere. To get one for a session, generate it
   locally, bcrypt-hash it, and set the hash with the Supabase connector:

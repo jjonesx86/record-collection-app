@@ -1,4 +1,12 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+/**
+ * Explore: a directory of shared collections. Tapping one opens its public
+ * page (/c?u=<slug>), the same page people see from a shared link.
+ *
+ * Sharing is the single visibility switch (Settings → Collection Profile →
+ * Share my collection): shared = listed here + public link; not shared =
+ * private (the database lets only the owner read it).
+ */
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -6,382 +14,190 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { fetchAllProfiles, fetchRecordsByUser, getCurrentUser, PublicProfile } from '../src/services/supabase';
-import { AlbumArtImage } from '../src/components/AlbumArtImage';
-import { VinylRecord } from '../src/types';
+import { Href, router, useFocusEffect } from 'expo-router';
+import { fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
 
-export default function SocialScreen() {
-  const [profiles, setProfiles] = useState<PublicProfile[]>([]);
+const MAX_WIDTH = 900;
+
+export default function ExploreScreen() {
+  const [collections, setCollections] = useState<SharedCollection[]>([]);
+  const [myId, setMyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Which profiles are expanded
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // Tracks which user IDs have already been fetched (ref = synchronous, no re-render)
-  const fetchedUsers = useRef<Set<string>>(new Set());
-  // Per-user record cache
-  const [recordsCache, setRecordsCache] = useState<Record<string, VinylRecord[]>>({});
-  // Per-user loading state
-  const [loadingUsers, setLoadingUsers] = useState<Set<string>>(new Set());
-  // Per-user fetch errors
-  const [userErrors, setUserErrors] = useState<Record<string, string>>({});
-  // Per-user search queries
-  const [searchQueries, setSearchQueries] = useState<Record<string, string>>({});
-
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { width } = useWindowDimensions();
 
-  const loadProfiles = useCallback(async () => {
-    const [allProfiles, user] = await Promise.all([fetchAllProfiles(), getCurrentUser()]);
-    const sorted = [...allProfiles].sort((a, b) => {
-      if (a.user_id === user?.id) return -1;
-      if (b.user_id === user?.id) return 1;
-      return (a.collection_name ?? '').localeCompare(b.collection_name ?? '');
-    });
-    setProfiles(sorted);
+  const load = useCallback(async () => {
+    try {
+      const [shared, user] = await Promise.all([fetchSharedCollections(), getCurrentUser()]);
+      // Your own collection first, then alphabetical.
+      shared.sort((a, b) =>
+        Number(b.user_id === user?.id) - Number(a.user_id === user?.id) ||
+        a.collection_name.localeCompare(b.collection_name)
+      );
+      // Empty collections aren't worth a visit; keep your own so you can see it's listed.
+      setCollections(shared.filter((c) => c.albums + c.wishlist > 0 || c.user_id === user?.id));
+      setMyId(user?.id ?? null);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load collections.');
+    }
   }, []);
 
   useEffect(() => {
-    loadProfiles()
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load collections'))
-      .finally(() => setLoading(false));
-  }, [loadProfiles]);
+    load().finally(() => setLoading(false));
+  }, [load]);
 
-  const handleRefresh = useCallback(async () => {
+  // Sharing may have been switched in Settings since the last visit.
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    // Clear cache so expanded users are re-fetched
-    fetchedUsers.current.clear();
-    setRecordsCache({});
-    setUserErrors({});
-    try {
-      await loadProfiles();
-      // Re-fetch any currently expanded users
-      const expandedIds = [...expanded];
-      await Promise.all(
-        expandedIds.map(async (userId) => {
-          fetchedUsers.current.add(userId);
-          try {
-            const records = await fetchRecordsByUser(userId);
-            setRecordsCache((prev) => ({ ...prev, [userId]: records }));
-          } catch {
-            fetchedUsers.current.delete(userId);
-          }
-        })
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to refresh');
-    } finally {
-      setRefreshing(false);
-    }
-  }, [loadProfiles, expanded]);
-
-  const handleToggle = useCallback(async (userId: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(userId)) { next.delete(userId); } else { next.add(userId); }
-      return next;
-    });
-
-    if (fetchedUsers.current.has(userId)) return;
-    fetchedUsers.current.add(userId);
-
-    setLoadingUsers((prev) => new Set(prev).add(userId));
-    try {
-      const records = await fetchRecordsByUser(userId);
-      setRecordsCache((prev) => ({ ...prev, [userId]: records }));
-    } catch (e) {
-      fetchedUsers.current.delete(userId); // allow retry on next tap
-      setUserErrors((prev) => ({ ...prev, [userId]: e instanceof Error ? e.message : 'Failed to load' }));
-    } finally {
-      setLoadingUsers((prev) => {
-        const next = new Set(prev);
-        next.delete(userId);
-        return next;
-      });
-    }
-  }, []);
-
-  const setSearch = (userId: string, query: string) => {
-    setSearchQueries((prev) => ({ ...prev, [userId]: query }));
-  };
-
-  const getFilteredRecords = (userId: string): VinylRecord[] => {
-    const records = recordsCache[userId] ?? [];
-    const q = (searchQueries[userId] ?? '').trim().toLowerCase();
-    if (!q) return records;
-    return records.filter(
-      (r) =>
-        r.artist.toLowerCase().includes(q) ||
-        r.album.toLowerCase().includes(q) ||
-        (r.genre ?? '').toLowerCase().includes(q)
-    );
-  };
+    await load();
+    setRefreshing(false);
+  }, [load]);
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color="#007AFF" />
-        </View>
-      </SafeAreaView>
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color="#5BB8FF" />
+      </View>
     );
   }
 
-  if (error) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>{error}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const iAmShared = !!myId && collections.some((c) => c.user_id === myId);
+  const contentWidth = Math.min(width, MAX_WIDTH);
+  const twoColumns = contentWidth >= 640;
+  const cardWidth = twoColumns ? (contentWidth - 32 - 12) / 2 : contentWidth - 32;
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
-        keyboardDismissMode="interactive"
+        contentContainerStyle={[styles.scroll, { maxWidth: MAX_WIDTH }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
       >
-        {profiles.length === 0 ? (
-          <View style={styles.centered}>
-            <Text style={styles.emptyText}>No collections found.</Text>
-          </View>
+        {!iAmShared && myId ? (
+          <TouchableOpacity
+            style={styles.banner}
+            onPress={() => router.push('/account' as Href)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+          >
+            <Ionicons name="eye-off-outline" size={20} color="#5BB8FF" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bannerTitle}>Your collection is private</Text>
+              <Text style={styles.bannerText}>
+                Turn on Share my collection in Settings to appear here and get a link to send people.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.5)" />
+          </TouchableOpacity>
+        ) : null}
+
+        {error ? (
+          <Text style={styles.error}>{error}</Text>
+        ) : collections.length === 0 ? (
+          <Text style={styles.empty}>No shared collections yet.</Text>
         ) : (
-          profiles.map((profile) => {
-            const isExpanded = expanded.has(profile.user_id);
-            const isLoadingRecords = loadingUsers.has(profile.user_id);
-            const filteredRecords = getFilteredRecords(profile.user_id);
-            const allRecords = recordsCache[profile.user_id];
-            const collectionCount = allRecords?.filter((r) => !r.is_wishlist).length;
-            const wishlistCount = allRecords?.filter((r) => r.is_wishlist).length;
-
-            const wishlistFiltered = filteredRecords.filter((r) => r.is_wishlist);
-            const collectionFiltered = filteredRecords.filter((r) => !r.is_wishlist);
-
-            return (
-              <View key={profile.user_id} style={styles.profileCard}>
-                {/* ── Profile header row ── */}
-                <TouchableOpacity
-                  style={styles.profileHeader}
-                  onPress={() => handleToggle(profile.user_id)}
-                  activeOpacity={0.7}
-                >
-                  {profile.profile_image_url ? (
-                    <Image source={{ uri: profile.profile_image_url }} style={styles.profileImage} />
-                  ) : (
-                    <View style={styles.profilePlaceholder}>
-                      <Ionicons name="person" size={18} color="#888" />
-                    </View>
-                  )}
-                  <View style={styles.profileInfo}>
-                    <Text style={styles.profileName}>{profile.collection_name}</Text>
-                    {allRecords !== undefined && (
-                      <Text style={styles.profileCount}>
-                        {collectionCount} record{collectionCount !== 1 ? 's' : ''}
-                        {wishlistCount != null && wishlistCount > 0
-                          ? ` · ${wishlistCount} wished`
-                          : ''}
-                      </Text>
-                    )}
-                  </View>
-                  <Ionicons
-                    name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                    size={18}
-                    color="#C7C7CC"
-                  />
-                </TouchableOpacity>
-
-                {/* ── Expanded records ── */}
-                {isExpanded && (
-                  <View style={styles.recordsContainer}>
-                    {isLoadingRecords ? (
-                      <View style={styles.loadingRow}>
-                        <ActivityIndicator size="small" color="#007AFF" />
-                      </View>
-                    ) : userErrors[profile.user_id] ? (
-                      <Text style={[styles.emptyText, styles.fetchError]}>
-                        Could not load collection.
-                      </Text>
-                    ) : (
-                      <>
-                        <View style={styles.searchRow}>
-                          <Ionicons name="search" size={15} color="#AAA" style={styles.searchIcon} />
-                          <TextInput
-                            style={styles.searchInput}
-                            value={searchQueries[profile.user_id] ?? ''}
-                            onChangeText={(q) => setSearch(profile.user_id, q)}
-                            placeholder="Search this collection…"
-                            placeholderTextColor="#AAA"
-                            autoCorrect={false}
-                            clearButtonMode="while-editing"
-                          />
-                        </View>
-
-                        {filteredRecords.length === 0 ? (
-                          <Text style={styles.emptyText}>
-                            {searchQueries[profile.user_id] ? 'No matches.' : 'No records yet.'}
-                          </Text>
-                        ) : (
-                          <>
-                            {/* Wish list section — shown first */}
-                            {wishlistFiltered.length > 0 && (
-                              <>
-                                <View style={styles.subHeader}>
-                                  <Ionicons name="gift-outline" size={13} color="#F5A623" />
-                                  <Text style={styles.subHeaderWishlist}>Wish List</Text>
-                                </View>
-                                {wishlistFiltered.map((record) => (
-                                  <View key={record.id} style={styles.recordRow}>
-                                    <AlbumArtImage uri={record.album_art_url} size={44} />
-                                    <View style={styles.recordInfo}>
-                                      <Text style={styles.recordAlbum} numberOfLines={1}>{record.album}</Text>
-                                      <Text style={styles.recordArtist} numberOfLines={1}>{record.artist}</Text>
-                                      {record.genre ? (
-                                        <Text style={styles.recordGenre} numberOfLines={1}>{record.genre}</Text>
-                                      ) : null}
-                                    </View>
-                                  </View>
-                                ))}
-                              </>
-                            )}
-
-                            {/* Collection section */}
-                            {collectionFiltered.length > 0 && (
-                              <>
-                                <View style={styles.subHeader}>
-                                  <Ionicons name="disc-outline" size={13} color="#8E8E93" />
-                                  <Text style={styles.subHeaderCollection}>Collection</Text>
-                                </View>
-                                {collectionFiltered.map((record) => (
-                                  <View key={record.id} style={styles.recordRow}>
-                                    <AlbumArtImage uri={record.album_art_url} size={44} />
-                                    <View style={styles.recordInfo}>
-                                      <Text style={styles.recordAlbum} numberOfLines={1}>{record.album}</Text>
-                                      <Text style={styles.recordArtist} numberOfLines={1}>{record.artist}</Text>
-                                      {record.genre ? (
-                                        <Text style={styles.recordGenre} numberOfLines={1}>{record.genre}</Text>
-                                      ) : null}
-                                    </View>
-                                  </View>
-                                ))}
-                              </>
-                            )}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })
+          <View style={styles.grid}>
+            {collections.map((c) => (
+              <CollectionCard key={c.user_id} collection={c} mine={c.user_id === myId} width={cardWidth} />
+            ))}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F2F2F7' },
-  scroll: { padding: 16, paddingBottom: 48, gap: 12 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+function CollectionCard({ collection: c, mine, width }: { collection: SharedCollection; mine: boolean; width: number }) {
+  const tile = 36;
+  return (
+    <TouchableOpacity
+      style={[styles.card, { width }]}
+      onPress={() => router.push(`/c?u=${encodeURIComponent(c.slug)}` as Href)}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${c.collection_name}`}
+    >
+      {c.profile_image_url ? (
+        <Image source={{ uri: c.profile_image_url }} style={styles.avatar} />
+      ) : (
+        <View style={[styles.avatar, styles.avatarPlaceholder]}>
+          <Ionicons name="disc" size={26} color="rgba(255,255,255,0.7)" />
+        </View>
+      )}
+      <View style={styles.cardBody}>
+        <View style={styles.nameRow}>
+          <Text style={styles.name} numberOfLines={1}>{c.collection_name}</Text>
+          {mine ? <Text style={styles.youBadge}>You</Text> : null}
+        </View>
+        <Text style={styles.counts}>
+          {c.albums} album{c.albums === 1 ? '' : 's'}
+          {c.wishlist ? <Text style={styles.wish}>{`  ·  ${c.wishlist} on wish list`}</Text> : null}
+        </Text>
+        {c.covers.length ? (
+          <View style={styles.covers}>
+            {c.covers.map((uri) => (
+              <Image key={uri} source={{ uri }} style={{ width: tile, height: tile, borderRadius: 4 }} />
+            ))}
+          </View>
+        ) : null}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.4)" />
+    </TouchableOpacity>
+  );
+}
 
-  profileCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#1a1a2e' },
+  centered: { alignItems: 'center', justifyContent: 'center' },
+  scroll: { width: '100%', alignSelf: 'center', padding: 16, paddingBottom: 32, gap: 12 },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(91,184,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(91,184,255,0.3)',
+  },
+  bannerTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  bannerText: { color: 'rgba(255,255,255,0.7)', fontSize: 13, marginTop: 2, lineHeight: 18 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#23233a',
+  },
+  avatar: { width: 56, height: 56, borderRadius: 28 },
+  avatarPlaceholder: { backgroundColor: '#2f2f4a', alignItems: 'center', justifyContent: 'center' },
+  cardBody: { flex: 1, minWidth: 0 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { color: '#fff', fontSize: 17, fontWeight: '700', flexShrink: 1 },
+  youBadge: {
+    color: '#1a1a2e',
+    backgroundColor: '#5BB8FF',
+    fontSize: 11,
+    fontWeight: '800',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
     overflow: 'hidden',
   },
-  profileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    gap: 12,
-  },
-  profileImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  profilePlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#E5E5EA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileInfo: { flex: 1 },
-  profileName: { fontSize: 16, fontWeight: '600', color: '#111' },
-  profileCount: { fontSize: 13, color: '#8E8E93', marginTop: 1 },
-
-  recordsContainer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5EA',
-  },
-  loadingRow: { padding: 20, alignItems: 'center' },
-
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F2F2F7',
-    marginHorizontal: 12,
-    marginVertical: 10,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-  },
-  searchIcon: { marginRight: 6 },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: '#111',
-    paddingVertical: 8,
-  },
-
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  subHeaderWishlist: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#F5A623',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  subHeaderCollection: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#8E8E93',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-
-  recordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#F2F2F7',
-  },
-  recordInfo: { flex: 1 },
-  recordAlbum: { fontSize: 15, fontWeight: '600', color: '#111' },
-  recordArtist: { fontSize: 13, color: '#444', marginTop: 1 },
-  recordGenre: { fontSize: 12, color: '#8E8E93', marginTop: 1 },
-
-  emptyText: { fontSize: 15, color: '#8E8E93', textAlign: 'center', padding: 20 },
-  fetchError: { color: '#FF3B30' },
-  errorText: { fontSize: 15, color: '#FF3B30', textAlign: 'center' },
+  counts: { color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 3 },
+  wish: { color: '#F5A623' },
+  covers: { flexDirection: 'row', gap: 4, marginTop: 10 },
+  empty: { color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 40, fontSize: 15 },
+  error: { color: '#FF6B6B', textAlign: 'center', marginTop: 40, fontSize: 15 },
 });

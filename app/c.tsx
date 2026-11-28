@@ -67,6 +67,11 @@ export default function PublicCollectionScreen() {
   const [mode, setMode] = useState<ViewMode>('grid');
   const [selected, setSelected] = useState<VinylRecord | null>(null);
   const { width: windowWidth } = useWindowDimensions();
+  // Opened from Explore inside the app → offer a way back. Decided in an effect:
+  // the page is pre-rendered, so don't read navigation state during render.
+  const [canGoBack, setCanGoBack] = useState(false);
+  useEffect(() => { setCanGoBack(router.canGoBack()); }, []);
+  const onBack = canGoBack ? () => router.back() : undefined;
 
   useEffect(() => {
     // Fall back to the raw URL: the page is pre-rendered without a query string.
@@ -143,6 +148,7 @@ export default function PublicCollectionScreen() {
             </>
           )}
         </View>
+        {onBack ? <BackButton onPress={onBack} /> : null}
       </SafeAreaView>
     );
   }
@@ -158,6 +164,7 @@ export default function PublicCollectionScreen() {
             albums={owned.length}
             artists={artists}
             wishlist={wishlist.length}
+            onBack={onBack}
           />
         );
       case 'wishIntro':
@@ -235,7 +242,8 @@ export default function PublicCollectionScreen() {
 }
 
 /** Name, photo and counts over a dimmed mosaic of the collection's covers. */
-function Hero({ collection, covers, width, albums, artists, wishlist }: {
+function Hero({ collection, covers, width, albums, artists, wishlist, onBack }: {
+  onBack?: () => void;
   collection: PublicCollection;
   covers: VinylRecord[];
   width: number;
@@ -255,6 +263,7 @@ function Hero({ collection, covers, width, albums, artists, wishlist }: {
         ))}
         <View style={styles.mosaicShade} />
       </View>
+      {onBack ? <BackButton onPress={onBack} /> : null}
       <View style={styles.heroBody}>
         {collection.profileImageUrl ? (
           <Image source={{ uri: collection.profileImageUrl }} style={styles.avatar} />
@@ -326,6 +335,14 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
   );
 }
 
+function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <TouchableOpacity style={styles.backButton} onPress={onPress} accessibilityRole="button" accessibilityLabel="Back to Explore">
+      <Ionicons name="chevron-back" size={22} color="#fff" />
+    </TouchableOpacity>
+  );
+}
+
 function Footer() {
   const goHome = () => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = '/';
@@ -349,6 +366,17 @@ const styles = StyleSheet.create({
   messageText: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center', maxWidth: 360 },
 
   hero: { marginBottom: 8 },
+  backButton: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   mosaic: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' },
   mosaicShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(26,26,46,0.72)' },
   heroBody: { alignItems: 'center', marginTop: -52, paddingHorizontal: 16 },

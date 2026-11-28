@@ -105,15 +105,10 @@ export interface UserProfile {
   profile_image_url: string | null;
 }
 
-export interface PublicProfile {
-  user_id: string;
-  collection_name: string;
-  profile_image_url: string | null;
-}
-
 // ── Public sharing ────────────────────────────────────────────────────────────
-// A collection is public when its profile has a url_slug; it's then viewable,
-// signed out, at /c?u=<slug> (a query param because the site is a static export). Slugs are stored lowercase (unique index on
+// A collection is shared when its profile has a url_slug; it's then viewable,
+// signed out, at /c?u=<slug>, and listed in Explore. Unshared collections are
+// readable only by their owner (RLS) (a query param because the site is a static export). Slugs are stored lowercase (unique index on
 // lower(url_slug)). Turning sharing off sets url_slug back to null.
 
 export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
@@ -186,24 +181,56 @@ export async function fetchPublicCollection(slug: string): Promise<PublicCollect
   };
 }
 
-export async function fetchAllProfiles(): Promise<PublicProfile[]> {
-  const { data, error } = await db()
-    .from('user_profiles')
-    .select('user_id, collection_name, profile_image_url')
-    .eq('hidden', false) // e.g. the automated test account
-    .order('collection_name');
-  if (error) throw error;
-  return data ?? [];
+export interface SharedCollection {
+  user_id: string;
+  slug: string;
+  collection_name: string;
+  profile_image_url: string | null;
+  albums: number;
+  wishlist: number;
+  covers: string[]; // up to 4, for the card mosaic
 }
 
-export async function fetchRecordsByUser(userId: string): Promise<VinylRecord[]> {
-  const { data, error } = await db()
-    .from('records')
-    .select('*')
-    .eq('user_id', userId)
-    .order('artist');
+/**
+ * The Explore directory: every shared collection (url_slug set). Sharing is
+ * the only visibility switch — the database (RLS) lets other people read a
+ * collection only while it's shared. `hidden` profiles (the test account)
+ * are left out even when shared.
+ */
+export async function fetchSharedCollections(): Promise<SharedCollection[]> {
+  const { data: profiles, error } = await db()
+    .from('user_profiles')
+    .select('user_id, url_slug, collection_name, profile_image_url')
+    .not('url_slug', 'is', null)
+    .eq('hidden', false)
+    .order('collection_name');
   if (error) throw error;
-  return data ?? [];
+  type P = { user_id: string; url_slug: string; collection_name: string; profile_image_url: string | null };
+  type R = { user_id: string; album_art_url: string | null; is_wishlist: boolean | null };
+  const shared = (profiles ?? []) as P[];
+  if (!shared.length) return [];
+  const { data: recordRows, error: recError } = await db()
+    .from('records')
+    .select('user_id, album_art_url, is_wishlist')
+    .in('user_id', shared.map((p) => p.user_id))
+    .order('created_at', { ascending: false });
+  if (recError) throw recError;
+  const records = (recordRows ?? []) as R[];
+  return shared.map((p) => {
+    const mine = records.filter((r) => r.user_id === p.user_id);
+    return {
+      user_id: p.user_id,
+      slug: p.url_slug,
+      collection_name: p.collection_name,
+      profile_image_url: p.profile_image_url,
+      albums: mine.filter((r) => !r.is_wishlist).length,
+      wishlist: mine.filter((r) => r.is_wishlist).length,
+      covers: mine
+        .filter((r) => !r.is_wishlist && isUsableCoverUrl(r.album_art_url))
+        .slice(0, 4)
+        .map((r) => r.album_art_url as string),
+    };
+  });
 }
 
 export async function fetchUserProfile(): Promise<UserProfile | null> {
