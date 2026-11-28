@@ -42,10 +42,11 @@ export default function RootLayout() {
           initialised.current = true;
           return;
         }
-        // Only reroute from the root or auth pages — if already in the app, do nothing
-        if (session?.user && (pathname === '/' || pathname.startsWith('/auth'))) {
-          // Navigate immediately; fetch profile in the background so we never block this callback
-          router.replace('/home' as Href);
+        if (session?.user) {
+          // Refresh the collection name/photo on every page load (not only when
+          // landing on / or a login page): opening e.g. Settings directly used
+          // to show the default "My Record Collection". In the background, so
+          // this callback never blocks.
           fetchUserProfileById(session.user.id)
             .then(profile => {
               if (profile) {
@@ -54,6 +55,10 @@ export default function RootLayout() {
               }
             })
             .catch(() => {});
+        }
+        // Only reroute from the root or auth pages — if already in the app, do nothing
+        if (session?.user && (pathname === '/' || pathname.startsWith('/auth'))) {
+          router.replace('/home' as Href);
         } else if (!session && !pathname.startsWith('/auth') && !isPublicPath(pathname)) {
           router.replace('/auth/login' as Href);
         }
