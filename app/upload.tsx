@@ -44,7 +44,7 @@ import {
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
-import { thumbUrl } from '../src/services/images';
+import { Thumb } from '../src/components/Thumb';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
 type ArtState = 'idle' | 'running' | 'done';
@@ -529,7 +529,7 @@ export default function SettingsScreen() {
           <View style={styles.profileRow}>
             <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
               {profileImageUri ? (
-                <Image source={{ uri: thumbUrl(profileImageUri, 72) ?? profileImageUri }} style={styles.profileImage} />
+                <Thumb uri={profileImageUri} size={72} style={styles.profileImage} />
               ) : (
                 <View style={styles.profilePlaceholder}>
                   <Ionicons name="person-outline" size={36} color="#888" />

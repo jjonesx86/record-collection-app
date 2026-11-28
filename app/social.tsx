@@ -22,7 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, router, useFocusEffect } from 'expo-router';
 import { cachedSharedCollections, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
-import { thumbUrl } from '../src/services/images';
+import { Thumb } from '../src/components/Thumb';
 
 const MAX_WIDTH = 900;
 
@@ -135,7 +135,7 @@ function CollectionCard({ collection: c, mine, width }: { collection: SharedColl
       accessibilityLabel={`Open ${c.collection_name}`}
     >
       {c.profile_image_url ? (
-        <Image source={{ uri: thumbUrl(c.profile_image_url, 56) }} style={styles.avatar} />
+        <Thumb uri={c.profile_image_url} size={56} style={styles.avatar} />
       ) : (
         <View style={[styles.avatar, styles.avatarPlaceholder]}>
           <Ionicons name="disc" size={26} color="rgba(255,255,255,0.7)" />
@@ -153,7 +153,7 @@ function CollectionCard({ collection: c, mine, width }: { collection: SharedColl
         {c.covers.length ? (
           <View style={styles.covers}>
             {c.covers.map((uri) => (
-              <Image key={uri} source={{ uri: thumbUrl(uri, tile) }} style={{ width: tile, height: tile, borderRadius: 4 }} />
+              <Thumb key={uri} uri={uri} size={tile} style={{ width: tile, height: tile, borderRadius: 4 }} />
             ))}
           </View>
         ) : null}
