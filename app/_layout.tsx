@@ -14,9 +14,10 @@ function webRedirect(path: string) {
 // Password-reset links land here signed in; never bounce users off it.
 const RESET_PATH = '/auth/reset';
 
-// Public, read-only shared collections (/c?u=<slug>) are viewable signed out.
+// Pages viewable signed out: shared collections (/c?u=<slug>) and the legal pages.
+const PUBLIC_PAGES = ['/privacy', '/terms'];
 function isPublicPath(pathname: string): boolean {
-  return pathname === '/c' || pathname.startsWith('/c/');
+  return pathname === '/c' || pathname.startsWith('/c/') || PUBLIC_PAGES.includes(pathname);
 }
 
 function currentPath(): string {
