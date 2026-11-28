@@ -34,9 +34,10 @@ npm run deploy:web   # export web build → scripts/fix-web-bundle.js → EAS Ho
 Deploy needs `npx eas login` with the Expo account that owns project
 `a9c63d3c-adc1-4f92-9ddf-ca06e87e1d63`.
 
-**Known problem:** `scripts/fix-web-bundle.js` is referenced by `deploy:web` but
-was never committed, so deploy fails from a fresh clone. It needs to be found on
-the old machine or recreated.
+`scripts/fix-web-bundle.js` is a post-export safety net: it replaces any
+`import.meta` left in `dist/_expo/static/js/**` (a SyntaxError in Metro's
+classic-script bundles). The original was never committed; it was recreated in
+Nov 2026. A clean build normally has nothing for it to fix.
 
 ## Environment
 
