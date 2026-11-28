@@ -1,0 +1,141 @@
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { router, useLocalSearchParams, Href } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { requestPasswordReset } from '../../src/services/supabase';
+
+export default function ForgotPasswordScreen() {
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const handleSend = async () => {
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setError('Please enter the email you signed up with.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      await requestPasswordReset(trimmed);
+      setSent(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not send the reset email.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const backToLogin = () => router.replace('/auth/login' as Href);
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <Text style={styles.title}>Reset your password</Text>
+            <Text style={styles.subtitle}>
+              {sent
+                ? `If an account exists for ${email.trim()}, a link to reset your password is on its way. Check your inbox (and spam folder).`
+                : "Enter your email and we'll send you a link to choose a new password."}
+            </Text>
+          </View>
+
+          {sent ? (
+            <View style={styles.form}>
+              <TouchableOpacity style={styles.primaryBtn} onPress={backToLogin} activeOpacity={0.8}>
+                <Text style={styles.primaryBtnText}>Back to Sign In</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.linkBtn} onPress={() => setSent(false)}>
+                <Text style={styles.linkText}>Didn't get it? <Text style={styles.linkBold}>Try again</Text></Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.form}>
+              <TextInput
+                style={styles.input}
+                placeholder="Email"
+                placeholderTextColor="#888"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                autoCorrect={false}
+                textContentType="emailAddress"
+                onSubmitEditing={handleSend}
+              />
+
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && styles.btnDisabled]}
+                onPress={handleSend}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Send Reset Link</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.linkBtn} onPress={backToLogin}>
+                <Text style={styles.linkText}>Remembered it? <Text style={styles.linkBold}>Sign in</Text></Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#111' },
+  flex: { flex: 1 },
+  inner: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 32 },
+  header: { alignItems: 'center', gap: 12 },
+  title: { fontSize: 28, fontWeight: '700', color: '#fff', textAlign: 'center' },
+  subtitle: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
+  form: { gap: 12 },
+  input: {
+    backgroundColor: '#1E1E1E',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: '#fff',
+    borderWidth: 1,
+    borderColor: '#2C2C2E',
+  },
+  errorText: { fontSize: 14, color: '#FF453A', textAlign: 'center' },
+  primaryBtn: {
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  btnDisabled: { opacity: 0.5 },
+  linkBtn: { alignItems: 'center', paddingVertical: 8 },
+  linkText: { fontSize: 15, color: 'rgba(255,255,255,0.45)' },
+  linkBold: { color: '#007AFF', fontWeight: '600' },
+});

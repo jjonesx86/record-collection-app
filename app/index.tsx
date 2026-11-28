@@ -79,6 +79,13 @@ export default function SplashScreen() {
   useEffect(() => {
     if (!isWeb) return;
     if (navigated.current) return;
+    // A password-reset link that fell back to the site root (redirect URL not
+    // allowed in Supabase): hand its tokens to the reset page instead of /home.
+    if (typeof window !== 'undefined' && /type=recovery/.test(window.location.hash)) {
+      navigated.current = true;
+      window.location.replace('/auth/reset' + window.location.hash);
+      return;
+    }
     // Small delay ensures Expo Router is initialised before we navigate
     const timer = setTimeout(() => {
       navigated.current = true;
