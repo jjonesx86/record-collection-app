@@ -175,7 +175,7 @@ export async function fetchPublicCollection(slug: string): Promise<PublicCollect
   if (!profile) return null;
   const { data: records, error: recError } = await db()
     .from('records')
-    .select('id, artist, album, genre, album_art_url, year, label, is_wishlist')
+    .select('id, artist, album, genre, album_art_url, year, label, is_wishlist, tracklist, created_at')
     .eq('user_id', profile.user_id)
     .order('artist');
   if (recError) throw recError;

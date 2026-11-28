@@ -1,13 +1,14 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  SectionList,
+  FlatList,
   Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +18,18 @@ import { useCollectionStore } from '../../src/store/collectionStore';
 import { useSearch } from '../../src/hooks/useSearch';
 import { SearchBar } from '../../src/components/SearchBar';
 import { RecordCard } from '../../src/components/RecordCard';
+import { CoverRow, GRID_GAP } from '../../src/components/CoverGrid';
+import { BrowseControls } from '../../src/components/BrowseControls';
+import {
+  applyBrowse,
+  buildRows,
+  BrowseRow,
+  BrowseState,
+  decadeOptions,
+  DEFAULT_BROWSE,
+  genreOptions,
+  gridColumns,
+} from '../../src/services/browse';
 import { VinylRecord } from '../../src/types';
 
 export default function HomeScreen() {
@@ -29,15 +42,54 @@ export default function HomeScreen() {
     router.push(`/collection/${record.id}`);
   }, []);
 
-  const collectionResults = results.filter((r) => !r.is_wishlist);
-  const wishlistResults = results.filter((r) => r.is_wishlist === true);
+  const viewMode = useCollectionStore((s) => s.viewMode);
+  const setViewMode = useCollectionStore((s) => s.setViewMode);
+  const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
+  const { width } = useWindowDimensions();
+  const columns = gridColumns(width - 32);
+  const tileSize = Math.floor((width - 32 - GRID_GAP * (columns - 1)) / columns);
 
-  const sections = [
-    { title: 'Wish List', data: wishlistResults, isWishlist: true },
-    { title: 'My Collection', data: collectionResults, isWishlist: false },
-  ].filter((s) => s.data.length > 0);
+  const genres = useMemo(() => genreOptions(records), [records]);
+  const decades = useMemo(() => decadeOptions(records), [records]);
 
+  // Search first (natural-language aware), then the sort/genre/decade controls.
+  const shown = useMemo(() => applyBrowse(results, browse), [results, browse]);
+  const collectionResults = shown.filter((r) => !r.is_wishlist);
+  const wishlistResults = shown.filter((r) => r.is_wishlist === true);
+
+  const rows = useMemo(
+    () => buildRows(
+      [
+        { title: 'Wish List', data: wishlistResults, wishlist: true },
+        { title: 'My Collection', data: collectionResults, wishlist: false },
+      ],
+      viewMode,
+      columns
+    ),
+    [wishlistResults, collectionResults, viewMode, columns]
+  );
+
+  const filtersOn = browse.genre != null || browse.decade != null;
   const isEmpty = !isLoading && collectionResults.length === 0 && wishlistResults.length === 0;
+
+  const renderRow = ({ item: row }: { item: BrowseRow<VinylRecord> }) => {
+    if (row.type === 'header') {
+      return (
+        <View style={styles.sectionHeader}>
+          <Ionicons
+            name={row.wishlist ? 'gift-outline' : 'disc-outline'}
+            size={16}
+            color={row.wishlist ? '#F5A623' : '#ffffff'}
+          />
+          <Text style={[styles.sectionHeaderText, row.wishlist && styles.sectionHeaderWishlist]}>{row.title}</Text>
+          <Text style={styles.sectionCount}>{row.count}</Text>
+        </View>
+      );
+    }
+    if (row.type === 'item') return <RecordCard record={row.item} onPress={() => handlePress(row.item)} />;
+    const wishlist = row.items[0]?.is_wishlist === true;
+    return <CoverRow records={row.items} size={tileSize} onPress={handlePress} highlight={wishlist} />;
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -64,6 +116,16 @@ export default function HomeScreen() {
       </View>
 
       <SearchBar value={query} onChangeText={setQuery} autoFocus={false} />
+      {records.length > 0 ? (
+        <BrowseControls
+          state={browse}
+          onChange={setBrowse}
+          mode={viewMode}
+          onModeChange={setViewMode}
+          genres={genres}
+          decades={decades}
+        />
+      ) : null}
 
       {error && (
         <View style={styles.errorBanner}>
@@ -78,36 +140,28 @@ export default function HomeScreen() {
       ) : isEmpty ? (
         <View style={styles.centered}>
           <Text style={styles.emptyText}>
-            {query ? `No records matching "${query}"` : 'No records yet. Tap + to add one!'}
+            {query
+              ? `No records matching "${query}"`
+              : filtersOn
+                ? 'No records match these filters.'
+                : 'No records yet. Tap + to add one!'}
           </Text>
         </View>
       ) : (
-        <SectionList
-          sections={sections}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <RecordCard record={item} onPress={() => handlePress(item)} />
-          )}
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <Ionicons
-                name={section.isWishlist ? 'gift-outline' : 'disc-outline'}
-                size={16}
-                color={section.isWishlist ? '#F5A623' : '#ffffff'}
-              />
-              <Text style={[styles.sectionHeaderText, section.isWishlist && styles.sectionHeaderWishlist]}>
-                {section.title}
-              </Text>
-              <Text style={styles.sectionCount}>{section.data.length}</Text>
-            </View>
-          )}
+        <FlatList
+          // Re-mount when the column count changes so rows re-flow cleanly.
+          key={`${viewMode}-${columns}`}
+          data={rows}
+          keyExtractor={(row) => row.key}
+          renderItem={renderRow}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           refreshControl={
             <RefreshControl refreshing={isLoading} onRefresh={refresh} tintColor="#5BB8FF" />
           }
           contentContainerStyle={styles.list}
-          stickySectionHeadersEnabled={false}
+          initialNumToRender={12}
+          windowSize={7}
         />
       )}
     </SafeAreaView>

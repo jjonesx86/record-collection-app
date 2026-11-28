@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import storage from './storage';
 import { VinylRecord } from '../types';
+import type { ViewMode } from '../services/browse';
 
 export interface CollectionState {
   records: VinylRecord[];
@@ -10,6 +11,8 @@ export interface CollectionState {
   error: string | null;
   collectionName: string;
   profileImageUri: string | null;
+  /** Grid or list on the Collection screen (remembered across visits). */
+  viewMode: ViewMode;
 
   setRecords: (records: VinylRecord[]) => void;
   addRecord: (record: VinylRecord) => void;
@@ -20,6 +23,7 @@ export interface CollectionState {
   setLastFetched: (timestamp: number) => void;
   setCollectionName: (name: string) => void;
   setProfileImageUri: (uri: string | null) => void;
+  setViewMode: (mode: ViewMode) => void;
   clearAll: () => void;
 
   hasDuplicate: (artist: string, album: string, excludeId?: string) => boolean;
@@ -35,6 +39,7 @@ export const useCollectionStore = create<CollectionState>()(
       error: null,
       collectionName: 'My Record Collection',
       profileImageUri: null,
+      viewMode: 'grid',
 
       setRecords: (records) =>
         set({ records: [...records].sort((a, b) => a.artist.localeCompare(b.artist)) }),
@@ -61,6 +66,7 @@ export const useCollectionStore = create<CollectionState>()(
       setLastFetched: (lastFetched) => set({ lastFetched }),
       setCollectionName: (collectionName) => set({ collectionName }),
       setProfileImageUri: (profileImageUri) => set({ profileImageUri }),
+      setViewMode: (viewMode) => set({ viewMode }),
 
       clearAll: () =>
         set({
@@ -105,6 +111,7 @@ export const useCollectionStore = create<CollectionState>()(
         lastFetched: state.lastFetched,
         collectionName: state.collectionName,
         profileImageUri: state.profileImageUri,
+        viewMode: state.viewMode,
       }),
       // Also clears isLoading/error from copies saved by older versions.
       merge: (persisted, current) => ({
