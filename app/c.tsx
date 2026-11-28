@@ -3,20 +3,27 @@
  * The slug is a query parameter, not a path segment, because the site is a
  * static export: EAS Hosting only serves pages that were pre-rendered, so a
  * dynamic path like /c/<slug> 404s when opened directly from a shared link.
- * Viewable signed out (see isPublicPath in app/_layout.tsx). A
- * collection is shared when its user_profiles.url_slug is set (Settings →
- * Collection Profile → Public link).
+ * Viewable signed out (see isPublicPath in app/_layout.tsx). A collection is
+ * shared when its user_profiles.url_slug is set (Settings → Collection
+ * Profile → Public link).
+ *
+ * Layout: hero (cover mosaic, name, counts) → wish list first (gift ideas,
+ * always shown in full) → collection with search, sort, filters, grid/list.
+ * Tapping an album opens a read-only details sheet.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   Image,
+  Modal,
   Platform,
-  SectionList,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,14 +32,41 @@ import { fetchPublicCollection, PublicCollection } from '../src/services/supabas
 import { useSearch } from '../src/hooks/useSearch';
 import { SearchBar } from '../src/components/SearchBar';
 import { RecordCard } from '../src/components/RecordCard';
+import { CoverRow, GRID_GAP } from '../src/components/CoverGrid';
+import { BrowseControls } from '../src/components/BrowseControls';
+import { AlbumArtImage } from '../src/components/AlbumArtImage';
+import {
+  applyBrowse,
+  buildRows,
+  BrowseRow,
+  BrowseState,
+  decadeOptions,
+  DEFAULT_BROWSE,
+  genreOptions,
+  gridColumns,
+  ViewMode,
+} from '../src/services/browse';
+import { VinylRecord } from '../src/types';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
+type PageRow =
+  | { type: 'hero'; key: string }
+  | { type: 'wishIntro'; key: string; count: number }
+  | { type: 'collectionIntro'; key: string; count: number }
+  | { type: 'footer'; key: string }
+  | BrowseRow<VinylRecord>;
+
+const MAX_WIDTH = 1100;
+const GOLD = '#F5A623';
 
 export default function PublicCollectionScreen() {
   const params = useLocalSearchParams<{ u?: string }>();
   const [status, setStatus] = useState<Status>('loading');
   const [collection, setCollection] = useState<PublicCollection | null>(null);
-  const { query, setQuery, results } = useSearch(collection?.records ?? []);
+  const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
+  const [mode, setMode] = useState<ViewMode>('grid');
+  const [selected, setSelected] = useState<VinylRecord | null>(null);
+  const { width: windowWidth } = useWindowDimensions();
 
   useEffect(() => {
     // Fall back to the raw URL: the page is pre-rendered without a query string.
@@ -56,6 +90,34 @@ export default function PublicCollectionScreen() {
       .catch(() => { if (!cancelled) setStatus('error'); });
     return () => { cancelled = true; };
   }, [params.u]);
+
+  const all = collection?.records ?? [];
+  const owned = useMemo(() => all.filter((r) => !r.is_wishlist), [all]);
+  const wishlist = useMemo(
+    () => applyBrowse(all.filter((r) => r.is_wishlist === true), { ...DEFAULT_BROWSE }),
+    [all]
+  );
+  const { query, setQuery, results } = useSearch(owned);
+  const shownOwned = useMemo(() => applyBrowse(results, browse), [results, browse]);
+  const genres = useMemo(() => genreOptions(owned), [owned]);
+  const decades = useMemo(() => decadeOptions(owned), [owned]);
+  const artists = useMemo(() => new Set(owned.map((r) => r.artist.trim().toLowerCase())).size, [owned]);
+
+  const contentWidth = Math.min(windowWidth, MAX_WIDTH);
+  const columns = gridColumns(contentWidth - 32);
+  const tileSize = Math.floor((contentWidth - 32 - GRID_GAP * (columns - 1)) / columns);
+
+  const rows: PageRow[] = useMemo(() => {
+    const out: PageRow[] = [{ type: 'hero', key: 'hero' }];
+    if (wishlist.length) {
+      out.push({ type: 'wishIntro', key: 'wish-intro', count: wishlist.length });
+      out.push(...buildRows([{ title: 'Wish List', data: wishlist, wishlist: true }], 'grid', columns).filter((r) => r.type !== 'header'));
+    }
+    out.push({ type: 'collectionIntro', key: 'collection-intro', count: owned.length });
+    out.push(...buildRows([{ title: 'Collection', data: shownOwned, wishlist: false }], mode, columns).filter((r) => r.type !== 'header'));
+    out.push({ type: 'footer', key: 'footer' });
+    return out;
+  }, [wishlist, owned.length, shownOwned, mode, columns]);
 
   const title = collection ? `${collection.collectionName} · Vinyly` : 'Vinyly';
 
@@ -85,62 +147,182 @@ export default function PublicCollectionScreen() {
     );
   }
 
-  const owned = results.filter((r) => !r.is_wishlist);
-  const wishlist = results.filter((r) => r.is_wishlist === true);
-  const totalOwned = collection.records.filter((r) => !r.is_wishlist).length;
-  const sections = [
-    { title: 'Collection', data: owned, isWishlist: false },
-    { title: 'Wish List', data: wishlist, isWishlist: true },
-  ].filter((s) => s.data.length > 0);
+  const renderRow = ({ item: row }: { item: PageRow }) => {
+    switch (row.type) {
+      case 'hero':
+        return (
+          <Hero
+            collection={collection}
+            covers={all}
+            width={contentWidth}
+            albums={owned.length}
+            artists={artists}
+            wishlist={wishlist.length}
+          />
+        );
+      case 'wishIntro':
+        return (
+          <View style={styles.sectionIntro}>
+            <View style={styles.sectionTitleRow}>
+              <Ionicons name="gift" size={20} color={GOLD} />
+              <Text style={[styles.sectionTitle, { color: GOLD }]}>Wish List</Text>
+              <Text style={styles.sectionCount}>{row.count}</Text>
+            </View>
+            <Text style={styles.sectionSub}>Looking for a gift? These are on the list.</Text>
+          </View>
+        );
+      case 'collectionIntro':
+        return (
+          <View>
+            <View style={[styles.sectionIntro, styles.collectionIntro]}>
+              <View style={styles.sectionTitleRow}>
+                <Ionicons name="disc" size={20} color="#fff" />
+                <Text style={styles.sectionTitle}>Collection</Text>
+                <Text style={styles.sectionCount}>{row.count}</Text>
+              </View>
+            </View>
+            <SearchBar value={query} onChangeText={setQuery} placeholder="Search this collection…" />
+            <BrowseControls
+              state={browse}
+              onChange={setBrowse}
+              mode={mode}
+              onModeChange={setMode}
+              genres={genres}
+              decades={decades}
+            />
+            {shownOwned.length === 0 ? (
+              <Text style={styles.empty}>
+                {query ? `No records matching "${query}"` : 'No records match these filters.'}
+              </Text>
+            ) : null}
+          </View>
+        );
+      case 'footer':
+        return <Footer />;
+      case 'item':
+        return <RecordCard record={row.item} onPress={() => setSelected(row.item)} />;
+      case 'row':
+        return (
+          <CoverRow
+            records={row.items}
+            size={tileSize}
+            onPress={setSelected}
+            highlight={row.items[0]?.is_wishlist === true}
+          />
+        );
+      default:
+        return null;
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Stack.Screen options={{ title }} />
-      <View style={styles.header}>
+      <FlatList
+        key={`${mode}-${columns}`}
+        data={rows}
+        keyExtractor={(r) => r.key}
+        renderItem={renderRow}
+        style={styles.list}
+        contentContainerStyle={[styles.listContent, { maxWidth: MAX_WIDTH }]}
+        keyboardShouldPersistTaps="handled"
+        initialNumToRender={10}
+        windowSize={7}
+      />
+      <AlbumSheet record={selected} onClose={() => setSelected(null)} />
+    </SafeAreaView>
+  );
+}
+
+/** Name, photo and counts over a dimmed mosaic of the collection's covers. */
+function Hero({ collection, covers, width, albums, artists, wishlist }: {
+  collection: PublicCollection;
+  covers: VinylRecord[];
+  width: number;
+  albums: number;
+  artists: number;
+  wishlist: number;
+}) {
+  const withArt = covers.filter((r) => r.album_art_url?.startsWith('https://'));
+  const perRow = Math.max(4, Math.ceil(width / 110));
+  const tile = width / perRow;
+  const mosaic = withArt.slice(0, perRow * 2);
+  return (
+    <View style={styles.hero}>
+      <View style={[styles.mosaic, { height: tile * 2 }]}>
+        {mosaic.map((r) => (
+          <Image key={r.id} source={{ uri: r.album_art_url }} style={{ width: tile, height: tile }} />
+        ))}
+        <View style={styles.mosaicShade} />
+      </View>
+      <View style={styles.heroBody}>
         {collection.profileImageUrl ? (
           <Image source={{ uri: collection.profileImageUrl }} style={styles.avatar} />
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
-            <Ionicons name="disc" size={26} color="rgba(255,255,255,0.6)" />
+            <Ionicons name="disc" size={34} color="rgba(255,255,255,0.7)" />
           </View>
         )}
-        <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={2}>{collection.collectionName}</Text>
-          <Text style={styles.subtitle}>
-            {totalOwned} {totalOwned === 1 ? 'album' : 'albums'}
-          </Text>
+        <Text style={styles.heroName}>{collection.collectionName}</Text>
+        <View style={styles.statsRow}>
+          <Stat value={albums} label={albums === 1 ? 'album' : 'albums'} />
+          <Stat value={artists} label={artists === 1 ? 'artist' : 'artists'} />
+          {wishlist ? <Stat value={wishlist} label="on wish list" gold /> : null}
         </View>
       </View>
+    </View>
+  );
+}
 
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search this collection…" />
+function Stat({ value, label, gold }: { value: number; label: string; gold?: boolean }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statValue, gold && { color: GOLD }]}>{value.toLocaleString()}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
 
-      <SectionList
-        sections={sections}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <RecordCard record={item} />}
-        renderSectionHeader={({ section }) => (
-          <View style={styles.sectionHeader}>
-            <Ionicons
-              name={section.isWishlist ? 'gift-outline' : 'disc-outline'}
-              size={16}
-              color={section.isWishlist ? '#F5A623' : '#ffffff'}
-            />
-            <Text style={[styles.sectionHeaderText, section.isWishlist && styles.sectionHeaderWishlist]}>
-              {section.title}
-            </Text>
-            <Text style={styles.sectionCount}>{section.data.length}</Text>
-          </View>
-        )}
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            {query ? `No records matching "${query}"` : 'No records here yet.'}
-          </Text>
-        }
-        ListFooterComponent={<Footer />}
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={styles.list}
-      />
-    </SafeAreaView>
+/** Read-only details for one album. */
+function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: () => void }) {
+  const { width } = useWindowDimensions();
+  const art = Math.min(width - 64, 360);
+  const meta = record ? [record.year, record.label, record.genre].filter(Boolean).join(' · ') : '';
+  return (
+    <Modal visible={!!record} transparent animationType="fade" onRequestClose={onClose}>
+      <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
+        {record ? (
+          <TouchableOpacity activeOpacity={1} style={styles.sheet} onPress={() => {}}>
+            <ScrollView contentContainerStyle={styles.sheetContent}>
+              <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
+                <Ionicons name="close" size={22} color="#fff" />
+              </TouchableOpacity>
+              <AlbumArtImage uri={record.album_art_url} size={art} style={styles.sheetArt} />
+              {record.is_wishlist ? (
+                <View style={styles.wishBadge}>
+                  <Ionicons name="gift" size={13} color="#1a1a2e" />
+                  <Text style={styles.wishBadgeText}>On the wish list</Text>
+                </View>
+              ) : null}
+              <Text style={styles.sheetAlbum}>{record.album}</Text>
+              <Text style={styles.sheetArtist}>{record.artist}</Text>
+              {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
+              {record.tracklist?.length ? (
+                <View style={styles.tracks}>
+                  {record.tracklist.map((t, i) => (
+                    <View key={`${t.position}-${i}`} style={styles.track}>
+                      <Text style={styles.trackPos}>{t.position}</Text>
+                      <Text style={styles.trackTitle} numberOfLines={1}>{t.title}</Text>
+                      {t.duration ? <Text style={styles.trackPos}>{t.duration}</Text> : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </ScrollView>
+          </TouchableOpacity>
+        ) : null}
+      </TouchableOpacity>
+    </Modal>
   );
 }
 
@@ -160,47 +342,48 @@ function Footer() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#1a1a2e' },
+  list: { flex: 1 },
+  listContent: { width: '100%', alignSelf: 'center', paddingBottom: 24 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
   messageTitle: { fontSize: 20, fontWeight: '700', color: '#fff', marginTop: 8 },
   messageText: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center', maxWidth: 360 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
-  },
-  avatar: { width: 56, height: 56, borderRadius: 28 },
-  avatarPlaceholder: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerText: { flex: 1, gap: 2 },
-  title: { fontSize: 22, fontWeight: '700', color: '#fff' },
-  subtitle: { fontSize: 14, color: 'rgba(255,255,255,0.55)' },
-  list: { paddingBottom: 24 },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  sectionHeaderText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#ffffff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    flex: 1,
-  },
-  sectionHeaderWishlist: { color: '#F5A623' },
-  sectionCount: { fontSize: 13, color: 'rgba(255,255,255,0.4)' },
+
+  hero: { marginBottom: 8 },
+  mosaic: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' },
+  mosaicShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(26,26,46,0.72)' },
+  heroBody: { alignItems: 'center', marginTop: -52, paddingHorizontal: 16 },
+  avatar: { width: 104, height: 104, borderRadius: 52, borderWidth: 4, borderColor: '#1a1a2e' },
+  avatarPlaceholder: { backgroundColor: '#2a2a44', alignItems: 'center', justifyContent: 'center' },
+  heroName: { marginTop: 12, fontSize: 28, fontWeight: '800', color: '#fff', textAlign: 'center' },
+  statsRow: { flexDirection: 'row', gap: 28, marginTop: 14 },
+  stat: { alignItems: 'center' },
+  statValue: { fontSize: 20, fontWeight: '700', color: '#fff' },
+  statLabel: { fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
+
+  sectionIntro: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12 },
+  collectionIntro: { paddingTop: 16, paddingBottom: 8 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
+  sectionCount: { fontSize: 15, color: 'rgba(255,255,255,0.45)', marginLeft: 2 },
+  sectionSub: { marginTop: 4, fontSize: 14, color: 'rgba(255,255,255,0.6)' },
   empty: { color: '#888', textAlign: 'center', padding: 32, fontSize: 15 },
-  footer: { alignItems: 'center', paddingVertical: 24, paddingHorizontal: 16 },
+
+  footer: { alignItems: 'center', paddingVertical: 28, paddingHorizontal: 16 },
   footerText: { fontSize: 13, color: 'rgba(255,255,255,0.45)', textAlign: 'center' },
   footerBrand: { color: '#5BB8FF', fontWeight: '600' },
+
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  sheet: { width: '100%', maxWidth: 440, maxHeight: '90%', backgroundColor: '#23233a', borderRadius: 18, overflow: 'hidden' },
+  sheetContent: { alignItems: 'center', padding: 24, paddingTop: 44 },
+  close: { position: 'absolute', top: 10, right: 10, padding: 6, zIndex: 1 },
+  sheetArt: { borderRadius: 10 },
+  wishBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 14, backgroundColor: GOLD, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  wishBadgeText: { fontSize: 12, fontWeight: '700', color: '#1a1a2e' },
+  sheetAlbum: { marginTop: 14, fontSize: 20, fontWeight: '800', color: '#fff', textAlign: 'center' },
+  sheetArtist: { marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
+  sheetMeta: { marginTop: 8, fontSize: 13, color: 'rgba(255,255,255,0.5)', textAlign: 'center' },
+  tracks: { alignSelf: 'stretch', marginTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.15)', paddingTop: 8 },
+  track: { flexDirection: 'row', gap: 10, paddingVertical: 5 },
+  trackPos: { width: 34, fontSize: 13, color: 'rgba(255,255,255,0.45)' },
+  trackTitle: { flex: 1, fontSize: 14, color: 'rgba(255,255,255,0.9)' },
 });

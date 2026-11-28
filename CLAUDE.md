@@ -72,18 +72,22 @@ app/
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
   social.tsx            other users' collections
   upload.tsx            CSV import, profile image
-  c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out)
+  c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out).
+                        Cover mosaic header, Wish List first (gift prompt), then the
+                        collection with search/sort/filters; tap an album → detail sheet
   stats.tsx             collection stats, linked from the Collection header
   review.tsx            review suggested album details (Settings → Album Details)
   privacy.tsx, terms.tsx
 src/
   services/supabase.ts  ALL database/auth/storage calls go through here
   services/stats.ts     pure stats calculations for app/stats.tsx
+  services/browse.ts    sort/filter/grid-row helpers shared by home + public page
   services/albumLookup.ts  search/barcode/art/tracklist: Discogs first, MusicBrainz fallback
   services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem(.web).ts
   hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
   store/                zustand store, selectors, storage(.web)
-  components/           RecordCard, SearchBar, AlbumArtImage(.web), DiscogsResultsPicker
+  components/           RecordCard, SearchBar, AlbumArtImage(.web), DiscogsResultsPicker,
+                        CoverGrid (cover tiles), BrowseControls (sort, grid/list, genre/decade chips)
   types/index.ts        VinylRecord, Discogs types
 supabase/
   schema.sql            reference schema (run manually in SQL Editor; may lag the live DB)
