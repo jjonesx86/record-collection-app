@@ -28,7 +28,8 @@ import {
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { fetchPublicCollection, PublicCollection } from '../src/services/supabase';
+import { cachedPublicCollection, fetchPublicCollection, fetchTracklist, PublicCollection } from '../src/services/supabase';
+import type { Track } from '../src/types';
 import { useSearch } from '../src/hooks/useSearch';
 import { SearchBar } from '../src/components/SearchBar';
 import { RecordCard } from '../src/components/RecordCard';
@@ -47,6 +48,7 @@ import {
   ViewMode,
 } from '../src/services/browse';
 import { VinylRecord } from '../src/types';
+import { thumbUrl } from '../src/services/images';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -85,14 +87,21 @@ export default function PublicCollectionScreen() {
       return;
     }
     let cancelled = false;
-    setStatus('loading');
+    // Seen earlier in this tab? Show it now and refresh quietly.
+    const cached = cachedPublicCollection(slug);
+    if (cached) {
+      setCollection(cached);
+      setStatus('ready');
+    } else {
+      setStatus('loading');
+    }
     fetchPublicCollection(slug)
       .then((c) => {
         if (cancelled) return;
         setCollection(c);
         setStatus(c ? 'ready' : 'not-found');
       })
-      .catch(() => { if (!cancelled) setStatus('error'); });
+      .catch(() => { if (!cancelled && !cached) setStatus('error'); });
     return () => { cancelled = true; };
   }, [params.u]);
 
@@ -259,14 +268,14 @@ function Hero({ collection, covers, width, albums, artists, wishlist, onBack }: 
     <View style={styles.hero}>
       <View style={[styles.mosaic, { height: tile * 2 }]}>
         {mosaic.map((r) => (
-          <Image key={r.id} source={{ uri: r.album_art_url }} style={{ width: tile, height: tile }} />
+          <Image key={r.id} source={{ uri: thumbUrl(r.album_art_url, tile) }} style={{ width: tile, height: tile }} />
         ))}
         <View style={styles.mosaicShade} />
       </View>
       {onBack ? <BackButton onPress={onBack} /> : null}
       <View style={styles.heroBody}>
         {collection.profileImageUrl ? (
-          <Image source={{ uri: collection.profileImageUrl }} style={styles.avatar} />
+          <Image source={{ uri: thumbUrl(collection.profileImageUrl, 104) }} style={styles.avatar} />
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <Ionicons name="disc" size={34} color="rgba(255,255,255,0.7)" />
@@ -297,6 +306,17 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
   const { width } = useWindowDimensions();
   const art = Math.min(width - 64, 360);
   const meta = record ? [record.year, record.label, record.genre].filter(Boolean).join(' · ') : '';
+  // Tracklists aren't in the page data (they'd triple its size): load on open.
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  useEffect(() => {
+    setTracks(null);
+    if (!record) return;
+    let cancelled = false;
+    fetchTracklist(record.id)
+      .then((t) => { if (!cancelled) setTracks(t); })
+      .catch(() => { if (!cancelled) setTracks([]); });
+    return () => { cancelled = true; };
+  }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal visible={!!record} transparent animationType="fade" onRequestClose={onClose}>
       <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
@@ -316,9 +336,11 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
               <Text style={styles.sheetAlbum}>{record.album}</Text>
               <Text style={styles.sheetArtist}>{record.artist}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
-              {record.tracklist?.length ? (
+              {tracks === null ? (
+                <ActivityIndicator style={{ marginTop: 18 }} color="rgba(255,255,255,0.5)" />
+              ) : tracks.length ? (
                 <View style={styles.tracks}>
-                  {record.tracklist.map((t, i) => (
+                  {tracks.map((t, i) => (
                     <View key={`${t.position}-${i}`} style={styles.track}>
                       <Text style={styles.trackPos}>{t.position}</Text>
                       <Text style={styles.trackTitle} numberOfLines={1}>{t.title}</Text>

@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readAsBase64 } from './fileSystem';
 import { prepareCoverPhoto } from './coverPhoto';
-import { VinylRecord } from '../types';
+import { Track, VinylRecord } from '../types';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -87,9 +87,16 @@ export async function getSession(): Promise<Session | null> {
   return session;
 }
 
+/**
+ * The signed-in user from the saved session: no network request. (getUser()
+ * asks the auth server every time, which added a round trip to every screen.)
+ * Fine for deciding what to show and which user_id to write: the database
+ * checks the session token itself (RLS), so a stale/forged session can't
+ * read or write anything it shouldn't.
+ */
 export async function getCurrentUser() {
-  const { data: { user } } = await db().auth.getUser();
-  return user;
+  const { data: { session } } = await db().auth.getSession();
+  return session?.user ?? null;
 }
 
 export function onAuthStateChange(
@@ -159,26 +166,41 @@ export interface PublicCollection {
   records: VinylRecord[];
 }
 
-/** Read-only collection for the public /c?u=<slug> page. Works signed out. */
+// Remembered for this browser tab, so going back and forth between Explore
+// and a collection shows it instantly (then refreshes in the background).
+const publicCache = new Map<string, PublicCollection>();
+let sharedCache: SharedCollection[] | null = null;
+
+export function cachedPublicCollection(slug: string): PublicCollection | null {
+  return publicCache.get(slug.toLowerCase()) ?? null;
+}
+
+/**
+ * Read-only collection for the public /c?u=<slug> page. Works signed out.
+ * One request (RPC public_collection). Tracklists are left out to keep it
+ * small — fetchTracklist() gets one when an album is opened.
+ */
 export async function fetchPublicCollection(slug: string): Promise<PublicCollection | null> {
-  const { data: profile, error } = await db()
-    .from('user_profiles')
-    .select('user_id, collection_name, profile_image_url')
-    .eq('url_slug', slug.toLowerCase())
-    .maybeSingle();
+  const { data, error } = await db().rpc('public_collection', { slug: slug.toLowerCase() });
   if (error) throw error;
-  if (!profile) return null;
-  const { data: records, error: recError } = await db()
-    .from('records')
-    .select('id, artist, album, genre, album_art_url, year, label, is_wishlist, tracklist, created_at')
-    .eq('user_id', profile.user_id)
-    .order('artist');
-  if (recError) throw recError;
-  return {
-    collectionName: profile.collection_name,
-    profileImageUrl: profile.profile_image_url,
-    records: records ?? [],
+  if (!data) {
+    publicCache.delete(slug.toLowerCase());
+    return null;
+  }
+  const result: PublicCollection = {
+    collectionName: data.collection_name,
+    profileImageUrl: data.profile_image_url,
+    records: data.records ?? [],
   };
+  publicCache.set(slug.toLowerCase(), result);
+  return result;
+}
+
+/** One record's saved tracklist (shared collections and your own). */
+export async function fetchTracklist(recordId: string): Promise<Track[]> {
+  const { data, error } = await db().from('records').select('tracklist').eq('id', recordId).maybeSingle();
+  if (error) throw error;
+  return (data?.tracklist as Track[] | null) ?? [];
 }
 
 export interface SharedCollection {
@@ -198,39 +220,16 @@ export interface SharedCollection {
  * are left out even when shared.
  */
 export async function fetchSharedCollections(): Promise<SharedCollection[]> {
-  const { data: profiles, error } = await db()
-    .from('user_profiles')
-    .select('user_id, url_slug, collection_name, profile_image_url')
-    .not('url_slug', 'is', null)
-    .eq('hidden', false)
-    .order('collection_name');
+  // One request (RPC shared_collections): profiles, counts and 4 covers each.
+  const { data, error } = await db().rpc('shared_collections');
   if (error) throw error;
-  type P = { user_id: string; url_slug: string; collection_name: string; profile_image_url: string | null };
-  type R = { user_id: string; album_art_url: string | null; is_wishlist: boolean | null };
-  const shared = (profiles ?? []) as P[];
-  if (!shared.length) return [];
-  const { data: recordRows, error: recError } = await db()
-    .from('records')
-    .select('user_id, album_art_url, is_wishlist')
-    .in('user_id', shared.map((p) => p.user_id))
-    .order('created_at', { ascending: false });
-  if (recError) throw recError;
-  const records = (recordRows ?? []) as R[];
-  return shared.map((p) => {
-    const mine = records.filter((r) => r.user_id === p.user_id);
-    return {
-      user_id: p.user_id,
-      slug: p.url_slug,
-      collection_name: p.collection_name,
-      profile_image_url: p.profile_image_url,
-      albums: mine.filter((r) => !r.is_wishlist).length,
-      wishlist: mine.filter((r) => r.is_wishlist).length,
-      covers: mine
-        .filter((r) => !r.is_wishlist && isUsableCoverUrl(r.album_art_url))
-        .slice(0, 4)
-        .map((r) => r.album_art_url as string),
-    };
-  });
+  type Row = Omit<SharedCollection, 'covers'> & { covers: string[] | null };
+  sharedCache = ((data ?? []) as Row[]).map((r) => ({ ...r, covers: r.covers ?? [] }));
+  return sharedCache;
+}
+
+export function cachedSharedCollections(): SharedCollection[] | null {
+  return sharedCache;
 }
 
 export async function fetchUserProfile(): Promise<UserProfile | null> {

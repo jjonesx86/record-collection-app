@@ -61,7 +61,7 @@ export default function LoginScreen() {
           <View style={styles.header}>
             <Text style={styles.appName}>Vinyly</Text>
             <Image
-              source={require('../../assets/icon.png')}
+              source={require('../../assets/logo-web.jpg')}
               style={styles.logo}
               resizeMode="contain"
             />

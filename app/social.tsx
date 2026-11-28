@@ -6,7 +6,7 @@
  * Share my collection): shared = listed here + public link; not shared =
  * private (the database lets only the owner read it).
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -21,7 +21,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, router, useFocusEffect } from 'expo-router';
-import { fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { cachedSharedCollections, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { thumbUrl } from '../src/services/images';
 
 const MAX_WIDTH = 900;
 
@@ -33,29 +34,36 @@ export default function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const { width } = useWindowDimensions();
 
+  const show = (shared: SharedCollection[], me: string | null) => {
+    // Your own collection first, then alphabetical. Empty collections aren't
+    // worth a visit; keep your own so you can see it's listed.
+    const list = shared
+      .filter((c) => c.albums + c.wishlist > 0 || c.user_id === me)
+      .sort((a, b) =>
+        Number(b.user_id === me) - Number(a.user_id === me) ||
+        a.collection_name.localeCompare(b.collection_name)
+      );
+    setCollections(list);
+    setMyId(me);
+  };
+
   const load = useCallback(async () => {
     try {
       const [shared, user] = await Promise.all([fetchSharedCollections(), getCurrentUser()]);
-      // Your own collection first, then alphabetical.
-      shared.sort((a, b) =>
-        Number(b.user_id === user?.id) - Number(a.user_id === user?.id) ||
-        a.collection_name.localeCompare(b.collection_name)
-      );
-      // Empty collections aren't worth a visit; keep your own so you can see it's listed.
-      setCollections(shared.filter((c) => c.albums + c.wishlist > 0 || c.user_id === user?.id));
-      setMyId(user?.id ?? null);
+      show(shared, user?.id ?? null);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load collections.');
     }
   }, []);
 
-  useEffect(() => {
+  // Runs on first show and whenever the tab is revisited (sharing may have
+  // been switched in Settings). A list seen earlier in this tab shows at once.
+  useFocusEffect(useCallback(() => {
+    const cached = cachedSharedCollections();
+    if (cached) getCurrentUser().then((u) => { show(cached, u?.id ?? null); setLoading(false); });
     load().finally(() => setLoading(false));
-  }, [load]);
-
-  // Sharing may have been switched in Settings since the last visit.
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  }, [load])); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -127,7 +135,7 @@ function CollectionCard({ collection: c, mine, width }: { collection: SharedColl
       accessibilityLabel={`Open ${c.collection_name}`}
     >
       {c.profile_image_url ? (
-        <Image source={{ uri: c.profile_image_url }} style={styles.avatar} />
+        <Image source={{ uri: thumbUrl(c.profile_image_url, 56) }} style={styles.avatar} />
       ) : (
         <View style={[styles.avatar, styles.avatarPlaceholder]}>
           <Ionicons name="disc" size={26} color="rgba(255,255,255,0.7)" />
@@ -145,7 +153,7 @@ function CollectionCard({ collection: c, mine, width }: { collection: SharedColl
         {c.covers.length ? (
           <View style={styles.covers}>
             {c.covers.map((uri) => (
-              <Image key={uri} source={{ uri }} style={{ width: tile, height: tile, borderRadius: 4 }} />
+              <Image key={uri} source={{ uri: thumbUrl(uri, tile) }} style={{ width: tile, height: tile, borderRadius: 4 }} />
             ))}
           </View>
         ) : null}

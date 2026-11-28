@@ -82,6 +82,7 @@ src/
   services/supabase.ts  ALL database/auth/storage calls go through here
   services/stats.ts     pure stats calculations for app/stats.tsx
   services/browse.ts    sort/filter/grid-row helpers shared by home + public page
+  services/images.ts    thumbUrl(): resized WebP thumbnails of our storage images
   services/albumLookup.ts  search/barcode/art/tracklist: Discogs first, MusicBrainz fallback
   services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem(.web).ts
   hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
@@ -200,6 +201,12 @@ the ones that matter.
 - `isUsableCoverUrl()` — CSV imports left some `album_art_url = '#NAME?'`;
   treat anything not starting with https:// as missing.
 - Deleting a record does not delete its stored cover file (small orphan files).
+- **Show thumbnails, not originals:** wrap any storage image URL in
+  `thumbUrl(url, displaySize)` (`src/services/images.ts`); it points at
+  Supabase's image transformation endpoint (`/storage/v1/render/image/…`,
+  resized WebP, CDN-cached). `AlbumArtImage.web` does it automatically and
+  falls back to the original if the thumbnail fails. Originals are 100–900 KB;
+  thumbnails ~2–15 KB. Pro includes 100 source images/month, then ~$5/1,000.
 - The Discogs token ships in the web bundle and is in `.env.example` in this
   public repo — treat it as public; rotate it if abused.
 
@@ -236,6 +243,20 @@ the ones that matter.
   To re-check a record, delete its `record_enrichment` row.
 - Check it: `select status, count(*) from record_enrichment group by 1;` and
   `select content from net._http_response order by id desc limit 5;`
+
+## Performance notes
+
+- Explore = one RPC `shared_collections()`; the public page = one RPC
+  `public_collection(slug)` (no tracklists; the album sheet fetches one with
+  `fetchTracklist`). Both are `security invoker`, so RLS still applies. Both
+  results are cached in memory for the tab (instant back/forward).
+- `getCurrentUser()` reads the saved session (no network). Don't switch it
+  back to `auth.getUser()`, which costs a round trip on every screen.
+- Settings' share switch caches the last known link name in the persisted
+  store (`shareSlug`) and flips optimistically; it's hidden until known.
+- `app/(tabs)/add/scan.tsx` (native) is still bundled on web by Expo Router;
+  it must not import `expo-camera` at the top (its web build starts a QR
+  worker that downloads jsQR from a CDN on every page).
 
 ## Gotchas
 

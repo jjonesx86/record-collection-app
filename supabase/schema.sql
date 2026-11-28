@@ -228,3 +228,42 @@ drop policy if exists "select profiles" on public.user_profiles;
 create policy "read own or shared profiles" on public.user_profiles
   for select to anon, authenticated
   using ((select auth.uid()) = user_id or url_slug is not null);
+
+-- One-request reads for Explore and the public page (Nov 2026). security
+-- invoker: RLS still decides what the caller can see.
+create or replace function public.shared_collections()
+returns table (user_id uuid, slug text, collection_name text, profile_image_url text,
+               albums int, wishlist int, covers text[])
+language sql stable security invoker set search_path = '' as $$
+  select p.user_id, p.url_slug, p.collection_name, p.profile_image_url,
+         count(r.id) filter (where not coalesce(r.is_wishlist, false))::int,
+         count(r.id) filter (where r.is_wishlist)::int,
+         (array_agg(r.album_art_url order by r.created_at desc)
+            filter (where not coalesce(r.is_wishlist, false) and r.album_art_url like 'https://%'))[1:4]
+  from public.user_profiles p
+  left join public.records r on r.user_id = p.user_id
+  where p.url_slug is not null and not p.hidden
+  group by p.user_id, p.url_slug, p.collection_name, p.profile_image_url
+  order by p.collection_name;
+$$;
+grant execute on function public.shared_collections() to anon, authenticated;
+
+create or replace function public.public_collection(slug text)
+returns json
+language sql stable security invoker set search_path = '' as $$
+  select json_build_object(
+    'collection_name', p.collection_name,
+    'profile_image_url', p.profile_image_url,
+    'records', coalesce((
+      select json_agg(json_build_object(
+        'id', r.id, 'artist', r.artist, 'album', r.album, 'genre', r.genre,
+        'album_art_url', r.album_art_url, 'year', r.year, 'label', r.label,
+        'is_wishlist', r.is_wishlist, 'created_at', r.created_at,
+        'has_tracklist', coalesce(jsonb_array_length(r.tracklist) > 0, false)
+      ) order by r.artist)
+      from public.records r where r.user_id = p.user_id), '[]'::json)
+  )
+  from public.user_profiles p
+  where lower(p.url_slug) = lower(public_collection.slug);
+$$;
+grant execute on function public.public_collection(text) to anon, authenticated;

@@ -31,6 +31,7 @@ import {
   gridColumns,
 } from '../../src/services/browse';
 import { VinylRecord } from '../../src/types';
+import { thumbUrl } from '../../src/services/images';
 
 export default function HomeScreen() {
   const { records, isLoading, error, refresh } = useCollection();
@@ -96,7 +97,7 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push('/account')} activeOpacity={0.8}>
           {profileImageUri ? (
-            <Image source={{ uri: profileImageUri }} style={styles.profileBubble} />
+            <Image source={{ uri: thumbUrl(profileImageUri, 38) }} style={styles.profileBubble} />
           ) : (
             <View style={styles.profileBubblePlaceholder}>
               <Ionicons name="person" size={20} color="rgba(255,255,255,0.6)" />
