@@ -92,7 +92,8 @@ the ones that matter.
   discogs_id, year, label, is_wishlist, created_at, updated_at.
   Unique per (user_id, lower(artist), lower(album), is_wishlist).
 - `user_profiles`: user_id (PK), collection_name, profile_image_url, url_slug,
-  timestamps. `url_slug` set = collection is publicly shared at `/c?u=<slug>`
+  hidden, timestamps. `hidden` = left off the social page (test account).
+  `url_slug` set = collection is publicly shared at `/c?u=<slug>`
   (Settings → Collection Profile → Public link); null = not shared.
 - `records.condition` exists but is unused (grading feature was dropped).
 - RLS is on. Users write only their own rows; signed-in users can read all
@@ -102,6 +103,24 @@ the ones that matter.
 - There is no migrations tooling; schema changes are SQL run by hand in the
   Supabase SQL Editor. When changing the schema, update `schema.sql` too and
   give the user the SQL to run.
+
+## Testing against real Supabase
+
+- Test account: **`vinyly-test@example.com`** ("Vinyly Test Collection",
+  ~23 fake records named "Zz Test Band …" so they never match the SMS lookup,
+  which searches every user's records). Its profile has `hidden = true`, so the
+  social page skips it. Use it for any test that writes data; never write with
+  a real family account.
+- The password is not stored anywhere. To get one for a session, generate it
+  locally, bcrypt-hash it, and set the hash with the Supabase connector:
+  `update auth.users set encrypted_password = '<bcrypt hash>' where email = 'vinyly-test@example.com';`
+  Keep the plain password in the session scratchpad only.
+- Run `scripts/e2e/real-supabase.js` (instructions at its top) after changes to
+  sharing, stats, login or the social page. It ends with the test account's
+  sharing turned off.
+- The `record-collection-app` cloud environment allows `ppbwntqurqzibrbtmvvb.supabase.co`
+  and `vinyly.ai`, so Playwright can run the built site against real Supabase.
+  Node's `fetch` ignores the proxy; use curl or the browser.
 
 ## Gotchas
 
