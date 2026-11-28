@@ -97,6 +97,22 @@ export const useCollectionStore = create<CollectionState>()(
     {
       name: 'record-collection-storage',
       storage: createJSONStorage(() => storage),
+      // Only persist data, never in-flight request state. A saved
+      // isLoading: true (tab closed mid-fetch) made useCollection think a
+      // fetch was already running, so it never started one: endless spinner.
+      partialize: (state) => ({
+        records: state.records,
+        lastFetched: state.lastFetched,
+        collectionName: state.collectionName,
+        profileImageUri: state.profileImageUri,
+      }),
+      // Also clears isLoading/error from copies saved by older versions.
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<CollectionState>),
+        isLoading: false,
+        error: null,
+      }),
     }
   )
 );
