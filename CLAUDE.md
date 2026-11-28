@@ -20,7 +20,9 @@ stable — ask before deleting it.
   `sync-covers`, and a pg_cron job (`sync-covers`, every minute).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
-- **Discogs API** for album lookup (`src/services/discogs.ts`)
+- **Discogs API** for album lookup (`src/services/discogs.ts`), with **MusicBrainz +
+  Cover Art Archive** as the fallback (`src/services/musicbrainz.ts`); screens go
+  through `src/services/albumLookup.ts`
 - **@zxing/browser** for barcode scanning on web (`app/(tabs)/add/scan.web.tsx`)
 - **Fuse.js** for fuzzy search, **PapaParse** for CSV import
 - TypeScript strict; `@/*` maps to `src/*`
@@ -75,7 +77,8 @@ app/
 src/
   services/supabase.ts  ALL database/auth/storage calls go through here
   services/stats.ts     pure stats calculations for app/stats.tsx
-  services/discogs.ts, csvImport.ts, fileSystem(.web).ts
+  services/albumLookup.ts  search/barcode/art/tracklist: Discogs first, MusicBrainz fallback
+  services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem(.web).ts
   hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
   store/                zustand store, selectors, storage(.web)
   components/           RecordCard, SearchBar, AlbumArtImage(.web), DiscogsResultsPicker
@@ -97,7 +100,9 @@ the ones that matter.
 ## Database (Supabase project `ppbwntqurqzibrbtmvvb`)
 
 - `records`: id, user_id → auth.users, artist, album, genre, album_art_url,
-  discogs_id, year, label, is_wishlist, created_at, updated_at.
+  discogs_id, musicbrainz_id (release-group id), tracklist (jsonb
+  `[{position,title,duration}]`; `[]` = looked up, none found), year, label,
+  is_wishlist, created_at, updated_at.
   Unique per (user_id, lower(artist), lower(album), is_wishlist).
 - `user_profiles`: user_id (PK), collection_name, profile_image_url, url_slug,
   hidden, timestamps. `hidden` = left off the social page (test account).
@@ -126,8 +131,12 @@ the ones that matter.
 - Run `scripts/e2e/real-supabase.js` (instructions at its top) after changes to
   sharing, stats, login or the social page. It ends with the test account's
   sharing turned off.
+- Clean up after write tests: anything a test adds (e.g. a wish-list album)
+  changes the counts other tests expect. Real-named test albums must be
+  deleted anyway because of the SMS lookup.
 - The `record-collection-app` cloud environment allows `ppbwntqurqzibrbtmvvb.supabase.co`,
-  `api.discogs.com`, `i.discogs.com` and `vinyly.ai`, so Playwright can run the built site against real Supabase.
+  `api.discogs.com`, `i.discogs.com`, `musicbrainz.org`, `coverartarchive.org`
+  and `vinyly.ai` (not archive.org, so CAA images don't display in test browsers), so Playwright can run the built site against real Supabase.
   Node's `fetch` ignores the proxy; use curl or the browser.
 
 ## Discogs and album covers
@@ -155,6 +164,14 @@ the ones that matter.
   - `cover_url_backup_20261128` holds every cover URL from before the first
     sync (undo SQL is in the migration comment). Safe to drop once happy.
   The browser can't copy images itself: i.discogs.com sends no CORS headers.
+- MusicBrainz (fallback): ~1 req/s per IP, CORS allowed, but it often answers
+  503 when its servers are busy (a "global" limit, not us) — its client queues
+  (≥1.1 s) and retries with backoff. Results are albums (release groups):
+  original year, cover from Cover Art Archive (`coverartarchive.org/release-group/<id>/front-500`,
+  redirects to archive.org; allowed by the cover functions). Track "numbers"
+  are free text; only A1-style numbering is shown as vinyl sides.
+- Tracklists: the album page fetches once (Discogs release if `discogs_id`,
+  else MusicBrainz) and saves to `records.tracklist`.
 - `isUsableCoverUrl()` — CSV imports left some `album_art_url = '#NAME?'`;
   treat anything not starting with https:// as missing.
 - Deleting a record does not delete its stored cover file (small orphan files).

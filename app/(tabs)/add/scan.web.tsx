@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { lookupByBarcode } from '../../../src/services/discogs';
+import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
 import { useCollectionStore } from '../../../src/store/collectionStore';
 import { DiscogsResult } from '../../../src/types';
 

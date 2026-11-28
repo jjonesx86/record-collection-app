@@ -19,7 +19,7 @@
  *   browser doesn't send a CORS preflight before every request.
  */
 import { Platform } from 'react-native';
-import { DiscogsResult, DiscogsSearchResponse, DiscogsRawResult } from '../types';
+import { DiscogsResult, DiscogsSearchResponse, DiscogsRawResult, Track } from '../types';
 
 const BASE_URL = 'https://api.discogs.com';
 const TOKEN = process.env.EXPO_PUBLIC_DISCOGS_TOKEN ?? '';
@@ -192,6 +192,7 @@ function mapResult(raw: DiscogsRawResult): DiscogsResult {
     genre: raw.genre,
     style: raw.style,
     discogs_id: String(raw.id),
+    source: 'discogs',
   };
 }
 
@@ -281,7 +282,13 @@ export async function findAlbumArt(query: { artist: string; album: string }): Pr
   return best.thumb ?? undefined;
 }
 
-export async function fetchReleaseDetails(discogsId: string): Promise<{ artist: string; label?: string; year?: number; cover_image?: string }> {
+export async function fetchReleaseDetails(discogsId: string): Promise<{
+  artist: string;
+  label?: string;
+  year?: number;
+  cover_image?: string;
+  tracklist: Track[];
+}> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data = await discogsGet<any>(`/releases/${encodeURIComponent(discogsId)}`);
   return {
@@ -289,5 +296,13 @@ export async function fetchReleaseDetails(discogsId: string): Promise<{ artist: 
     label: data.labels?.[0]?.name,
     year: data.year,
     cover_image: isValidArtUrl(data.images?.[0]?.uri) ? data.images[0].uri : undefined,
+    // Discogs includes side headings ("Side A") as type_ "heading"; keep real tracks only.
+    tracklist: (data.tracklist ?? [])
+      .filter((t: { type_?: string }) => !t.type_ || t.type_ === 'track')
+      .map((t: { position?: string; title: string; duration?: string }, i: number) => ({
+        position: t.position || String(i + 1),
+        title: t.title,
+        duration: t.duration || undefined,
+      })),
   };
 }

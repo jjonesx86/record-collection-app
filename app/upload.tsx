@@ -40,7 +40,7 @@ import {
   saveCover,
   isUsableCoverUrl,
 } from '../src/services/supabase';
-import { findAlbumArt } from '../src/services/discogs';
+import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
