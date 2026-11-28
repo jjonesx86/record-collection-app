@@ -78,8 +78,14 @@ function quote(term: string): string {
   return `"${term.replace(/[\\"]/g, ' ').replace(/\s+/g, ' ').trim()}"`;
 }
 
+/** Comparison form: accents (Beyoncé = Beyonce), case, "The", "&"/"and", punctuation. */
 function normalize(s: string): string {
-  return s.toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/^the\s+/, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 // ── Types (subset of the MusicBrainz JSON) ──────────────────────────────────

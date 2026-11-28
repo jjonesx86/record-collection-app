@@ -60,7 +60,8 @@ async function musicbrainz<T>(path: string): Promise<T | null> {
 // ── Matching ───────────────────────────────────────────────────────────────────
 /** Exact-comparison form: case, punctuation, "the", "&"/"and", Discogs "(2)" suffixes. */
 function norm(s: string): string {
-  return s.toLowerCase()
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')  // Beyoncé → Beyonce
+    .toLowerCase()
     .replace(/\s*\(\d+\)\s*$/, '')       // Discogs artist disambiguation "Prince (2)"
     .replace(/&/g, ' and ')
     .replace(/^the\s+/, '')
@@ -74,10 +75,21 @@ function loose(s: string): string {
 function similar(a: string, b: string): boolean {
   const x = loose(a), y = loose(b);
   if (!x || !y) return false;
-  if (x === y || x.includes(y) || y.includes(x)) return true;
+  if (x === y) return true;
+  // One title inside the other counts only for real titles (≥ 6 chars, whole
+  // words), so "HER" doesn't match "I Used To Know Her".
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length >= 6 && ` ${long} `.includes(` ${short} `)) return true;
   const ta = new Set(x.split(' ')), tb = new Set(y.split(' '));
   const inter = [...ta].filter((t) => tb.has(t)).length;
   return inter / new Set([...ta, ...tb]).size >= 0.6;
+}
+
+/** "Digital Records (6)" → "Digital Records"; "Not On Label (…)" → "Self-released". */
+function cleanLabel(name?: string): string | undefined {
+  const n = name?.replace(/\s*\(\d+\)\s*$/, '').trim();
+  if (!n) return undefined;
+  return /^not on label/i.test(n) ? 'Self-released' : n;
 }
 
 const isHttps = (u?: string | null) => !!u && /^https:\/\//i.test(u);
@@ -109,13 +121,25 @@ function onlyMissing(rec: Rec, f: Fields): Fields {
 const DETAIL_KEYS = ['year', 'label', 'genre', 'album_art_url'] as const;
 const hasDetail = (f: Fields) => DETAIL_KEYS.some((k) => f[k] != null);
 
+/**
+ * Original year and label, from the album's master and its main (original)
+ * release. Individual pressings on Discogs often have incomplete data (no
+ * year, a publisher listed as the label), so the original release is the most
+ * reliable source. Falls back to the pressing's own year/label.
+ */
 // deno-lint-ignore no-explicit-any
-async function originalYear(masterId: any, fallback?: number): Promise<number | undefined> {
+async function original(masterId: any, fallback: { year?: number; label?: string }): Promise<{ year?: number; label?: string }> {
+  let year = fallback.year && fallback.year > 0 ? fallback.year : undefined;
+  let label = cleanLabel(fallback.label);
   if (masterId) {
-    const master = await discogs<{ year?: number }>(`/masters/${masterId}`);
-    if (master?.year) return master.year;
+    const master = await discogs<{ year?: number; main_release?: number }>(`/masters/${masterId}`);
+    if (master?.year) year = master.year;
+    if (master?.main_release) {
+      const main = await discogs<{ labels?: { name: string }[] }>(`/releases/${master.main_release}`);
+      label = cleanLabel(main?.labels?.[0]?.name) ?? label;
+    }
   }
-  return fallback && fallback > 0 ? fallback : undefined;
+  return { year, label };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -123,12 +147,13 @@ async function fromDiscogsRelease(id: string): Promise<Candidate | null> {
   // deno-lint-ignore no-explicit-any
   const rel = await discogs<any>(`/releases/${encodeURIComponent(id)}`);
   if (!rel) return null;
+  const orig = await original(rel.master_id, { year: rel.year, label: rel.labels?.[0]?.name });
   return {
     source: 'discogs',
     match: { artist: rel.artists?.[0]?.name ?? '', title: rel.title, year: rel.year },
     fields: {
-      year: await originalYear(rel.master_id, rel.year),
-      label: rel.labels?.[0]?.name || undefined,
+      year: orig.year,
+      label: orig.label,
       genre: rel.genres?.[0] || undefined,
       album_art_url: validImage(rel.images?.[0]?.uri) ? rel.images[0].uri : undefined,
     },
@@ -161,13 +186,22 @@ async function searchDiscogs(rec: Rec): Promise<{ exact?: Candidate; close?: Can
   // deno-lint-ignore no-explicit-any
   const toCandidate = async (r: any): Promise<Candidate> => {
     const { artist, title } = splitTitle(r);
+    // Search results list every company on the release (publishers, pressing
+    // plants…) under `label`, in no useful order — so the label comes from the
+    // original release (see original()), or this release's own `labels`.
+    // deno-lint-ignore no-explicit-any
+    const rel = r.master_id ? null : await discogs<any>(`/releases/${r.id}`);
+    const orig = await original(r.master_id, {
+      year: r.year ? parseInt(r.year, 10) : undefined,
+      label: rel?.labels?.[0]?.name || r.label?.[0],
+    });
     return {
       source: 'discogs',
       match: { artist, title, year: r.year ? parseInt(r.year, 10) : undefined },
       fields: {
-        year: await originalYear(r.master_id, r.year ? parseInt(r.year, 10) : undefined),
-        label: r.label?.[0] || undefined,
-        genre: r.genre?.[0] || undefined,
+        year: orig.year,
+        label: orig.label,
+        genre: r.genre?.[0] || rel?.genres?.[0] || undefined,
         album_art_url: validImage(r.cover_image) ? r.cover_image : undefined,
         discogs_id: String(r.id),
       },
