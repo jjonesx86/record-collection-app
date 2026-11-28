@@ -280,6 +280,12 @@ the ones that matter.
   (`HeroGlow.web.tsx`), one primary action ("I bought this!" for wish-list
   albums), buy links, tracklist card; occasional actions in the header's ⋯
   menu; editing has Cancel/Save in the header.
+- Covers flip to show the tracklist (`FlipCover.web.tsx`, CSS 3D; tap, click,
+  Enter or Space; cross-fade with "reduce motion"; native = plain cover) on
+  the album page and the public page's album sheet. The owner's back has a
+  "Find tracklist" button (no button for visitors, who can't save). The
+  tracklist card below the cover stays. `TrackList` renders tracks grouped
+  by side.
 - Shared bits: `EmptyState`, `Thumb`, `AlbumArtImage` (dark placeholder with
   a disc icon, fade-in), `BuyLinks`, cover tiles lift on hover (web).
 - **`Alert.alert` does nothing on web.** Use `notify()` / `confirmThen()` from
