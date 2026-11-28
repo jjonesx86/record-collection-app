@@ -116,12 +116,12 @@ export default function SettingsScreen() {
 
   const handleToggleSharing = async (enabled: boolean) => {
     if (!enabled) {
-      await saveSlug(null, 'Public link turned off.');
+      await saveSlug(null, 'Sharing is off. Your collection is now private.');
       return;
     }
     const candidate = slugify(slugInput || collectionName) || 'mycollection';
     setSlugInput(candidate);
-    await saveSlug(candidate, 'Public link is on. Anyone with the link can view your collection.');
+    await saveSlug(candidate, 'Sharing is on. Your collection is listed in Explore and anyone with the link can view it.');
   };
 
   const handleSaveSlug = async () => {
@@ -557,11 +557,11 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.sectionFooter}>Used on the home screen and loading screen.</Text>
 
-        {/* ── Public link (part of the collection profile) ── */}
+        {/* ── Sharing (part of the collection profile): one switch for Explore + public link ── */}
         <View style={[styles.section, styles.shareSection]}>
           <View style={styles.sectionRow}>
             <Ionicons name="globe-outline" size={20} color="#007AFF" style={styles.rowIcon} />
-            <Text style={styles.sectionRowText}>Public link</Text>
+            <Text style={styles.sectionRowText}>Share my collection</Text>
             <Switch
               value={!!savedSlug}
               onValueChange={handleToggleSharing}
@@ -622,8 +622,8 @@ export default function SettingsScreen() {
         ) : (
           <Text style={styles.sectionFooter}>
             {savedSlug
-              ? `Anyone with ${shareUrl(savedSlug).replace(/^https?:\/\//, '')} can view your collection and wish list, without signing in.`
-              : 'Turn on to get a link anyone can use to view your collection, without signing in.'}
+              ? `Listed in Explore, and anyone with ${shareUrl(savedSlug).replace(/^https?:\/\//, '')} can view your collection and wish list, without signing in.`
+              : 'Your collection is private: only you can see it. Turn on to list it in Explore and get a link anyone can view, without signing in.'}
           </Text>
         )}
 

@@ -205,3 +205,26 @@ drop trigger if exists reset_tracklist_on_identity_change on public.records;
 create trigger reset_tracklist_on_identity_change
   before update of artist, album, discogs_id on public.records
   for each row execute function public.reset_tracklist_on_identity_change();
+
+-- Sharing is the single visibility switch (Nov 2026): url_slug set = shared
+-- (public page + Explore); otherwise only the owner can read the collection.
+-- (One-off when introduced: every non-hidden profile without a slug got one
+-- from its collection name, so Explore didn't change for existing users.)
+create or replace function public.is_shared_collection(owner uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.user_profiles where user_id = owner and url_slug is not null);
+$$;
+revoke all on function public.is_shared_collection(uuid) from public;
+grant execute on function public.is_shared_collection(uuid) to anon, authenticated;
+
+drop policy if exists "public read all records" on public.records;
+drop policy if exists "select records" on public.records;
+create policy "read own or shared records" on public.records
+  for select to anon, authenticated
+  using ((select auth.uid()) = user_id or public.is_shared_collection(user_id));
+
+drop policy if exists "public read profiles" on public.user_profiles;
+drop policy if exists "select profiles" on public.user_profiles;
+create policy "read own or shared profiles" on public.user_profiles
+  for select to anon, authenticated
+  using ((select auth.uid()) = user_id or url_slug is not null);
