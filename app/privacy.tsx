@@ -92,7 +92,7 @@ export default function PrivacyPolicy() {
 
       <Section title="Children's Privacy">
         <Body>
-          Vinyly is not for children under 13. We do not knowingly collect personal information from children under 13. If you believe a child has created an account, contact us and we will delete it.
+          Vinyly is not for children under 13. We do not knowingly collect personal information from children under 13. We will delete any account we learn belongs to a child under 13.
         </Body>
       </Section>
 
@@ -102,11 +102,6 @@ export default function PrivacyPolicy() {
         </Body>
       </Section>
 
-      <Section title="Contact Us">
-        <Body>
-          Questions about this policy or your data? Contact us at privacy@vinyly.ai
-        </Body>
-      </Section>
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>© 2026 Vinyly. All rights reserved.</Text>

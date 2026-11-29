@@ -79,7 +79,8 @@ collections of the people in their **group** (family and friends).
   still verified.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
-  (Nov 29, 2026). They mention privacy@ and legal@vinyly.ai.
+  (Nov 29, 2026). No contact email (the domain has no mailboxes; removed by
+  the owner's choice). Add a Contact section back if one is set up.
 - Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
   in localStorage).
 

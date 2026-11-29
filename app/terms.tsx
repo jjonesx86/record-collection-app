@@ -102,11 +102,6 @@ export default function TermsOfService() {
         </Body>
       </Section>
 
-      <Section title="Contact">
-        <Body>
-          Questions about these terms? Contact us at legal@vinyly.ai
-        </Body>
-      </Section>
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>© 2026 Vinyly. All rights reserved.</Text>
