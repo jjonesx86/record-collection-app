@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Href, router } from 'expo-router';
-import { fetchWhoHas, WhoHas } from '../services/supabase';
+import { collectionHref, fetchWhoHas, WhoHas } from '../services/supabase';
 import { colors, radius, webHover } from '../theme';
 
 /**
- * "Who has it": other family collections with the same album, as chips —
+ * "Who has it": others in your group with the same album, as chips —
  * "Also in" (they own it) and "Wanted by" (on their wish list, gold).
- * Only shared collections (and your own) can appear; the database enforces it.
+ * Only your group can appear; the database enforces it.
  * Renders nothing when there are none.
  */
 export function WhoHasIt({ artist, album, ownerId, linkable = true, onNavigate }: {
@@ -42,12 +42,12 @@ export function WhoHasIt({ artist, album, ownerId, linkable = true, onNavigate }
         <Text style={[styles.chipText, wish && { color: colors.gold }]} numberOfLines={1}>{r.collection_name}</Text>
       </>
     );
-    if (!linkable || !r.slug) return <View key={`${r.user_id}${wish}`} style={[styles.chip, wish && styles.chipWish]}>{body}</View>;
+    if (!linkable) return <View key={`${r.user_id}${wish}`} style={[styles.chip, wish && styles.chipWish]}>{body}</View>;
     return (
       <TouchableOpacity
         key={`${r.user_id}${wish}`}
         style={[styles.chip, wish && styles.chipWish]}
-        onPress={() => { onNavigate?.(); router.push(`/c?u=${encodeURIComponent(r.slug as string)}` as Href); }}
+        onPress={() => { onNavigate?.(); router.push(collectionHref(r.user_id) as Href); }}
         accessibilityRole="link"
         accessibilityLabel={`${wish ? 'Wanted by' : 'Also in'} ${r.collection_name}`}
       >

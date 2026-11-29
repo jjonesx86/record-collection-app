@@ -1,5 +1,8 @@
 /**
- * Public, read-only collection page: vinyly.ai/c?u=<slug>.
+ * Read-only collection page, two ways in:
+ *  - /c?u=<slug>: a public link (anyone, signed out too; RPC public_collection)
+ *  - /c?id=<user id>: someone in your group, from inside the app (RPC
+ *    member_collection; needs no public link).
  * The slug is a query parameter, not a path segment, because the site is a
  * static export: EAS Hosting only serves pages that were pre-rendered, so a
  * dynamic path like /c/<slug> 404s when opened directly from a shared link.
@@ -27,7 +30,7 @@ import {
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { cachedPublicCollection, fetchPublicCollection, fetchTracklist, PublicCollection } from '../src/services/supabase';
+import { cachedMemberCollection, cachedPublicCollection, fetchMemberCollection, fetchPublicCollection, fetchTracklist, PublicCollection } from '../src/services/supabase';
 import type { Track } from '../src/types';
 import { useSearch } from '../src/hooks/useSearch';
 import { SearchBar } from '../src/components/SearchBar';
@@ -65,7 +68,7 @@ const MAX_WIDTH = 1100;
 const GOLD = '#F5A623';
 
 export default function PublicCollectionScreen() {
-  const params = useLocalSearchParams<{ u?: string; a?: string }>();
+  const params = useLocalSearchParams<{ u?: string; id?: string; a?: string }>();
   const [status, setStatus] = useState<Status>('loading');
   const [collection, setCollection] = useState<PublicCollection | null>(null);
   const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
@@ -84,12 +87,10 @@ export default function PublicCollectionScreen() {
 
   useEffect(() => {
     // Fall back to the raw URL: the page is pre-rendered without a query string.
-    let slug = typeof params.u === 'string' ? params.u : '';
-    if (!slug && typeof window !== 'undefined') {
-      slug = new URLSearchParams(window.location.search).get('u') ?? '';
-    }
-    slug = slug.trim();
-    if (!slug) {
+    const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const slug = ((typeof params.u === 'string' ? params.u : '') || query?.get('u') || '').trim();
+    const memberId = ((typeof params.id === 'string' ? params.id : '') || query?.get('id') || '').trim();
+    if (!slug && !memberId) {
       setStatus('not-found');
       return;
     }
@@ -104,7 +105,7 @@ export default function PublicCollectionScreen() {
       if (rec) { setSelected(rec); openedFromLink.current = rec.id; albumId = ''; }
     };
     // Seen earlier in this tab? Show it now and refresh quietly.
-    const cached = cachedPublicCollection(slug);
+    const cached = memberId ? cachedMemberCollection(memberId) : cachedPublicCollection(slug);
     if (cached) {
       setCollection(cached);
       setStatus('ready');
@@ -112,7 +113,7 @@ export default function PublicCollectionScreen() {
     } else {
       setStatus('loading');
     }
-    fetchPublicCollection(slug)
+    (memberId ? fetchMemberCollection(memberId) : fetchPublicCollection(slug))
       .then((c) => {
         if (cancelled) return;
         setCollection(c);
@@ -121,7 +122,7 @@ export default function PublicCollectionScreen() {
       })
       .catch(() => { if (!cancelled && !cached) setStatus('error'); });
     return () => { cancelled = true; };
-  }, [params.u, params.a]);
+  }, [params.u, params.id, params.a]);
 
   const all = collection?.records ?? [];
   const owned = useMemo(() => all.filter((r) => !r.is_wishlist), [all]);
@@ -168,7 +169,7 @@ export default function PublicCollectionScreen() {
               </Text>
               <Text style={styles.messageText}>
                 {status === 'not-found'
-                  ? "This link doesn't match a shared collection. It may have been renamed or made private."
+                  ? "This link doesn't match a shared collection. It may have been renamed or made private, or its owner isn't in your group."
                   : "We couldn't load this collection. Please try again in a moment."}
               </Text>
               <Footer />

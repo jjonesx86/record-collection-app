@@ -505,3 +505,371 @@ $job$);
 select cron.schedule('cleanup-job-log', '17 3 * * *', $job$
   delete from cron.job_run_details where end_time < now() - interval '7 days';
 $job$);
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- GROUPS (Nov 2026, applied live). Replaces the "shared = url_slug set" model
+-- above: is_shared_collection, the "read own or shared …" policies and
+-- recent_activity are gone; who sees what is now your group.
+-- ════════════════════════════════════════════════════════════════════════════
+-- ── Groups (Nov 2026) ───────────────────────────────────────────────────────
+-- Private by default; you see the collections (and wish lists) of people in
+-- your group. One group per person for now (constraint one_group_per_person;
+-- drop it to allow several). Group changes go through the functions below
+-- only (no write policies on these tables).
+
+create or replace function public.new_invite_code()
+returns text language sql volatile set search_path = '' as $$
+  -- 10 characters, no look-alikes (0/O, 1/I/L).
+  select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + (get_byte(b, i) % 31), 1), '')
+  from (select extensions.gen_random_bytes(10) as b) x, generate_series(0, 9) as i;
+$$;
+
+create table if not exists public.groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 60),
+  owner_id uuid references auth.users(id) on delete set null,
+  invite_code text not null unique default public.new_invite_code(),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.group_members (
+  group_id uuid not null references public.groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (group_id, user_id),
+  constraint one_group_per_person unique (user_id)
+);
+create index if not exists group_members_group_idx on public.group_members (group_id);
+
+alter table public.groups enable row level security;
+alter table public.group_members enable row level security;
+
+-- You + everyone in your group (just you when you have no group).
+create or replace function public.my_group_user_ids()
+returns setof uuid language sql stable security definer set search_path = '' as $$
+  select (select auth.uid()) where (select auth.uid()) is not null
+  union
+  select b.user_id
+  from public.group_members a
+  join public.group_members b on b.group_id = a.group_id
+  where a.user_id = (select auth.uid());
+$$;
+
+create or replace function public.my_group_id()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select group_id from public.group_members where user_id = (select auth.uid());
+$$;
+
+drop policy if exists "read my group" on public.groups;
+create policy "read my group" on public.groups for select to authenticated
+  using (id = (select public.my_group_id()));
+drop policy if exists "read my group members" on public.group_members;
+create policy "read my group members" on public.group_members for select to authenticated
+  using (group_id = (select public.my_group_id()));
+
+-- ── Visibility: own + same group (public pages go through public_collection) ──
+drop policy if exists "read own or shared records" on public.records;
+drop policy if exists "read own or group records" on public.records;
+create policy "read own or group records" on public.records for select to authenticated
+  using (user_id in (select public.my_group_user_ids()));
+
+drop policy if exists "read own or shared profiles" on public.user_profiles;
+drop policy if exists "read own or group profiles" on public.user_profiles;
+create policy "read own or group profiles" on public.user_profiles for select to authenticated
+  using (user_id in (select public.my_group_user_ids()));
+
+drop function if exists public.is_shared_collection(uuid);
+drop function if exists public.recent_activity(integer);  -- unused since the Leaderboard feed
+
+-- Explore: everyone in your group (you included).
+create or replace function public.shared_collections()
+returns table (user_id uuid, slug text, collection_name text, profile_image_url text, albums integer, wishlist integer, covers text[])
+language sql stable set search_path = '' as $$
+  select p.user_id, p.url_slug, p.collection_name, p.profile_image_url,
+         count(r.id) filter (where not coalesce(r.is_wishlist, false))::int,
+         count(r.id) filter (where r.is_wishlist)::int,
+         (array_agg(r.album_art_url order by r.created_at desc)
+            filter (where not coalesce(r.is_wishlist, false) and r.album_art_url like 'https://%'))[1:4]
+  from public.user_profiles p
+  left join public.records r on r.user_id = p.user_id
+  where p.user_id in (select public.my_group_user_ids())
+  group by p.user_id, p.url_slug, p.collection_name, p.profile_image_url
+  order by p.collection_name;
+$$;
+
+-- Leaderboard, Recent Activity, Shop list: your group's albums.
+create or replace function public.family_events()
+returns table (record_id uuid, user_id uuid, collection_name text, slug text, profile_image_url text,
+               artist text, album text, album_art_url text, is_wishlist boolean,
+               created_at timestamptz, moved_from_wishlist_at timestamptz, match_key text)
+language sql stable set search_path = '' as $$
+  select r.id, r.user_id, p.collection_name, p.url_slug, p.profile_image_url,
+         r.artist, r.album, r.album_art_url, coalesce(r.is_wishlist, false),
+         r.created_at, r.moved_from_wishlist_at,
+         public.norm_music(r.artist) || '|' || public.norm_music(r.album)
+  from public.records r
+  join public.user_profiles p on p.user_id = r.user_id
+  where r.user_id in (select public.my_group_user_ids())
+  order by r.created_at;
+$$;
+
+-- "Who has it": others in your group with the same album.
+create or replace function public.who_has(p_artist text, p_album text, p_exclude_user uuid)
+returns table (user_id uuid, collection_name text, slug text, is_wishlist boolean)
+language sql stable set search_path = '' as $$
+  select distinct on (p.user_id, coalesce(r.is_wishlist, false))
+         p.user_id, p.collection_name, p.url_slug, coalesce(r.is_wishlist, false)
+  from public.records r
+  join public.user_profiles p on p.user_id = r.user_id
+  where r.user_id <> p_exclude_user
+    and r.user_id in (select public.my_group_user_ids())
+    and public.norm_music(r.album) = public.norm_music(p_album)
+    and public.norm_music(r.artist) = public.norm_music(p_artist)
+  order by p.user_id, coalesce(r.is_wishlist, false);
+$$;
+
+-- One collection as JSON (no tracklists). Internal: called by the two below.
+create or replace function public.collection_json(p_user uuid)
+returns json language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'user_id', p.user_id,
+    'collection_name', p.collection_name,
+    'profile_image_url', p.profile_image_url,
+    'records', coalesce((
+      select json_agg(json_build_object(
+        'id', r.id, 'artist', r.artist, 'album', r.album, 'genre', r.genre,
+        'album_art_url', r.album_art_url, 'year', r.year, 'label', r.label,
+        'is_wishlist', r.is_wishlist, 'created_at', r.created_at,
+        'discogs_id', r.discogs_id,
+        'has_tracklist', coalesce(jsonb_array_length(r.tracklist) > 0, false)
+      ) order by r.artist)
+      from public.records r where r.user_id = p.user_id), '[]'::json)
+  )
+  from public.user_profiles p where p.user_id = p_user;
+$$;
+revoke execute on function public.collection_json(uuid) from public, anon, authenticated;
+
+-- Public link: anyone (signed out too) with the exact link name.
+create or replace function public.public_collection(slug text)
+returns json language sql stable security definer set search_path = '' as $$
+  select public.collection_json(p.user_id)
+  from public.user_profiles p
+  where p.url_slug is not null and lower(p.url_slug) = lower(public_collection.slug);
+$$;
+grant execute on function public.public_collection(text) to anon, authenticated;
+
+-- A group member's collection (in the app: /c?id=<user id>).
+create or replace function public.member_collection(p_user uuid)
+returns json language sql stable security definer set search_path = '' as $$
+  select public.collection_json(p_user)
+  where p_user in (select public.my_group_user_ids());
+$$;
+revoke execute on function public.member_collection(uuid) from public, anon;
+grant execute on function public.member_collection(uuid) to authenticated;
+
+-- One album's tracklist for the album sheet: your group's, or a collection
+-- with a public link (signed-out visitors can't read records directly).
+create or replace function public.collection_tracklist(p_record uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select r.tracklist from public.records r
+  where r.id = p_record
+    and (r.user_id in (select public.my_group_user_ids())
+         or exists (select 1 from public.user_profiles p where p.user_id = r.user_id and p.url_slug is not null));
+$$;
+grant execute on function public.collection_tracklist(uuid) to anon, authenticated;
+
+-- Sign-in page cover wall: only collections with a public link (opted in).
+create or replace function public.cover_wall(max_rows int default 36)
+returns table (album_art_url text)
+language sql volatile security definer set search_path = '' as $$
+  with covers as (
+    select distinct on (r.album_art_url) r.album_art_url as u, r.user_id
+    from public.records r
+    join public.user_profiles p on p.user_id = r.user_id
+    where p.url_slug is not null and not p.hidden
+      and r.album_art_url like '%/storage/v1/object/public/album-covers/%'
+  ), ranked as (
+    select u, row_number() over (partition by user_id order by random()) as turn
+    from covers
+  )
+  select u from ranked
+  order by turn, random()
+  limit least(greatest(max_rows, 1), 60);
+$$;
+grant execute on function public.cover_wall(int) to anon, authenticated;
+
+-- ── Group actions ────────────────────────────────────────────────────────────
+create or replace function public.my_group()
+returns json language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'id', g.id, 'name', g.name, 'owner_id', g.owner_id, 'invite_code', g.invite_code,
+    'members', coalesce((
+      select json_agg(json_build_object(
+        'user_id', m.user_id,
+        'collection_name', coalesce(p.collection_name, 'Record collection'),
+        'profile_image_url', p.profile_image_url,
+        'joined_at', m.joined_at,
+        'albums', (select count(*) from public.records r where r.user_id = m.user_id and not coalesce(r.is_wishlist, false))
+      ) order by m.joined_at)
+      from public.group_members m left join public.user_profiles p on p.user_id = m.user_id
+      where m.group_id = g.id), '[]'::json))
+  from public.groups g where g.id = public.my_group_id();
+$$;
+
+-- What an invite link is for (shown on the join page, signed out too).
+create or replace function public.group_preview(p_code text)
+returns json language sql stable security definer set search_path = '' as $$
+  select json_build_object('name', g.name,
+    'members', (select count(*) from public.group_members m where m.group_id = g.id))
+  from public.groups g where g.invite_code = upper(btrim(p_code));
+$$;
+
+create or replace function public.leave_group_for(p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare gid uuid; was_owner boolean; next_owner uuid;
+begin
+  select m.group_id, g.owner_id = p_user into gid, was_owner
+  from public.group_members m join public.groups g on g.id = m.group_id where m.user_id = p_user;
+  if gid is null then return; end if;
+  delete from public.group_members where group_id = gid and user_id = p_user;
+  select user_id into next_owner from public.group_members where group_id = gid order by joined_at limit 1;
+  if next_owner is null then
+    delete from public.groups where id = gid;              -- last one out
+  elsif was_owner then
+    update public.groups set owner_id = next_owner where id = gid;  -- longest-standing member
+  end if;
+end $$;
+revoke execute on function public.leave_group_for(uuid) from public, anon, authenticated;
+
+create or replace function public.create_group(p_name text)
+returns json language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); gid uuid;
+begin
+  if me is null then raise exception 'Please sign in.'; end if;
+  if exists (select 1 from public.group_members where user_id = me) then
+    raise exception 'You are already in a group. Leave it first.';
+  end if;
+  insert into public.groups (name, owner_id) values (btrim(p_name), me) returning id into gid;
+  insert into public.group_members (group_id, user_id) values (gid, me);
+  return public.my_group();
+end $$;
+
+-- Join by invite code. Already in another group: fails with
+-- 'ALREADY_IN_GROUP:<name>' unless p_switch (then you leave it first).
+create or replace function public.join_group(p_code text, p_switch boolean default false)
+returns json language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); target public.groups; current_gid uuid; current_name text;
+begin
+  if me is null then raise exception 'Please sign in.'; end if;
+  select * into target from public.groups where invite_code = upper(btrim(p_code));
+  if target.id is null then
+    raise exception 'This invite link isn''t valid any more. Ask for a new one.';
+  end if;
+  select m.group_id, g.name into current_gid, current_name
+  from public.group_members m join public.groups g on g.id = m.group_id where m.user_id = me;
+  if current_gid = target.id then return public.my_group(); end if;
+  if current_gid is not null then
+    if not p_switch then raise exception 'ALREADY_IN_GROUP:%', current_name; end if;
+    perform public.leave_group_for(me);
+  end if;
+  insert into public.group_members (group_id, user_id) values (target.id, me);
+  return public.my_group();
+end $$;
+
+create or replace function public.leave_group()
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Please sign in.'; end if;
+  perform public.leave_group_for(auth.uid());
+end $$;
+
+-- Owner-only helpers.
+create or replace function public.owned_group_id()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select id from public.groups where id = public.my_group_id() and owner_id = (select auth.uid());
+$$;
+revoke execute on function public.owned_group_id() from public, anon, authenticated;
+
+create or replace function public.remove_group_member(p_user uuid)
+returns json language plpgsql security definer set search_path = '' as $$
+declare gid uuid := public.owned_group_id();
+begin
+  if gid is null then raise exception 'Only the group''s owner can remove people.'; end if;
+  if p_user = auth.uid() then raise exception 'Use Leave group to leave.'; end if;
+  delete from public.group_members where group_id = gid and user_id = p_user;
+  return public.my_group();
+end $$;
+
+create or replace function public.rename_group(p_name text)
+returns json language plpgsql security definer set search_path = '' as $$
+declare gid uuid := public.owned_group_id();
+begin
+  if gid is null then raise exception 'Only the group''s owner can rename it.'; end if;
+  update public.groups set name = btrim(p_name) where id = gid;
+  return public.my_group();
+end $$;
+
+create or replace function public.reset_group_invite()
+returns json language plpgsql security definer set search_path = '' as $$
+declare gid uuid := public.owned_group_id();
+begin
+  if gid is null then raise exception 'Only the group''s owner can reset the invite link.'; end if;
+  update public.groups set invite_code = public.new_invite_code() where id = gid;
+  return public.my_group();
+end $$;
+
+create or replace function public.transfer_group_ownership(p_user uuid)
+returns json language plpgsql security definer set search_path = '' as $$
+declare gid uuid := public.owned_group_id();
+begin
+  if gid is null then raise exception 'Only the group''s owner can do that.'; end if;
+  if not exists (select 1 from public.group_members where group_id = gid and user_id = p_user) then
+    raise exception 'That person isn''t in your group.';
+  end if;
+  update public.groups set owner_id = p_user where id = gid;
+  return public.my_group();
+end $$;
+
+create or replace function public.delete_group()
+returns void language plpgsql security definer set search_path = '' as $$
+declare gid uuid := public.owned_group_id();
+begin
+  if gid is null then raise exception 'Only the group''s owner can delete it.'; end if;
+  delete from public.groups where id = gid;
+end $$;
+
+revoke execute on function public.my_group(), public.create_group(text), public.join_group(text, boolean),
+  public.leave_group(), public.remove_group_member(uuid), public.rename_group(text),
+  public.reset_group_invite(), public.transfer_group_ownership(uuid), public.delete_group()
+  from public, anon;
+grant execute on function public.my_group(), public.create_group(text), public.join_group(text, boolean),
+  public.leave_group(), public.remove_group_member(uuid), public.rename_group(text),
+  public.reset_group_invite(), public.transfer_group_ownership(uuid), public.delete_group()
+  to authenticated;
+grant execute on function public.group_preview(text) to anon, authenticated;
+-- Harmless for signed-out visitors (empty), and who_has on public pages calls it.
+grant execute on function public.my_group_user_ids(), public.my_group_id() to anon, authenticated;
+
+-- ── Move everyone in (Nov 2026) ──────────────────────────────────────────────
+-- Everyone in the database to date joins "Jones Family & Friends", owned by
+-- the Jones Family Collection account; members are ordered by sign-up date.
+-- The automated test account gets its own test group instead.
+do $$
+declare v_owner uuid; gid uuid; tester uuid; tgid uuid;
+begin
+  select user_id into v_owner from public.user_profiles where url_slug = 'jonesfamilycollection';
+  select id into tester from auth.users where email = 'vinyly-test@example.com';
+  if v_owner is null then raise exception 'owner not found'; end if;
+  if not exists (select 1 from public.groups where name = 'Jones Family & Friends') then
+    insert into public.groups (name, owner_id) values ('Jones Family & Friends', v_owner) returning id into gid;
+    insert into public.group_members (group_id, user_id, joined_at)
+      select gid, u.id, u.created_at from auth.users u
+      where u.id is distinct from tester
+      on conflict do nothing;
+  end if;
+  if tester is not null and not exists (select 1 from public.group_members where user_id = tester) then
+    insert into public.groups (name, owner_id) values ('Vinyly Test Group', tester) returning id into tgid;
+    insert into public.group_members (group_id, user_id) values (tgid, tester);
+  end if;
+end $$;

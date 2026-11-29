@@ -1,8 +1,44 @@
 # Vinyly — family vinyl record collection app
 
 Live at **https://vinyly.ai**. Users sign up, catalog their records (by barcode scan,
-Discogs search, manual entry or CSV import), keep a wish list, and browse other
-users' collections.
+Discogs search, manual entry or CSV import), keep a wish list, and see the
+collections of the people in their **group** (family and friends).
+
+## Groups (decided Nov 29, 2026)
+
+- **Collections are private; you see everyone in your group** — their whole
+  collection and wish list, and they see yours. **One group per person** for
+  now (constraint `one_group_per_person` on `group_members`; drop it and add
+  group labels to Explore to allow several). The owner's own group is
+  **"Jones Family & Friends"** (everyone who had an account on Nov 29; owner =
+  the Jones Family Collection account). The test accounts are in "Vinyly Test
+  Group".
+- Owner's decisions: everything is shared within a group (keep it simple);
+  **anyone in a group can invite**; open sign-up, but you can't browse or
+  search groups — you create one or are invited; **public links stay** (for
+  people without an account) and are separate from groups.
+- Invites: `vinyly.ai/join?code=<10 chars>` (`app/join.tsx`, works signed
+  out; the code is kept in localStorage through sign-up/sign-in and
+  `afterSignInPath()` in `src/services/invite.ts` brings you back). Already
+  in a group → "Leave X and join". Copy / Share / QR code (`qrcode-generator`,
+  loaded only when tapped) on Settings → Group (`app/group.tsx`).
+- Owner (`groups.owner_id`) can rename, remove people, make someone else
+  owner, reset the invite link (old one stops working) and delete the group.
+  Everyone can leave; if the owner leaves, the longest-standing member
+  becomes owner; the last one out deletes the group. Nobody's records are
+  ever deleted by group changes.
+- All group changes go through `security definer` functions (`create_group`,
+  `join_group(code, p_switch)`, `leave_group`, `remove_group_member`,
+  `rename_group`, `reset_group_invite`, `transfer_group_ownership`,
+  `delete_group`, `my_group`, `group_preview`) that check who may do what;
+  the tables have read policies only. The Supabase security advisor flags
+  these (and the public-page helpers) as "definer functions callable by
+  anon/authenticated" — intended.
+- **Before opening sign-up widely (step 2, not done yet):** custom SMTP for
+  confirmation/reset emails (Supabase's built-in email only reaches org
+  members), a captcha (Cloudflare Turnstile), "Delete my account", updated
+  Privacy/Terms, and a create-or-join step right after sign-up (today a new
+  user is prompted on Explore and Settings).
 
 ## Direction (decided Nov 2026)
 
@@ -74,9 +110,12 @@ app/
   (tabs)/add/           index, manual, scan (store mode: scan → ScanResultCard)
   (tabs)/account.tsx    profile, email/password change, sign out
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
-  social.tsx            Explore: directory of SHARED collections; a card opens /c?u=<slug>
+  social.tsx            Explore: your group's collections; a card opens /c?id=<user id>
+  group.tsx             Settings → Group: members, invite link/QR, owner tools, leave
+  join.tsx              invite link /join?code= (works signed out)
   upload.tsx            Settings: profile, sharing, CSV export (backup) + import, album art, account
-  c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out).
+  c.tsx                 read-only collection: /c?u=<slug> (public link, signed out OK)
+                        or /c?id=<user id> (someone in your group).
                         Cover mosaic header, Wish List first (gift prompt), then the
                         collection with search/sort/filters; tap an album → detail sheet
   (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins
@@ -116,16 +155,24 @@ supabase/
   is_wishlist, created_at, updated_at.
   Unique per (user_id, lower(artist), lower(album), is_wishlist).
 - `user_profiles`: user_id (PK), collection_name, profile_image_url, url_slug,
-  hidden, timestamps. `hidden` = left off the social page (test account).
-  **Sharing is one switch** (Settings → Collection Profile → "Share my
-  collection"): `url_slug` set = shared → public page `/c?u=<slug>` AND listed
-  in Explore; null = private (only the owner can read it, enforced by RLS).
-  Accounts in Explore before Nov 2026 were switched on with slugs from their
-  collection names. New accounts start private.
+  hidden, timestamps. `url_slug` set = **public link** on (Settings → "Public
+  link"): anyone with `/c?u=<slug>` can view, signed out (RPC
+  `public_collection`, only by exact slug — no listing). It doesn't affect who
+  sees you in the app (that's your group). `hidden` is now only used by
+  `cover_wall` (test profiles).
+- `groups` (id, name, owner_id, invite_code, created_at) and
+  `group_members` (group_id, user_id, joined_at; one row per user) — see
+  "Groups" above.
 - `records.condition` exists but is unused (grading feature was dropped).
-- RLS is on. Users write only their own rows. Reading (anon and signed in):
-  your own rows, plus records/profiles of SHARED collections only (policies
-  "read own or shared records/profiles", helper `is_shared_collection(uuid)`).
+- RLS is on. Users write only their own rows. Reading (signed in only):
+  your own rows plus your group's (policies "read own or group
+  records/profiles": `user_id in (select my_group_user_ids())`). Signed-out
+  visitors can't read tables at all; public pages go through `security
+  definer` RPCs (`public_collection`, `collection_tracklist`, `cover_wall`).
+  In the app, a group member's collection opens at `/c?id=<user id>` (RPC
+  `member_collection`; no public link needed) — build links with
+  `collectionHref()`. Group-scoped RPCs: `shared_collections` (Explore),
+  `family_events` (Leaderboard, Recent Activity, Shop), `who_has`.
   Server code using the service role (background jobs) is
   unaffected and still sees every record. The Supabase MCP connector, when
   connected, can read the live schema/policies; prefer it over `schema.sql`.
@@ -135,19 +182,25 @@ supabase/
 
 ## Testing against real Supabase
 
-- Test account: **`vinyly-test@example.com`** ("Vinyly Test Collection",
-  ~23 fake records named "Zz Test Band …" so they're easy to tell apart from
-  real albums). It's normally private (not shared),
-  and its profile has `hidden = true` so Explore skips it even while a test
-  has sharing on. Use it for any test that writes data; never write with
-  a real family account.
-- The password is not stored anywhere. To get one for a session, generate it
-  locally, bcrypt-hash it, and set the hash with the Supabase connector:
+- Test accounts: **`vinyly-test@example.com`** ("Vinyly Test Collection",
+  ~23 fake records named "Zz Test Band …") and **`vinyly-test2@example.com`**
+  ("Vinyly Test Friend", 3 "Zz Friend …" records; created by SQL in Nov 2026).
+  Together they're **"Vinyly Test Group"** (test account = owner), so the
+  family never sees them. No public link normally; profiles `hidden = true`.
+  Use them for any test that writes data; never write with a real family
+  account.
+- Passwords are not stored anywhere. To get one for a session, generate it
+  locally, bcrypt-hash it (`pip install bcrypt`; use the `$2a$` prefix), and
+  set the hash with the Supabase connector:
   `update auth.users set encrypted_password = '<bcrypt hash>' where email = 'vinyly-test@example.com';`
-  Keep the plain password in the session scratchpad only.
-- Run `scripts/e2e/real-supabase.js` (instructions at its top) after changes to
-  sharing, stats, login or the social page. It ends with the test account's
-  sharing turned off.
+  Keep the plain passwords in the session scratchpad only.
+- Run `scripts/e2e/real-supabase.js` (instructions at its top; needs both
+  accounts) after changes to groups, the public link, stats, login or
+  Explore. Its group section removes the friend, re-invites them through the
+  invite link (signed out → sign in → join), renames, resets the invite link
+  and hands ownership over and back, ending where it started. If a run dies
+  halfway, check `Vinyly Test Group` still has both members and the test
+  account as owner.
 - Clean up after write tests: anything a test adds (e.g. a wish-list album)
   changes the counts other tests expect. Delete any real-named test albums
   too, so they never show up as "who has it" matches if sharing is on.
@@ -385,31 +438,33 @@ supabase/
   after load) behind a frosted card; wide screens (≥ 900 px, decided after
   mount to avoid hydration #418) add a pitch beside it, phones show it under
   the card. Covers come from RPC `cover_wall` (anon allowed, security
-  invoker → shared collections only; round-robin across collections so the
-  big one doesn't fill the wall; thumbnails only).
+  definer → only collections with a public link, i.e. opted in; round-robin
+  across collections so the big one doesn't fill the wall; thumbnails only).
 - "See an example collection →" opens `/c?u=jonesfamilycollection`
   (`EXAMPLE_SLUG`; the owner chose their own collection as the showcase).
 - `PasswordField` = password box with a show/hide eye.
 
 ## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 
-- Explore = collections (yours first, **no "You" label** — owner's request),
-  then "Recent Activity": newest albums across shared collections plus your
-  own (RPC `recent_activity`, security invoker), grouped one row per person
+- Explore = a group header ("Jones Family & Friends · 5 people · Invite" →
+  Settings → Group; without a group, a "You're not in a group yet" prompt),
+  then your group's collections (yours first, **no "You" label** — owner's
+  request), then "Recent Activity": newest albums in your group (RPC
+  `family_events`), grouped one row per person
   per day per collection/wish list (`src/services/activity.ts`), first 5
   groups + "Show more". No date cutoff (family adds are rare). Tapping a
-  cover opens your album page, or `/c?u=<slug>&a=<record id>` which opens
-  that album's sheet on their public page.
+  cover opens your album page, or `/c?id=<user id>&a=<record id>` which opens
+  that album's sheet on their collection page.
 - "Who has it" chips (`WhoHasIt`, RPC `who_has(artist, album, exclude_user)`):
   "Also in …" (owned) / "Wanted by …" (wish list, gold) on the album page
   and the public album sheet. Matching uses `norm_music()` (case,
-  punctuation, leading "The"). Only shared collections (and yours) appear.
+  punctuation, leading "The"). Only your group appears.
 - `public_collection` returns the owner's `user_id` (to exclude them from
   who-has).
 - **Leaderboard** (above Recent Activity; not "Family" — not everyone is
   family) and **milestone posts** in the
   feed, computed in `src/services/leaderboard.ts` from RPC `family_events`
-  (every album in shared collections plus your own; the feed uses it too).
+  (every album in your group; the feed and the Shop tab use it too).
   Designed so small collections can win: Top collector (albums added to a
   collection this calendar month), Hot streak (consecutive Mon–Sun weeks with
   an addition; still alive if the last one was last week), Wish-list wins
@@ -421,10 +476,11 @@ supabase/
 
 ## Performance notes
 
-- Explore = one RPC `shared_collections()`; the public page = one RPC
-  `public_collection(slug)` (no tracklists; the album sheet fetches one with
-  `fetchTracklist`). Both are `security invoker`, so RLS still applies. Both
-  results are cached in memory for the tab (instant back/forward).
+- Explore = one RPC `shared_collections()` (your group); a collection page =
+  one RPC `public_collection(slug)` or `member_collection(id)` (no
+  tracklists; the album sheet fetches one with `fetchTracklist` → RPC
+  `collection_tracklist`). Results are cached in memory for the tab (instant
+  back/forward); group changes clear the caches.
 - `getCurrentUser()` reads the saved session (no network). Don't switch it
   back to `auth.getUser()`, which costs a round trip on every screen.
 - Settings' share switch caches the last known link name in the persisted

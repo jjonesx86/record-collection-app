@@ -137,11 +137,12 @@ export interface UserProfile {
   profile_image_url: string | null;
 }
 
-// ── Public sharing ────────────────────────────────────────────────────────────
-// A collection is shared when its profile has a url_slug; it's then viewable,
-// signed out, at /c?u=<slug>, and listed in Explore. Unshared collections are
-// readable only by their owner (RLS) (a query param because the site is a static export). Slugs are stored lowercase (unique index on
-// lower(url_slug)). Turning sharing off sets url_slug back to null.
+// ── Public link ───────────────────────────────────────────────────────────────
+// Optional, for people without an account: when a profile has a url_slug,
+// anyone with the link can view the collection, signed out, at /c?u=<slug>
+// (a query param because the site is a static export). It does NOT affect
+// who sees you in the app — that's your group (see Groups below). Slugs are
+// stored lowercase (unique index on lower(url_slug)); off = url_slug null.
 
 export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
 
@@ -220,7 +221,6 @@ export async function fetchPublicCollection(slug: string): Promise<PublicCollect
   return result;
 }
 
-/** One record's saved tracklist (shared collections and your own). */
 /** The saved tracklist as stored: null = not looked up yet, [] = none found. */
 export async function fetchSavedTracklist(recordId: string): Promise<Track[] | null> {
   const { data, error } = await db().from('records').select('tracklist').eq('id', recordId).maybeSingle();
@@ -228,10 +228,133 @@ export async function fetchSavedTracklist(recordId: string): Promise<Track[] | n
   return (data?.tracklist as Track[] | null) ?? null;
 }
 
+/**
+ * Tracklist for the album sheet on someone's collection page: your group's
+ * albums, or a collection with a public link (works signed out). RPC
+ * collection_tracklist, since visitors can't read records directly.
+ */
 export async function fetchTracklist(recordId: string): Promise<Track[]> {
-  const { data, error } = await db().from('records').select('tracklist').eq('id', recordId).maybeSingle();
+  const { data, error } = await db().rpc('collection_tracklist', { p_record: recordId });
   if (error) throw error;
-  return (data?.tracklist as Track[] | null) ?? [];
+  return (data as Track[] | null) ?? [];
+}
+
+/**
+ * A group member's collection (in the app, /c?id=<user id>): same shape as a
+ * public page, but needs no public link. RPC member_collection returns
+ * nothing for people outside your group.
+ */
+export async function fetchMemberCollection(userId: string): Promise<PublicCollection | null> {
+  const { data, error } = await db().rpc('member_collection', { p_user: userId });
+  if (error) throw error;
+  const key = `id:${userId}`;
+  if (!data) {
+    publicCache.delete(key);
+    return null;
+  }
+  const result: PublicCollection = {
+    ownerId: data.user_id,
+    collectionName: data.collection_name,
+    profileImageUrl: data.profile_image_url,
+    records: data.records ?? [],
+  };
+  publicCache.set(key, result);
+  return result;
+}
+
+export function cachedMemberCollection(userId: string): PublicCollection | null {
+  return publicCache.get(`id:${userId}`) ?? null;
+}
+
+/** In-app link to someone's collection (optionally opening one album). */
+export function collectionHref(userId: string, recordId?: string): string {
+  return `/c?id=${encodeURIComponent(userId)}${recordId ? `&a=${encodeURIComponent(recordId)}` : ''}`;
+}
+
+// ── Groups ────────────────────────────────────────────────────────────────────
+// Collections are private; you see (everything of) the people in your group.
+// One group per person for now. All changes go through database functions
+// (create_group, join_group, …) that check who may do what.
+
+export interface GroupMember {
+  user_id: string;
+  collection_name: string;
+  profile_image_url: string | null;
+  joined_at: string;
+  albums: number;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  owner_id: string | null;
+  invite_code: string;
+  members: GroupMember[];
+}
+
+/** Explore, Shop, who-has-it etc. are cached per tab; group changes reset them. */
+function groupChanged() {
+  sharedCache = null;
+  publicCache.clear();
+}
+
+async function groupRpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await db().rpc(fn, args);
+  if (error) throw error;
+  return data as T;
+}
+
+export const fetchMyGroup = () => groupRpc<Group | null>('my_group');
+
+export async function createGroup(name: string): Promise<Group> {
+  const g = await groupRpc<Group>('create_group', { p_name: name.trim() });
+  groupChanged();
+  return g;
+}
+
+/** Thrown by joinGroup when you're already in another group (pass switchGroups to leave it). */
+export class AlreadyInGroupError extends Error {
+  constructor(public currentGroup: string) { super(`You're in ${currentGroup}.`); }
+}
+
+export async function joinGroup(code: string, switchGroups = false): Promise<Group> {
+  try {
+    const g = await groupRpc<Group>('join_group', { p_code: code, p_switch: switchGroups });
+    groupChanged();
+    return g;
+  } catch (e) {
+    const m = /ALREADY_IN_GROUP:(.*)/.exec((e as { message?: string } | null)?.message ?? '');
+    if (m) throw new AlreadyInGroupError(m[1]);
+    throw e;
+  }
+}
+
+export async function leaveGroup(): Promise<void> {
+  await groupRpc('leave_group');
+  groupChanged();
+}
+
+export async function removeGroupMember(userId: string): Promise<Group> {
+  const g = await groupRpc<Group>('remove_group_member', { p_user: userId });
+  groupChanged();
+  return g;
+}
+
+export const renameGroup = (name: string) => groupRpc<Group>('rename_group', { p_name: name.trim() });
+export const resetGroupInvite = () => groupRpc<Group>('reset_group_invite');
+export const transferGroupOwnership = (userId: string) => groupRpc<Group>('transfer_group_ownership', { p_user: userId });
+
+export async function deleteGroup(): Promise<void> {
+  await groupRpc('delete_group');
+  groupChanged();
+}
+
+/** Name and size of the group an invite code is for (works signed out). */
+export const fetchGroupPreview = (code: string) =>
+  groupRpc<{ name: string; members: number } | null>('group_preview', { p_code: code });
+
+export function inviteUrl(code: string): string {
+  return `${siteOrigin()}/join?code=${encodeURIComponent(code)}`;
 }
 
 // ── Explore: activity feed and "who has it" ─────────────────────────────────
@@ -304,10 +427,8 @@ export interface SharedCollection {
 }
 
 /**
- * The Explore directory: every shared collection (url_slug set). Sharing is
- * the only visibility switch — the database (RLS) lets other people read a
- * collection only while it's shared. `hidden` profiles (the test account)
- * are left out even when shared.
+ * Explore: everyone in your group, you included (just you without a group).
+ * The database (RLS) only lets you read your own and your group's records.
  */
 export async function fetchSharedCollections(): Promise<SharedCollection[]> {
   // One request (RPC shared_collections): profiles, counts and 4 covers each.

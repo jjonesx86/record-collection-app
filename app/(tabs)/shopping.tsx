@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Thumb } from '../../src/components/Thumb';
 import { EmptyState } from '../../src/components/EmptyState';
-import { deleteRecord, fetchFamilyEvents, getCurrentUser, markWishlistBought, updateRecord } from '../../src/services/supabase';
+import { collectionHref, deleteRecord, fetchFamilyEvents, getCurrentUser, markWishlistBought, updateRecord } from '../../src/services/supabase';
 import { sectionsByLetter, shoppingList, ShoppingItem, Wanter } from '../../src/services/storeMode';
 import { useCollectionStore } from '../../src/store/collectionStore';
 import { confirmThen, errorMessage } from '../../src/services/notify';
@@ -179,7 +179,7 @@ export default function ShoppingListScreen() {
     const w = mine(it) ?? it.wanters[0];
     if (!w) return;
     if (w.user_id === myId) router.push(`/collection/${w.record_id}` as Href);
-    else if (w.slug) router.push(`/c?u=${encodeURIComponent(w.slug)}&a=${w.record_id}` as Href);
+    else router.push(collectionHref(w.user_id, w.record_id) as Href);
   };
 
   const barVisible = selected.length > 0 || !!done;
