@@ -10,6 +10,7 @@
 //    their enrichment / sync rows), user_profiles, group_members.
 // Returns { deleted: true, files: <number> }.
 import { adminClient } from '../_shared/covers.ts';
+import { deleteAccount } from '../_shared/accounts.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -20,22 +21,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 const admin = adminClient();
-const BUCKETS = ['album-covers', 'profile-images'];
-
-/** Every file under <bucket>/<folder>/ (Storage lists one folder level, 100 at a time). */
-async function listAll(bucket: string, folder: string): Promise<string[]> {
-  const out: string[] = [];
-  for (let offset = 0; ; offset += 100) {
-    const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 100, offset });
-    if (error) throw new Error(`list ${bucket}: ${error.message}`);
-    for (const f of data ?? []) {
-      // Folders come back without an id; files have one.
-      if (f.id) out.push(`${folder}/${f.name}`);
-      else out.push(...await listAll(bucket, `${folder}/${f.name}`));
-    }
-    if (!data || data.length < 100) return out;
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -46,21 +31,7 @@ Deno.serve(async (req) => {
   if (authError || !user) return json({ error: 'Not signed in' }, 401);
 
   try {
-    const { error: leaveError } = await admin.rpc('leave_group_for', { p_user: user.id });
-    if (leaveError) throw new Error(`leave group: ${leaveError.message}`);
-
-    let files = 0;
-    for (const bucket of BUCKETS) {
-      const paths = await listAll(bucket, user.id);
-      for (let i = 0; i < paths.length; i += 100) {
-        const { error } = await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
-        if (error) throw new Error(`remove ${bucket}: ${error.message}`);
-      }
-      files += paths.length;
-    }
-
-    const { error: delError } = await admin.auth.admin.deleteUser(user.id);
-    if (delError) throw new Error(`delete user: ${delError.message}`);
+    const files = await deleteAccount(admin, user.id);
     return json({ deleted: true, files });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);

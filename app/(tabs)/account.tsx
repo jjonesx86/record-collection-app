@@ -47,7 +47,7 @@ import { buildCollectionCsv, exportFileName } from '../../src/services/csvExport
 import { downloadTextFile } from '../../src/services/download';
 import { colors, column, radius, type, webHover, SAFE_NONE } from '../../src/theme';
 import { Thumb } from '../../src/components/Thumb';
-import { fetchMyGroup } from '../../src/services/supabase';
+import { fetchAdminStatus, fetchMyGroup } from '../../src/services/supabase';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
 type ArtState = 'idle' | 'running' | 'done';
@@ -116,6 +116,9 @@ export default function SettingsScreen() {
   useFocusEffect(useCallback(() => {
     fetchMyGroup().then((g) => setGroupName(g?.name ?? null)).catch(() => {});
   }, []));
+  // Admin row: only for the site's admin (the database decides).
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => { fetchAdminStatus().then((st) => setIsAdmin(st.admin)).catch(() => {}); }, []);
   // What the switch shows. Flips the moment it's tapped; saving happens after
   // (and flips it back if that fails).
   const [sharingOn, setSharingOn] = useState(false);
@@ -538,6 +541,20 @@ export default function SettingsScreen() {
             ? 'Everyone in your group sees your collection and wish list, and you see theirs. Invite people from here.'
             : 'Your collection is private. Create a group for family and friends, or join one with an invite link.'}
         </Text>
+
+        {isAdmin ? (
+          <>
+            <Text style={styles.sectionLabel}>ADMIN</Text>
+            <View style={styles.section}>
+              <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/admin' as any)} activeOpacity={0.7} accessibilityRole="button">
+                <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+                <Text style={styles.sectionRowText} numberOfLines={1}>Admin tools</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.sectionFooter}>Users, groups and background jobs. Asks for the code from your authenticator app.</Text>
+          </>
+        ) : null}
 
         {/* ── Collection Profile section ── */}
         <Text style={styles.sectionLabel}>COLLECTION PROFILE</Text>
