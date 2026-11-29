@@ -891,3 +891,42 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- ── Sign-up captcha via edge function `sign-up` (Dec 2026) ────────────────
+-- Supabase's captcha setting is OFF (it would cover sign-in too). The sign-up
+-- function checks Turnstile, stores a one-time ticket here and passes it in
+-- the new user's metadata; Auth hook "Before User Created" (Dashboard →
+-- Authentication → Hooks → Postgres function hook_require_signup_ticket)
+-- refuses any new user without a valid ticket, so /auth/v1/signup can't be
+-- called directly. NOTE: with the hook on, "Add user" / "Invite user" in the
+-- dashboard are refused too; switch the hook off briefly for those.
+create table if not exists public.signup_tickets (
+  ticket text primary key,
+  email text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.signup_tickets enable row level security;
+revoke all on public.signup_tickets from anon, authenticated, public;
+grant usage on schema public to supabase_auth_admin;
+grant select, delete on public.signup_tickets to supabase_auth_admin;
+drop policy if exists "auth hook reads tickets" on public.signup_tickets;
+create policy "auth hook reads tickets" on public.signup_tickets
+  for all to supabase_auth_admin using (true) with check (true);
+
+create or replace function public.hook_require_signup_ticket(event jsonb)
+returns jsonb language plpgsql set search_path = '' as $$
+declare
+  t text := event->'user'->'user_metadata'->>'signup_ticket';
+  e text := lower(event->'user'->>'email');
+  ok boolean;
+begin
+  delete from public.signup_tickets where created_at < now() - interval '1 hour';
+  if t is not null then
+    delete from public.signup_tickets where ticket = t and email = e returning true into ok;
+  end if;
+  if coalesce(ok, false) then return '{}'::jsonb; end if;
+  return jsonb_build_object('error', jsonb_build_object(
+    'http_code', 403, 'message', 'Please create your account on vinyly.ai.'));
+end $$;
+revoke execute on function public.hook_require_signup_ticket(jsonb) from public, anon, authenticated;
+grant execute on function public.hook_require_signup_ticket(jsonb) to supabase_auth_admin;

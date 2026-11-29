@@ -54,29 +54,38 @@ function db(): any {
 // ── Auth ─────────────────────────────────────────────────────────────────────
 
 /**
- * Create an account. `data.session` is null when Supabase requires email
- * confirmation (on since Nov 29, 2026): the email's link signs them in at
- * `nextPath`. The profile row is created by a database trigger
- * (handle_new_user), so it exists even before the first sign-in.
- * `captchaToken`: from the Turnstile widget, when captcha protection is on.
+ * Create an account through edge function `sign-up`, which checks the
+ * Turnstile captcha (Supabase's own captcha is off: it would cover sign-in
+ * too) and then calls Supabase's normal sign-up. The Auth hook "Before User
+ * Created" refuses accounts that skip the function.
+ * `session` is null when Supabase requires email confirmation (on since
+ * Nov 29, 2026): the email's link signs them in at `nextPath`. The profile row
+ * is created by a database trigger (handle_new_user).
  */
 export async function signUp(email: string, password: string, captchaToken?: string | null, nextPath = '/') {
-  const { data, error } = await db().auth.signUp({
-    email,
-    password,
+  const { data, error } = await db().functions.invoke('sign-up', {
+    method: 'POST',
     // The confirmation email's link signs them in on this page (the invite
     // they came from, or the welcome step). Allowed by Supabase's redirect
     // list (https://vinyly.ai/**).
-    options: { captchaToken: captchaToken ?? undefined, emailRedirectTo: `${siteOrigin()}${nextPath}` },
+    body: { email, password, captchaToken: captchaToken ?? '', redirectTo: `${siteOrigin()}${nextPath}` },
   });
-  if (error) throw error;
-  return data;
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? 'Sign up failed.');
+  }
+  // With email confirmation off, Supabase answers with a session: keep it.
+  const d = data as { access_token?: string; refresh_token?: string } | null;
+  if (d?.access_token && d.refresh_token) {
+    const { data: s, error: e } = await db().auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token });
+    if (e) throw e;
+    return { session: s.session };
+  }
+  return { session: null as Session | null };
 }
 
-export async function signIn(email: string, password: string, captchaToken?: string | null) {
-  const { data, error } = await db().auth.signInWithPassword({
-    email, password, options: { captchaToken: captchaToken ?? undefined },
-  });
+export async function signIn(email: string, password: string) {
+  const { data, error } = await db().auth.signInWithPassword({ email, password });
   if (error) throw error;
   return data;
 }
@@ -127,11 +136,8 @@ function passwordResetUrl(): string {
   return `${siteOrigin()}/auth/reset`;
 }
 
-export async function requestPasswordReset(email: string, captchaToken?: string | null): Promise<void> {
-  const { error } = await db().auth.resetPasswordForEmail(email, {
-    redirectTo: passwordResetUrl(),
-    captchaToken: captchaToken ?? undefined,
-  });
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await db().auth.resetPasswordForEmail(email, { redirectTo: passwordResetUrl() });
   if (error) throw error;
 }
 
