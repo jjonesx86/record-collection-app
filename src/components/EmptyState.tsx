@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, webHover } from '../theme';
+import { colors, radius, type, webHover } from '../theme';
 
 /** One empty-state style everywhere: icon, a short message, optional button. */
 export function EmptyState({ icon, title, message, actionLabel, onAction }: {
@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accentSoft,
     alignItems: 'center', justifyContent: 'center', marginBottom: 6,
   },
-  title: { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },
+  title: { ...type.heading, textAlign: 'center' },
   message: { color: colors.textSecondary, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 340 },
   button: { marginTop: 10, backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 20, ...webHover },
   buttonText: { color: colors.onAccent, fontSize: 15, fontWeight: '700' },

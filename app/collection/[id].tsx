@@ -26,7 +26,7 @@ import { BuyLinks } from '../../src/components/BuyLinks';
 import { HeroGlow } from '../../src/components/HeroGlow';
 import { FlipCover } from '../../src/components/FlipCover';
 import { WhoHasIt } from '../../src/components/WhoHasIt';
-import { colors, column, radius, space, type, webHover } from '../../src/theme';
+import { colors, column, radius, space, type, webHover, SAFE_BOTTOM } from '../../src/theme';
 import { Track } from '../../src/types';
 
 // Records whose tracklist lookup already ran this session (avoid repeat lookups).
@@ -294,7 +294,7 @@ export default function RecordDetailScreen() {
 
   if (editing) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <KeyboardDismissWrapper>
             <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
@@ -323,7 +323,7 @@ export default function RecordDetailScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Hero: cover over a soft blurred copy of itself */}
         <View style={styles.hero}>
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  notFound: { fontSize: 18, color: colors.textSecondary },
+  notFound: { ...type.heading, color: colors.textSecondary },
   link: { color: colors.accent, fontWeight: '600' },
   scroll: { paddingBottom: 40 },
 
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 12,
   },
   wishBadgeText: { color: colors.onGold, fontWeight: '700', fontSize: 12 },
-  album: { fontSize: 26, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  album: { ...type.hero, textAlign: 'center' },
   artist: { fontSize: 18, color: colors.textSecondary, textAlign: 'center', marginTop: 4 },
   meta: { fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 8 },
   message: { fontSize: 13, color: colors.success, textAlign: 'center', marginTop: 12 },
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   menuCancel: { paddingVertical: 15, alignItems: 'center', borderTopWidth: 6, borderTopColor: colors.bgDeep, ...webHover },
   menuCancelText: { color: colors.textSecondary, fontSize: 16, fontWeight: '600' },
   dialog: { width: '100%', maxWidth: 400, backgroundColor: colors.card, borderRadius: radius.lg, padding: space.xl, gap: space.md },
-  dialogTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  dialogTitle: { ...type.heading },
   dialogMsg: { color: colors.textSecondary, fontSize: 15, lineHeight: 21 },
   dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm, marginTop: space.sm },
   dialogBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.sm, ...webHover },

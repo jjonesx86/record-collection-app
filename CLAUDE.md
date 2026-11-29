@@ -271,7 +271,13 @@ the ones that matter.
   don't hard-code hex colours in screens.
 - Headers: `headerOptions` from the theme (no hairline, chevron-only back).
   The Add tab's header comes from its own stack (no double header).
-- Section headings on Collection and the public page: title case, 20 px, count
+- **Type scale** (`type` in the theme): hero 26 (album page / public page
+  name), title 22 (one big in-page title), heading 17 (= header titles;
+  section headings like Wish List, Leaderboard, Recent Activity; dialog and
+  empty-state titles), cardTitle 16, body 16, secondary 14, caption 12,
+  `section` 12 uppercase label. Section headings are never bigger than the
+  screen title. Use the tokens instead of ad-hoc font sizes.
+- Section headings on Collection and the public page: title case, count
   beside the title. Small uppercase labels (`type.section`) are for grouped
   settings-style sections (Settings, Stats, Tracklist).
 - Desktop widths: `column()` (720 px) for forms/settings/legal,
@@ -293,10 +299,10 @@ the ones that matter.
   "I bought this!", duplicate confirmations and many Settings messages.)
 - Settings keeps "Delete Entire Catalog" alone in a red Danger Zone.
 
-## Explore: Recently Added + "who has it" (Nov 2026)
+## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 
 - Explore = collections (yours first, **no "You" label** — owner's request),
-  then "Recently Added": newest albums across shared collections plus your
+  then "Recent Activity": newest albums across shared collections plus your
   own (RPC `recent_activity`, security invoker), grouped one row per person
   per day per collection/wish list (`src/services/activity.ts`), first 5
   groups + "Show more". No date cutoff (family adds are rare). Tapping a
@@ -308,7 +314,8 @@ the ones that matter.
   punctuation, leading "The"). Only shared collections (and yours) appear.
 - `public_collection` returns the owner's `user_id` (to exclude them from
   who-has).
-- **Family Leaderboard** (above Recently Added) and **milestone posts** in the
+- **Leaderboard** (above Recent Activity; not "Family" — not everyone is
+  family) and **milestone posts** in the
   feed, computed in `src/services/leaderboard.ts` from RPC `family_events`
   (every album in shared collections plus your own; the feed uses it too).
   Designed so small collections can win: Top collector (albums added to a
@@ -365,10 +372,17 @@ the ones that matter.
   warning about the header title's maxWidth remains; it's harmless.)
 - `app/+html.tsx` is the HTML shell of every page (Expo's default plus:
   apple-touch-icon / manifest / favicon from `public/`, theme colour,
-  `viewport-fit=cover` so a saved home-screen web app keeps the tab bar above
-  the home indicator, and status bar style **`black`**). Don't use
-  `black-translucent`: on a real iPhone it doubled the status-bar space under
-  every stack header and left a gap below the tab bar (Nov 2026). Keep `ScrollViewStyleReset` in it. Screens without a stack
+  `viewport-fit=cover`, `black-translucent` status bar (recent iOS ignores
+  "black" and always draws a web app under the status bar), and in
+  `display-mode: standalone` only, html/body/#root height 100vh (100% came
+  out one status bar short → gap under the tab bar).
+- **SafeAreaView edges: always use `SAFE_NONE` / `SAFE_TOP` / `SAFE_BOTTOM`
+  from the theme, never `edges={['bottom']}`.** react-native-safe-area-context
+  5.x on web pads edges missing from an array anyway, so `['bottom']` padded
+  the top too: an empty band under every header in the iPhone home-screen web
+  app (invisible in browsers, where insets are 0). Tab screens: SAFE_NONE;
+  stack screens without the tab bar: SAFE_BOTTOM; Collection / public page
+  (no header): SAFE_TOP. Keep `ScrollViewStyleReset` in it. Screens without a stack
   header must use `SafeAreaView` (top edge) to stay clear of the notch.
   Icons in `public/` are made from `assets/icon.png`; phones cache home-screen
   icons, so after changing them remove and re-add the bookmark.

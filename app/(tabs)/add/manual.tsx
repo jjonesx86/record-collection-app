@@ -17,7 +17,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AlbumArtImage } from '../../../src/components/AlbumArtImage';
-import { colors, column } from '../../../src/theme';
+import { colors, column, SAFE_NONE } from '../../../src/theme';
 import { confirmThen, notify } from '../../../src/services/notify';
 import { DiscogsResultsPicker } from '../../../src/components/DiscogsResultsPicker';
 import { useDiscogs } from '../../../src/hooks/useDiscogs';
@@ -180,7 +180,7 @@ export default function ManualEntryScreen() {
 
   if (savedRecord) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_NONE}>
         <View style={styles.successContainer}>
           <AlbumArtImage uri={savedRecord.album_art_url} size={140} style={styles.successArt} />
           <Ionicons name="checkmark-circle" size={48} color={colors.success} style={styles.successIcon} />
@@ -211,7 +211,7 @@ export default function ManualEntryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_NONE}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

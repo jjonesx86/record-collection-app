@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCollection } from '../src/hooks/useCollection';
 import { computeStats, CountRow } from '../src/services/stats';
+import { SAFE_BOTTOM } from '../src/theme';
 
 // Single-series bars: one hue (validated for the dark surface below), values
 // labelled in text colours, not the bar colour.
@@ -23,7 +24,7 @@ export default function StatsScreen() {
 
   if (stats.albums === 0) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
         <View style={styles.empty}>
           <Text style={styles.emptyText}>Add some albums to your collection to see stats.</Text>
         </View>
@@ -32,7 +33,7 @@ export default function StatsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.tiles}>
           <Tile value={stats.albums} label="Albums" />

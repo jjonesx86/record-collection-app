@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
 import { useCollectionStore } from '../../../src/store/collectionStore';
 import { DiscogsResult } from '../../../src/types';
-import { colors } from '../../../src/theme';
+import { colors, SAFE_NONE } from '../../../src/theme';
 
 const CONTAINER_ID = 'barcode-scanner-container';
 
@@ -244,7 +244,7 @@ export default function ScanScreen() {
             </View>
           )}
 
-          <SafeAreaView style={styles.actionsOverlay} edges={['bottom']}>
+          <SafeAreaView style={styles.actionsOverlay} edges={SAFE_NONE}>
             <View style={styles.bottomActions}>
               {scanned && !duplicate && (
                 <TouchableOpacity
