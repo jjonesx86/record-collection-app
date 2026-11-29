@@ -3,7 +3,7 @@
  * gold for the wish list, red only for destructive actions. Every screen
  * takes its colours, sizes and header style from here (Nov 2026 redesign).
  */
-import { Platform, TextStyle, ViewStyle } from 'react-native';
+import { TextStyle, ViewStyle } from 'react-native';
 
 export const colors = {
   bg: '#1a1a2e',            // page background
@@ -69,8 +69,8 @@ export const headerOptions = {
   contentStyle: { backgroundColor: colors.bg },
 };
 
-/** Desktop hover feedback for web (no-op on native). */
-export const webHover = Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : {};
+/** Pointer cursor for things you can click. */
+export const webHover = { cursor: 'pointer' } as ViewStyle;
 
 /**
  * SafeAreaView edges. ALWAYS pass one of these objects, never an array like

@@ -1,11 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet, Text, View, Image } from 'react-native';
-import { router, useRootNavigationState, Href } from 'expo-router';
+import { StyleSheet, Text, View, Image } from 'react-native';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { getCurrentUser, fetchUserProfile } from '../src/services/supabase';
 import { colors } from '../src/theme';
-
-const isWeb = Platform.OS === 'web';
 
 function webRedirect(path: string) {
   if (typeof window !== 'undefined') {
@@ -16,11 +13,7 @@ function webRedirect(path: string) {
 async function navigate() {
   try {
     const user = await getCurrentUser();
-    if (!user) {
-      if (isWeb) { webRedirect('/auth/login'); return; }
-      router.replace('/auth/login' as Href);
-      return;
-    }
+    if (!user) { webRedirect('/auth/login'); return; }
     try {
       const profile = await fetchUserProfile();
       const { setCollectionName, setProfileImageUri } = useCollectionStore.getState();
@@ -31,54 +24,17 @@ async function navigate() {
     } catch {
       // proceed even if profile fetch fails
     }
-    if (isWeb) { webRedirect('/home'); return; }
-    router.replace('/home');
+    webRedirect('/home');
   } catch {
-    if (isWeb) { webRedirect('/auth/login'); return; }
-    router.replace('/auth/login' as Href);
+    webRedirect('/auth/login');
   }
 }
 
+/** Entry page: sends you to your collection or to sign in. */
 export default function SplashScreen() {
-  const opacity = useRef(new Animated.Value(isWeb ? 1 : 0)).current;
-  const logoScale = useRef(new Animated.Value(isWeb ? 1 : 0.88)).current;
-  const navigationState = useRootNavigationState();
   const navigated = useRef(false);
 
-  // Native only: fade in + subtle scale up on mount
   useEffect(() => {
-    if (isWeb) return;
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 700,
-        useNativeDriver: true,
-      }),
-      Animated.spring(logoScale, {
-        toValue: 1,
-        tension: 55,
-        friction: 9,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, []);
-
-  // Native only: fade out before navigating
-  useEffect(() => {
-    if (isWeb) return;
-    const fadeOut = setTimeout(() => {
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 450,
-        useNativeDriver: true,
-      }).start();
-    }, 2650);
-    return () => clearTimeout(fadeOut);
-  }, []);
-
-  // Web navigation: wait for router to be ready then redirect
-  useEffect(() => {
-    if (!isWeb) return;
     if (navigated.current) return;
     // A password-reset link that fell back to the site root (redirect URL not
     // allowed in Supabase): hand its tokens to the reset page instead of /home.
@@ -95,36 +51,17 @@ export default function SplashScreen() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Native navigation: wait for navigation state key
-  useEffect(() => {
-    if (isWeb) return;
-    if (!navigationState?.key || navigated.current) return;
-    const timer = setTimeout(() => {
-      navigated.current = true;
-      navigate();
-    }, 3200);
-    return () => clearTimeout(timer);
-  }, [navigationState?.key]);
-
   return (
     <View style={styles.container}>
-      <Animated.View style={[styles.content, { opacity }]}>
+      <View style={styles.content}>
         <Text style={styles.appName}>Vinyly</Text>
-        {isWeb ? (
-          <Image
-            source={require('../assets/logo-web.jpg')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        ) : (
-          <Animated.Image
-            source={require('../assets/logo-web.jpg')}
-            style={[styles.logo, { transform: [{ scale: logoScale }] }]}
-            resizeMode="contain"
-          />
-        )}
-        <Text style={styles.tagline}>Family Vinyl Collections</Text>
-      </Animated.View>
+        <Image
+          source={require('../assets/logo-web.jpg')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
+        <Text style={styles.tagline}>Vinyl Collections</Text>
+      </View>
     </View>
   );
 }
@@ -138,12 +75,11 @@ const styles = StyleSheet.create({
   },
   content: {
     alignItems: 'center',
-    gap: 0,
   },
   appName: {
     fontSize: 44,
     fontWeight: '700',
-    color: '#ffffff',
+    color: colors.text,
     letterSpacing: 2,
     marginBottom: 28,
   },
@@ -156,7 +92,7 @@ const styles = StyleSheet.create({
     marginTop: 24,
     fontSize: 15,
     fontWeight: '400',
-    color: 'rgba(255, 255, 255, 0.5)',
+    color: colors.textMuted,
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },

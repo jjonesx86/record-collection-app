@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
 import { Stack, router, Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -36,7 +35,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     const { data: { subscription } } = onAuthStateChange((event, session) => {
-      if (event === 'INITIAL_SESSION' && Platform.OS === 'web') {
+      if (event === 'INITIAL_SESSION') {
         const pathname = currentPath();
         if (pathname === RESET_PATH) {
           initialised.current = true;
@@ -69,13 +68,13 @@ export default function RootLayout() {
       if (event === 'PASSWORD_RECOVERY') {
         // User arrived from a reset email (possibly at the Site URL root if the
         // redirect URL wasn't allowed). Send them to choose a new password.
-        if (Platform.OS !== 'web' || currentPath() !== RESET_PATH) {
+        if (currentPath() !== RESET_PATH) {
           router.replace(RESET_PATH as Href);
         }
         return;
       }
 
-      if (event === 'SIGNED_IN' && Platform.OS === 'web') {
+      if (event === 'SIGNED_IN') {
         // Fetch profile in the background — never await inside this callback
         if (session?.user) {
           fetchUserProfileById(session.user.id)
@@ -96,11 +95,7 @@ export default function RootLayout() {
 
       if (event === 'SIGNED_OUT') {
         useCollectionStore.getState().clearAll();
-        if (Platform.OS === 'web') {
-          webRedirect('/auth/login');
-        } else {
-          router.replace('/auth/login' as Href);
-        }
+        webRedirect('/auth/login');
       }
     });
 

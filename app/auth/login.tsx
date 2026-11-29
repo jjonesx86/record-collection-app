@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -10,8 +9,7 @@ import {
   View,
 } from 'react-native';
 import { router, Href } from 'expo-router';
-import { signIn, fetchUserProfile } from '../../src/services/supabase';
-import { useCollectionStore } from '../../src/store/collectionStore';
+import { signIn } from '../../src/services/supabase';
 import { colors, radius, type } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
 
@@ -30,17 +28,7 @@ export default function LoginScreen() {
     setError(null);
     try {
       await signIn(email.trim(), password);
-      if (Platform.OS !== 'web') {
-        try {
-          const profile = await fetchUserProfile();
-          if (profile) {
-            useCollectionStore.getState().setCollectionName(profile.collection_name);
-            useCollectionStore.getState().setProfileImageUri(profile.profile_image_url);
-          }
-        } catch { /* proceed */ }
-        router.replace('/home' as Href);
-      }
-      // Web: leave loading=true until _layout.tsx SIGNED_IN event navigates (and fetches profile)
+      // Leave loading=true until _layout.tsx SIGNED_IN event navigates (and fetches profile)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Sign in failed.');
       setLoading(false);

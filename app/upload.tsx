@@ -1,13 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Alert,
   ActivityIndicator,
   FlatList,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
-  Share,
   StyleSheet,
   Switch,
   Text,
@@ -16,7 +12,6 @@ import {
   View,
 } from 'react-native';
 import { router } from 'expo-router';
-import { Linking } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { readAsText } from '../src/services/fileSystem';
@@ -178,12 +173,8 @@ export default function SettingsScreen() {
     if (!savedSlug) return;
     const url = shareUrl(savedSlug);
     try {
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(url);
-        setShareStatus({ text: 'Link copied.', isError: false });
-      } else {
-        await Share.share({ message: url, url });
-      }
+      await navigator.clipboard.writeText(url);
+      setShareStatus({ text: 'Link copied.', isError: false });
     } catch {
       setShareStatus({ text: url, isError: false });
     }
@@ -192,8 +183,7 @@ export default function SettingsScreen() {
   const handleOpenLink = () => {
     if (!savedSlug) return;
     const url = shareUrl(savedSlug);
-    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank');
-    else Linking.openURL(url);
+    window.open(url, '_blank');
   };
 
   // ── Profile image ────────────────────────────────────────────────
@@ -223,27 +213,9 @@ export default function SettingsScreen() {
   };
 
   const handleRemoveImage = async () => {
-    if (Platform.OS === 'web') {
-      if (!window.confirm('Remove your profile photo?')) return;
-      try { await updateUserProfile({ profile_image_url: null }); } catch { /* ignore */ }
-      setProfileImageUri(null);
-      return;
-    }
-    Alert.alert('Remove Photo', 'Remove your profile photo from the splash screen?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await updateUserProfile({ profile_image_url: null });
-            setProfileImageUri(null);
-          } catch {
-            setProfileImageUri(null);
-          }
-        },
-      },
-    ]);
+    if (!window.confirm('Remove your profile photo?')) return;
+    try { await updateUserProfile({ profile_image_url: null }); } catch { /* ignore */ }
+    setProfileImageUri(null);
   };
 
   // ── Collection name ──────────────────────────────────────────────
@@ -303,71 +275,17 @@ export default function SettingsScreen() {
   };
 
   // ── Sign out ─────────────────────────────────────────────────────
-  const handleSignOut = () => {
-    if (Platform.OS !== 'web') {
-      Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            try { await signOut(); } catch (e) {
-              notify('Error', e instanceof Error ? e.message : 'Failed to sign out.');
-            }
-          },
-        },
-      ]);
-      return;
-    }
-    setConfirmSignOut(true);
-  };
+  const handleSignOut = () => setConfirmSignOut(true);
 
   const handleDeleteCatalog = () => {
-    if (Platform.OS === 'web') {
-      if (!window.confirm('This will permanently delete all records in your collection. This cannot be undone.')) return;
-      if (!window.confirm('Are you absolutely sure? There is no way to recover your catalog.')) return;
-      deleteAllUserRecords()
-        .then(() => {
-          useCollectionStore.getState().setRecords([]);
-          useCollectionStore.getState().setLastFetched(0);
-        })
-        .catch(() => {});
-      return;
-    }
-    Alert.alert(
-      'Delete Catalog',
-      'This will permanently delete all records in your collection. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Catalog',
-          style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Are you sure?',
-              'Your entire catalog will be deleted. There is no way to recover it.',
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Yes, Delete Everything',
-                  style: 'destructive',
-                  onPress: async () => {
-                    try {
-                      await deleteAllUserRecords();
-                      useCollectionStore.getState().setRecords([]);
-                      useCollectionStore.getState().setLastFetched(0);
-                      notify('Done', 'Your catalog has been deleted.');
-                    } catch (e) {
-                      notify('Error', e instanceof Error ? e.message : 'Failed to delete catalog.');
-                    }
-                  },
-                },
-              ]
-            );
-          },
-        },
-      ]
-    );
+    if (!window.confirm('This will permanently delete all records in your collection. This cannot be undone.')) return;
+    if (!window.confirm('Are you absolutely sure? There is no way to recover your catalog.')) return;
+    deleteAllUserRecords()
+      .then(() => {
+        useCollectionStore.getState().setRecords([]);
+        useCollectionStore.getState().setLastFetched(0);
+      })
+      .catch((e) => notify('Error', e instanceof Error ? e.message : 'Failed to delete catalog.'));
   };
 
   // ── CSV import ───────────────────────────────────────────────────
@@ -566,10 +484,7 @@ export default function SettingsScreen() {
   // ── Main settings view ───────────────────────────────────────────
   return (
     <SafeAreaView style={styles.container} edges={SAFE_NONE}>
-      <KeyboardAvoidingView
-        style={styles.kav}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <View style={styles.kav}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -647,7 +562,7 @@ export default function SettingsScreen() {
               disabled={!shareLoaded}
               trackColor={{ false: '#3a3a55', true: colors.accent }}
               thumbColor="#FFFFFF"
-              {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
+              {...({ activeThumbColor: '#FFFFFF' } as object)}
               accessibilityLabel="Share my collection"
             /> : null}
           </View>
@@ -904,16 +819,6 @@ export default function SettingsScreen() {
             <Text style={styles.sectionRowText}>Terms of Service</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
-          <View style={styles.sectionDivider} />
-          <TouchableOpacity
-            style={styles.sectionRow}
-            onPress={() => Linking.openURL('https://vinyly.ai/downloads/vinyly.apk')}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="logo-android" size={20} color={colors.accent} style={styles.rowIcon} />
-            <Text style={styles.sectionRowText}>Latest Android Build</Text>
-            <Ionicons name="open-outline" size={16} color={colors.textMuted} />
-          </TouchableOpacity>
         </View>
 
         {/* Destructive actions live apart from everyday ones. */}
@@ -934,7 +839,7 @@ export default function SettingsScreen() {
         </View>
 
       </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
 
       {confirmSignOut && (
         <View style={styles.confirmOverlay}>
@@ -1041,7 +946,7 @@ const styles = StyleSheet.create({
   doneHeading: { ...type.title },
   doneSub: { fontSize: 15, color: colors.textSecondary, textAlign: 'center' },
 
-  mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 12, color: colors.textSecondary },
+  mono: { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12, color: colors.textSecondary },
   signOutText: { color: colors.danger },
 
   confirmOverlay: {

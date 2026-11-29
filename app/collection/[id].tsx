@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Keyboard,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -120,26 +116,24 @@ export default function RecordDetailScreen() {
   const [confirm, setConfirm] = useState<null | 'delete' | 'move'>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Header: back chevron (web needs its own: no history after a refresh) and
+  // Header: our own back chevron (there's no history after a refresh) and
   // a "⋯" menu with the occasional actions; while editing, Cancel / Save.
   useEffect(() => {
     navigation.setOptions({
       title: editing ? 'Edit Album' : '',
       gestureEnabled: !editing,
-      headerBackVisible: Platform.OS !== 'web' ? !editing : false,
+      headerBackVisible: false,
       headerLeft: editing
         ? () => (
             <TouchableOpacity onPress={() => setEditing(false)} style={styles.headerBtn} accessibilityRole="button">
               <Text style={styles.headerCancel}>Cancel</Text>
             </TouchableOpacity>
           )
-        : Platform.OS !== 'web'
-          ? undefined
-          : () => (
-              <TouchableOpacity onPress={goBack} style={styles.headerIconBtn} accessibilityRole="button" accessibilityLabel="Back">
-                <Ionicons name="chevron-back" size={26} color={colors.text} />
-              </TouchableOpacity>
-            ),
+        : () => (
+            <TouchableOpacity onPress={goBack} style={styles.headerIconBtn} accessibilityRole="button" accessibilityLabel="Back">
+              <Ionicons name="chevron-back" size={26} color={colors.text} />
+            </TouchableOpacity>
+          ),
       headerRight: editing
         ? () => (
             <TouchableOpacity onPress={() => handleSaveRef.current?.()} style={styles.headerBtn} accessibilityRole="button">
@@ -295,8 +289,7 @@ export default function RecordDetailScreen() {
   if (editing) {
     return (
       <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <KeyboardDismissWrapper>
+        <View style={styles.flex}>
             <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
               <EditField label="Artist" required value={artist} onChangeText={setArtist} placeholder="e.g. The Beatles" />
               <EditField label="Album" required value={album} onChangeText={setAlbum} placeholder="e.g. Abbey Road" />
@@ -308,8 +301,7 @@ export default function RecordDetailScreen() {
                 <Text style={styles.primaryButtonText}>{saving ? 'Saving…' : 'Save Changes'}</Text>
               </TouchableOpacity>
             </ScrollView>
-          </KeyboardDismissWrapper>
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
     );
   }
@@ -400,15 +392,6 @@ export default function RecordDetailScreen() {
         />
       ) : null}
     </SafeAreaView>
-  );
-}
-
-function KeyboardDismissWrapper({ children }: { children: React.ReactElement }) {
-  if (Platform.OS === 'web') return children;
-  return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      {children}
-    </TouchableWithoutFeedback>
   );
 }
 

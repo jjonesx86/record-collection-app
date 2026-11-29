@@ -6,17 +6,18 @@ users' collections.
 
 ## Direction (decided Nov 2026)
 
-**Web only from now on.** The codebase is Expo / React Native and still contains
-iOS and Android support (EAS build profiles, `*.tsx` native files alongside
-`*.web.tsx` twins, an APK download link in `app/upload.tsx`). Don't spend effort
-on native platforms. Native-only code can be removed later, once the web app is
-stable — ask before deleting it.
+**Web only.** The app is built with Expo / React Native Web, but there is no
+iOS or Android app any more: the native code, `.web.tsx` twins, EAS build
+profiles, the APK link and native-only packages (expo-camera, AsyncStorage, …)
+were removed in Nov 2026, along with the never-used SMS lookup. Write plain
+web code: no `Platform.OS` branches. Keep `typeof window !== 'undefined'`
+guards — pages are pre-rendered without a window.
 
 ## Stack
 
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
-  `album-covers` buckets), edge functions `sms-lookup`, `cache-cover`,
+  `album-covers` buckets), edge functions `cache-cover`,
   `sync-covers`, `enrich-records` and `make-thumbs`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each every minute).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
@@ -24,7 +25,7 @@ stable — ask before deleting it.
 - **Discogs API** for album lookup (`src/services/discogs.ts`), with **MusicBrainz +
   Cover Art Archive** as the fallback (`src/services/musicbrainz.ts`); screens go
   through `src/services/albumLookup.ts`
-- **@zxing/browser** for barcode scanning on web (`app/(tabs)/add/scan.web.tsx`)
+- **@zxing/browser** for barcode scanning (`app/(tabs)/add/scan.tsx`)
 - **Fuse.js** for fuzzy search, **PapaParse** for CSV import
 - TypeScript strict; `@/*` maps to `src/*`
 
@@ -84,17 +85,16 @@ src/
   services/browse.ts    sort/filter/grid-row helpers shared by home + public page
   services/images.ts    thumbUrl(): our stored thumbnail for a storage image (free)
   services/albumLookup.ts  search/barcode/art/tracklist: Discogs first, MusicBrainz fallback
-  services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem(.web).ts
+  services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem.ts
   services/csvExport.ts  Export to CSV (backup); csvImport reads its columns back (round trip)
-  hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
-  store/                zustand store, selectors, storage(.web)
-  components/           RecordCard, SearchBar, AlbumArtImage(.web), DiscogsResultsPicker,
+  hooks/                useCollection, useDiscogs, useSearch
+  store/                zustand store, storage (localStorage)
+  components/           RecordCard, SearchBar, AlbumArtImage, DiscogsResultsPicker,
                         CoverGrid (cover tiles), BrowseControls (sort, grid/list, genre/decade chips)
   types/index.ts        VinylRecord, Discogs types
 supabase/
   schema.sql            reference schema (run manually in SQL Editor; may lag the live DB)
   migrate_to_multiuser.sql, delete_test_user.sql
-  functions/sms-lookup/ edge function: answers "do we have X by Y" texts
   functions/_shared/covers.ts  download + store helper used by both cover functions
   functions/cache-cover/ copies one record's cover right away (called by the app)
   functions/sync-covers/ background job: copies any outside-hosted covers (pg_cron)
@@ -103,9 +103,6 @@ supabase/
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
-
-Platform-specific files use the `.web.tsx` / `.web.ts` suffix; on web, those are
-the ones that matter.
 
 ## Database (Supabase project `ppbwntqurqzibrbtmvvb`)
 
@@ -125,7 +122,7 @@ the ones that matter.
 - RLS is on. Users write only their own rows. Reading (anon and signed in):
   your own rows, plus records/profiles of SHARED collections only (policies
   "read own or shared records/profiles", helper `is_shared_collection(uuid)`).
-  Server code using the service role (sms-lookup, background jobs) is
+  Server code using the service role (background jobs) is
   unaffected and still sees every record. The Supabase MCP connector, when
   connected, can read the live schema/policies; prefer it over `schema.sql`.
 - There is no migrations tooling; schema changes are SQL run by hand in the
@@ -135,8 +132,8 @@ the ones that matter.
 ## Testing against real Supabase
 
 - Test account: **`vinyly-test@example.com`** ("Vinyly Test Collection",
-  ~23 fake records named "Zz Test Band …" so they never match the SMS lookup,
-  which searches every user's records). It's normally private (not shared),
+  ~23 fake records named "Zz Test Band …" so they're easy to tell apart from
+  real albums). It's normally private (not shared),
   and its profile has `hidden = true` so Explore skips it even while a test
   has sharing on. Use it for any test that writes data; never write with
   a real family account.
@@ -148,8 +145,8 @@ the ones that matter.
   sharing, stats, login or the social page. It ends with the test account's
   sharing turned off.
 - Clean up after write tests: anything a test adds (e.g. a wish-list album)
-  changes the counts other tests expect. Real-named test albums must be
-  deleted anyway because of the SMS lookup.
+  changes the counts other tests expect. Delete any real-named test albums
+  too, so they never show up as "who has it" matches if sharing is on.
 - The `record-collection-app` cloud environment allows `ppbwntqurqzibrbtmvvb.supabase.co`,
   `api.discogs.com`, `i.discogs.com`, `musicbrainz.org`, `coverartarchive.org`
   and `vinyly.ai` (not archive.org, so CAA images don't display in test browsers), so Playwright can run the built site against real Supabase.
@@ -196,7 +193,7 @@ the ones that matter.
   or `discogs_id` changes, so it is looked up again. To force a re-check:
   `update records set tracklist = null, tracklist_tries = 0 where id = '…';`
 - Own photo as cover: album page → "Use My Own Photo" → `uploadAlbumCoverPhoto`
-  (`supabase.ts`). On web `src/services/coverPhoto.web.ts` crops to a centred
+  (`supabase.ts`). `src/services/coverPhoto.ts` crops to a centred
   square, max 1000×1000 JPEG, before upload to `album-covers/<user_id>/<record_id>.jpg`.
   Storage policies let signed-in users write only their own folder in that
   bucket. Background jobs never replace it (it's already in our storage).
@@ -227,7 +224,7 @@ the ones that matter.
   `vinyly-<collection>-<date>.csv` with columns Artist, Album, Genre, Year,
   Label, Wish List (Yes/blank), Discogs ID, Cover URL, Added, fetched fresh
   from the database (`src/services/csvExport.ts`, browser download in
-  `download.web.ts`). UTF-8 with a byte-order mark so Excel shows accents.
+  `download.ts`). UTF-8 with a byte-order mark so Excel shows accents.
 - **Import** reads those columns back (case-insensitive headers; only Artist
   and Album required, so plain Google Sheets exports still work) and skips
   albums already present (artist + album + collection/wish list). So
@@ -299,11 +296,11 @@ the ones that matter.
 - Desktop widths: `column()` (720 px) for forms/settings/legal,
   `MAX_WIDTH_WIDE` (1100 px) for the Collection grid and public page.
 - Album page (`app/collection/[id].tsx`): cover hero with a CSS glow
-  (`HeroGlow.web.tsx`) and the flip cover, one primary action ("I bought
+  (`HeroGlow.tsx`) and the flip cover, one primary action ("I bought
   this!" for wish-list albums), buy links; occasional actions in the header's ⋯
   menu; editing has Cancel/Save in the header.
-- Covers flip to show the tracklist (`FlipCover.web.tsx`, CSS 3D; tap, click,
-  Enter or Space; cross-fade with "reduce motion"; native = plain cover) on
+- Covers flip to show the tracklist (`FlipCover.tsx`, CSS 3D; tap, click,
+  Enter or Space; cross-fade with "reduce motion") on
   the album page and the public page's album sheet. The owner's back has a
   "Find tracklist" button (no button for visitors, who can't save). The back
   of the cover is the ONLY tracklist view (the owner removed the separate
@@ -319,7 +316,7 @@ the ones that matter.
 
 - Sign in, create account, forgot and reset password share `AuthShell`
   (`src/components/AuthShell.tsx`): a slowly drifting wall of album covers
-  (`CoverWall.web.tsx`, CSS animation, still with "reduce motion", fades in
+  (`CoverWall.tsx`, CSS animation, still with "reduce motion", fades in
   after load) behind a frosted card; wide screens (≥ 900 px, decided after
   mount to avoid hydration #418) add a pitch beside it, phones show it under
   the card. Covers come from RPC `cover_wall` (anon allowed, security
@@ -370,15 +367,12 @@ the ones that matter.
 - **Bundle size** (sign-in page JS ~675 → ~413 KB gzip, Nov 2026):
   import icons as `import Ionicons from '@expo/vector-icons/Ionicons'` (the
   package root bundles every icon set's glyph map); the web barcode scanner
-  loads zxing through ONE dynamic import (`src/services/barcodeDecoder.web.ts`)
+  loads zxing through ONE dynamic import (`src/services/barcodeDecoder.ts`)
   — two separate `import()`s made a shared "__common" chunk that Expo loads
   on every page. Check what a page loads with
   `grep -o '<script[^>]*src="[^"]*"' dist/auth/login.html` after an export.
 - The sign-in cover wall waits for page load + browser idle, shows 24 small
   covers, and falls back to the 400 px copy if a small one is missing.
-- `app/(tabs)/add/scan.tsx` (native) is still bundled on web by Expo Router;
-  it must not import `expo-camera` at the top (its web build starts a QR
-  worker that downloads jsQR from a CDN on every page).
 
 ## Gotchas
 

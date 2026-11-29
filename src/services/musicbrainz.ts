@@ -10,9 +10,8 @@
  * - Results are albums ("release groups"), not pressings: they carry the
  *   original release year and a canonical cover from Cover Art Archive.
  * - Browsers can't set User-Agent; MusicBrainz identifies browser apps by
- *   Origin. Native sends a descriptive User-Agent.
+ *   Origin.
  */
-import { Platform } from 'react-native';
 import { DiscogsResult, Track } from '../types';
 
 const MB = 'https://musicbrainz.org/ws/2';
@@ -32,7 +31,6 @@ export const musicbrainzStats = { sent: 0, busy: 0 };
 
 async function send(url: string): Promise<unknown> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (Platform.OS !== 'web') headers['User-Agent'] = 'VinylyApp/1.0 ( https://vinyly.ai )';
   for (let attempt = 0; ; attempt++) {
     const wait = lastAt + MIN_INTERVAL_MS - Date.now();
     if (wait > 0) await sleep(wait);
