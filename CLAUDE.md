@@ -277,15 +277,15 @@ the ones that matter.
 - Desktop widths: `column()` (720 px) for forms/settings/legal,
   `MAX_WIDTH_WIDE` (1100 px) for the Collection grid and public page.
 - Album page (`app/collection/[id].tsx`): cover hero with a CSS glow
-  (`HeroGlow.web.tsx`), one primary action ("I bought this!" for wish-list
-  albums), buy links, tracklist card; occasional actions in the header's ⋯
+  (`HeroGlow.web.tsx`) and the flip cover, one primary action ("I bought
+  this!" for wish-list albums), buy links; occasional actions in the header's ⋯
   menu; editing has Cancel/Save in the header.
 - Covers flip to show the tracklist (`FlipCover.web.tsx`, CSS 3D; tap, click,
   Enter or Space; cross-fade with "reduce motion"; native = plain cover) on
   the album page and the public page's album sheet. The owner's back has a
-  "Find tracklist" button (no button for visitors, who can't save). The
-  tracklist card below the cover stays. `TrackList` renders tracks grouped
-  by side.
+  "Find tracklist" button (no button for visitors, who can't save). The back
+  of the cover is the ONLY tracklist view (the owner removed the separate
+  tracklist card/list as redundant). `TrackList` renders tracks grouped by side.
 - Shared bits: `EmptyState`, `Thumb`, `AlbumArtImage` (dark placeholder with
   a disc icon, fade-in), `BuyLinks`, cover tiles lift on hover (web).
 - **`Alert.alert` does nothing on web.** Use `notify()` / `confirmThen()` from

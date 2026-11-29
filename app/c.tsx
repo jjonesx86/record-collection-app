@@ -339,19 +339,6 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
               <Text style={styles.sheetArtist}>{record.artist}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
               {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
-              {tracks === null ? (
-                <ActivityIndicator style={{ marginTop: 18 }} color="rgba(255,255,255,0.5)" />
-              ) : tracks.length ? (
-                <View style={styles.tracks}>
-                  {tracks.map((t, i) => (
-                    <View key={`${t.position}-${i}`} style={styles.track}>
-                      <Text style={styles.trackPos}>{t.position}</Text>
-                      <Text style={styles.trackTitle} numberOfLines={1}>{t.title}</Text>
-                      {t.duration ? <Text style={styles.trackPos}>{t.duration}</Text> : null}
-                    </View>
-                  ))}
-                </View>
-              ) : null}
             </ScrollView>
           </TouchableOpacity>
         ) : null}

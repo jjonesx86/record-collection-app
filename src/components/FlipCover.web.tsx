@@ -55,7 +55,7 @@ export function FlipCover({ uri, size, style, tracks, loading, onFind, message }
         <div style={{ ...face, opacity: reduceMotion && flipped ? 0 : 1 }}>
           <AlbumArtImage uri={uri ?? undefined} size={size} style={{ borderRadius: rounded }} />
           <View style={styles.hint} pointerEvents="none">
-            <Ionicons name="musical-notes" size={12} color="#fff" />
+            <Ionicons name="sync-outline" size={12} color="#fff" />
             <Text style={styles.hintText}>Tracklist</Text>
           </View>
         </div>
