@@ -240,7 +240,7 @@ supabase/
   links built in `src/services/buyLinks.ts`) in the public page's album
   sheet and on the album page, in this order: **Easy Street** (Easy Street
   Records, the family's favourite store, first by the owner's choice: its
-  site search `easystreetonline.com/Search?terms=<artist album>`; the cloud
+  vinyl search `easystreetonline.com/Search?terms=<artist album>&availability=purchase&condition=any&formats=Vinyl`; the cloud
   environment can't reach that host, so it's untested from here), **Amazon**
   (CDs & Vinyl search + "vinyl"), **Discogs** (marketplace for the exact pressing,
   `/sell/release/<discogs_id>`, else a vinyl search). Plain links: no APIs,
