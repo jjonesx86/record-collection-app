@@ -44,8 +44,20 @@ export const useCollectionStore = create<CollectionState>()(
       profileImageUri: null,
       viewMode: 'grid',
 
+      // The list fetch leaves out tracklists. Keep any we already loaded for a
+      // record that hasn't changed since (same updated_at), so reopening an
+      // album shows its tracklist at once.
       setRecords: (records) =>
-        set({ records: [...records].sort((a, b) => a.artist.localeCompare(b.artist)) }),
+        set((state) => {
+          const known = new Map(state.records.map((r) => [r.id, r]));
+          const merged = records.map((r) => {
+            const old = known.get(r.id);
+            return !('tracklist' in r) && old && old.tracklist !== undefined && old.updated_at === r.updated_at
+              ? { ...r, tracklist: old.tracklist }
+              : r;
+          });
+          return { records: merged.sort((a, b) => a.artist.localeCompare(b.artist)) };
+        }),
 
       addRecord: (record) =>
         set((state) => ({

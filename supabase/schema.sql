@@ -1,5 +1,5 @@
--- Enable trigram extension for fuzzy search
-create extension if not exists pg_trgm;
+-- (pg_trgm and its indexes below were for the SMS lookup; dropped Nov 2026,
+--  see "Performance tidy-up" at the end.)
 
 create table if not exists records (
   id             uuid primary key default gen_random_uuid(),
@@ -16,10 +16,6 @@ create table if not exists records (
   updated_at     timestamptz default now()
 );
 
--- Trigram indexes for partial-match search
-create index if not exists records_artist_trgm on records using gin (artist gin_trgm_ops);
-create index if not exists records_album_trgm  on records using gin (album  gin_trgm_ops);
-create index if not exists records_genre_trgm  on records using gin (genre  gin_trgm_ops);
 
 -- Per-user unique constraint for duplicate detection (includes is_wishlist so same album can exist in both)
 create unique index if not exists records_user_artist_album_wishlist_unique
@@ -441,3 +437,71 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.thumbs_todo(int) from public, anon, authenticated;
 grant execute on function public.thumbs_todo(int) to service_role;
+
+-- ── Performance tidy-up (Nov 2026, applied live) ─────────────────────────────
+-- Supersedes the earlier policy and cron.schedule statements above.
+-- 1. Row security: evaluate auth.uid() once per query, not once per row.
+alter policy "insert own records" on public.records with check ((select auth.uid()) = user_id);
+alter policy "delete own records" on public.records using ((select auth.uid()) = user_id);
+-- (The old "OR user_id IS NULL" let anyone claim ownerless rows; there are none.)
+alter policy "update own records" on public.records using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+alter policy "insert own profile" on public.user_profiles with check ((select auth.uid()) = user_id);
+alter policy "update own profile" on public.user_profiles using ((select auth.uid()) = user_id);
+alter policy "read own enrichment" on public.record_enrichment
+  using (exists (select 1 from public.records r where r.id = record_enrichment.record_id and r.user_id = (select auth.uid())));
+alter policy "decide own suggestions" on public.record_enrichment
+  using (exists (select 1 from public.records r where r.id = record_enrichment.record_id and r.user_id = (select auth.uid())));
+
+-- 2. Fuzzy-search indexes only the removed SMS lookup used.
+drop index if exists public.records_artist_trgm;
+drop index if exists public.records_album_trgm;
+drop index if exists public.records_genre_trgm;
+drop extension if exists pg_trgm;
+
+-- 3. Fixed search_path for the updated_at trigger function.
+alter function public.update_updated_at() set search_path = public;
+
+-- 4. Background jobs: every minute, but only call the edge function when
+--    there is work (same conditions the functions use to pick records).
+select cron.schedule('sync-covers', '* * * * *', $job$
+  select net.http_post(
+    url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/sync-covers',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+    body := '{}'::jsonb, timeout_milliseconds := 120000)
+  where exists (
+    select 1 from public.records r
+    where r.album_art_url like 'https://%'
+      and r.album_art_url not like '%/storage/v1/object/public/album-covers/%'
+      and not exists (select 1 from public.cover_sync_failures f
+                      where f.record_id = r.id and f.source_url = r.album_art_url and f.tries >= 3));
+$job$);
+
+select cron.schedule('enrich-records', '* * * * *', $job$
+  select net.http_post(
+    url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/enrich-records',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+    body := '{}'::jsonb, timeout_milliseconds := 150000)
+  where exists (
+    select 1 from public.records r
+    where (r.year is null or r.label is null or r.label = '' or r.genre is null or r.genre = ''
+           or r.album_art_url is null or r.album_art_url not like 'https://%')
+      and not exists (select 1 from public.record_enrichment e
+                      where e.record_id = r.id and (e.status <> 'error' or e.tries >= 3)))
+  or exists (select 1 from public.records where tracklist is null and tracklist_tries < 3);
+$job$);
+
+select cron.schedule('make-thumbs', '* * * * *', $job$
+  select net.http_post(
+    url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/make-thumbs',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+    body := '{}'::jsonb, timeout_milliseconds := 150000)
+  where exists (select 1 from public.thumbs_todo(1));
+$job$);
+
+-- 5. Keep a week of job history (it grew ~4,300 rows a day forever).
+select cron.schedule('cleanup-job-log', '17 3 * * *', $job$
+  delete from cron.job_run_details where end_time < now() - interval '7 days';
+$job$);

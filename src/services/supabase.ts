@@ -8,6 +8,31 @@ const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 let _client: ReturnType<typeof createClient> | null = null;
 
+/**
+ * fetch with a time limit, so a bad connection shows an error instead of a
+ * spinner that never stops. Database and sign-in calls get 20 s; storage
+ * uploads and edge functions (cover copying) get 90 s.
+ */
+const timedFetch: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const ms = /\/(rest|auth)\/v1\//.test(url) ? 20_000 : 90_000;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, ms);
+  const outer = init?.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  return fetch(input, { ...init, signal: controller.signal })
+    .catch((e) => {
+      // supabase-js shows errors as "<name>: <message>".
+      if (timedOut) throw Object.assign(new Error('The connection timed out. Check your internet and try again.'), { name: 'Connection problem' });
+      throw e;
+    })
+    .finally(() => clearTimeout(timer));
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function db(): any {
   if (!_client) {
@@ -20,6 +45,7 @@ function db(): any {
         persistSession: true,
         detectSessionInUrl: true,
       },
+      global: { fetch: timedFetch },
     });
   }
   return _client;
@@ -195,6 +221,13 @@ export async function fetchPublicCollection(slug: string): Promise<PublicCollect
 }
 
 /** One record's saved tracklist (shared collections and your own). */
+/** The saved tracklist as stored: null = not looked up yet, [] = none found. */
+export async function fetchSavedTracklist(recordId: string): Promise<Track[] | null> {
+  const { data, error } = await db().from('records').select('tracklist').eq('id', recordId).maybeSingle();
+  if (error) throw error;
+  return (data?.tracklist as Track[] | null) ?? null;
+}
+
 export async function fetchTracklist(recordId: string): Promise<Track[]> {
   const { data, error } = await db().from('records').select('tracklist').eq('id', recordId).maybeSingle();
   if (error) throw error;
@@ -295,23 +328,37 @@ export async function fetchUserProfile(): Promise<UserProfile | null> {
   return fetchUserProfileById(user.id);
 }
 
-export async function fetchUserProfileById(userId: string): Promise<UserProfile | null> {
-  const { data, error } = await db()
-    .from('user_profiles')
-    .select('collection_name, profile_image_url')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) throw error;
-  return data;
+// Several places want the profile as a page loads (root layout, splash,
+// Settings): share one request for 30 s instead of sending 2–3.
+let profileCache: { userId: string; at: number; promise: Promise<UserProfile | null> } | null = null;
+
+export function fetchUserProfileById(userId: string): Promise<UserProfile | null> {
+  if (profileCache && profileCache.userId === userId && Date.now() - profileCache.at < 30_000) {
+    return profileCache.promise;
+  }
+  const promise = (async () => {
+    const { data, error } = await db()
+      .from('user_profiles')
+      .select('collection_name, profile_image_url')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    return data as UserProfile | null;
+  })();
+  profileCache = { userId, at: Date.now(), promise };
+  promise.catch(() => { if (profileCache?.promise === promise) profileCache = null; });
+  return promise;
 }
 
 export async function updateUserProfile(updates: Partial<UserProfile>): Promise<void> {
   const user = await getCurrentUser();
   if (!user) throw new Error('Not authenticated');
 
+  profileCache = null;
   const { error } = await db()
     .from('user_profiles')
     .upsert({ user_id: user.id, ...updates, updated_at: new Date().toISOString() });
+  profileCache = null;
   if (error) throw error;
 }
 
@@ -364,12 +411,20 @@ export async function uploadAlbumCoverPhoto(recordId: string, uri: string): Prom
 
 // ── Records ───────────────────────────────────────────────────────────────────
 
+/**
+ * Every column the Collection needs, WITHOUT tracklists: they were ~70% of a
+ * big collection's data and the grid never shows them. The album page loads
+ * its own with fetchSavedTracklist.
+ */
+const LIST_COLUMNS =
+  'id, user_id, artist, album, genre, album_art_url, discogs_id, musicbrainz_id, year, label, is_wishlist, created_at, updated_at';
+
 export async function fetchAllRecords(): Promise<VinylRecord[]> {
   const user = await getCurrentUser();
   if (!user) return [];
   const { data, error } = await db()
     .from('records')
-    .select('*')
+    .select(LIST_COLUMNS)
     .eq('user_id', user.id)
     .order('artist', { ascending: true });
 

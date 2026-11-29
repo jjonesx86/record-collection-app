@@ -30,6 +30,7 @@ import { colors, radius, type, webHover, SAFE_NONE } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
 import { EmptyState } from '../src/components/EmptyState';
 import { AlbumArtImage } from '../src/components/AlbumArtImage';
+import { errorMessage } from '../src/services/notify';
 
 const MAX_WIDTH = 900;
 
@@ -64,7 +65,7 @@ export default function ExploreScreen() {
       // The feed is extra: if it fails, the collections still show.
       fetchFamilyEvents().then(setEvents).catch(() => setEvents((e) => e ?? []));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load collections.');
+      setError(errorMessage(e, 'Could not load collections.'));
     }
   }, []);
 
