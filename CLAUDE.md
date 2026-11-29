@@ -49,10 +49,16 @@ collections of the people in their **group** (family and friends).
   `album-covers/<uid>/` and `profile-images/<uid>/`, then the auth user; the
   database cascades records, enrichment rows, profile and membership.
 - **Captcha** (`src/components/Captcha.tsx`, Cloudflare Turnstile) on sign
-  in, sign up and password reset: OFF until `EXPO_PUBLIC_TURNSTILE_SITE_KEY`
-  is in `.env.example` (public). **Rollout order: deploy the site key first,
-  THEN switch on Supabase → Authentication → Attack Protection → captcha
-  (Turnstile + secret key).** Reversed, every sign-in fails. Tokens are
+  in, sign up and password reset. **ON since Nov 29, 2026** (site key in
+  `.env.example`; Supabase → Authentication → Attack Protection → Turnstile
+  with the secret key). Rollout order matters: site key live first, then
+  Supabase — on Nov 29 it was switched on first and every sign-in failed
+  ("no captcha_token found") until it was switched off again. The pages never
+  block a submit themselves (`captchaMessage` turns Supabase's refusal into a
+  friendly message). **Automated tests can't sign in while it's on** unless
+  the cloud environment can reach challenges.cloudflare.com (and a headless
+  browser passes the Managed check) — ask the owner to allow that host, or
+  to switch captcha off briefly for a test run. Tokens are
   single-use (`resetKey` after each attempt). The cloud environment can't
   reach challenges.cloudflare.com: test with Cloudflare's test site key
   `1x00000000000000000000AA` and a Playwright route that stubs
