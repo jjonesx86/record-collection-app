@@ -293,6 +293,22 @@ the ones that matter.
   "I bought this!", duplicate confirmations and many Settings messages.)
 - Settings keeps "Delete Entire Catalog" alone in a red Danger Zone.
 
+## Explore: Recently Added + "who has it" (Nov 2026)
+
+- Explore = collections (yours first, **no "You" label** — owner's request),
+  then "Recently Added": newest albums across shared collections plus your
+  own (RPC `recent_activity`, security invoker), grouped one row per person
+  per day per collection/wish list (`src/services/activity.ts`), first 5
+  groups + "Show more". No date cutoff (family adds are rare). Tapping a
+  cover opens your album page, or `/c?u=<slug>&a=<record id>` which opens
+  that album's sheet on their public page.
+- "Who has it" chips (`WhoHasIt`, RPC `who_has(artist, album, exclude_user)`):
+  "Also in …" (owned) / "Wanted by …" (wish list, gold) on the album page
+  and the public album sheet. Matching uses `norm_music()` (case,
+  punctuation, leading "The"). Only shared collections (and yours) appear.
+- `public_collection` returns the owner's `user_id` (to exclude them from
+  who-has).
+
 ## Performance notes
 
 - Explore = one RPC `shared_collections()`; the public page = one RPC

@@ -315,3 +315,41 @@ grant execute on function public.thumbs_todo(int) to service_role;
 --   headers := jsonb_build_object('Content-Type','application/json','x-sync-secret',
 --     (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
 --   body := '{}'::jsonb, timeout_milliseconds := 150000); $$);
+
+-- Explore "Recently Added" and "who has it" (Nov 2026)
+create or replace function public.recent_activity(max_rows int default 40)
+returns table (record_id uuid, user_id uuid, artist text, album text, album_art_url text,
+               is_wishlist boolean, created_at timestamptz, collection_name text, slug text,
+               profile_image_url text)
+language sql stable security invoker set search_path = '' as $$
+  select r.id, r.user_id, r.artist, r.album, r.album_art_url, coalesce(r.is_wishlist, false),
+         r.created_at, p.collection_name, p.url_slug, p.profile_image_url
+  from public.records r
+  join public.user_profiles p on p.user_id = r.user_id
+  where (p.url_slug is not null and not p.hidden) or p.user_id = (select auth.uid())
+  order by r.created_at desc
+  limit least(greatest(max_rows, 1), 200);
+$$;
+grant execute on function public.recent_activity(int) to authenticated;
+
+create or replace function public.norm_music(s text)
+returns text language sql immutable set search_path = '' as $$
+  select regexp_replace(regexp_replace(lower(coalesce(s, '')), '^\s*the\s+', ''), '[^a-z0-9]+', '', 'g');
+$$;
+
+create or replace function public.who_has(p_artist text, p_album text, p_exclude_user uuid)
+returns table (user_id uuid, collection_name text, slug text, is_wishlist boolean)
+language sql stable security invoker set search_path = '' as $$
+  select distinct on (p.user_id, coalesce(r.is_wishlist, false))
+         p.user_id, p.collection_name, p.url_slug, coalesce(r.is_wishlist, false)
+  from public.records r
+  join public.user_profiles p on p.user_id = r.user_id
+  where r.user_id <> p_exclude_user
+    and ((p.url_slug is not null and not p.hidden) or p.user_id = (select auth.uid()))
+    and public.norm_music(r.album) = public.norm_music(p_album)
+    and public.norm_music(r.artist) = public.norm_music(p_artist)
+  order by p.user_id, coalesce(r.is_wishlist, false);
+$$;
+grant execute on function public.who_has(text, text, uuid) to anon, authenticated;
+
+-- public_collection now also returns 'user_id' (the owner), first key of the json.

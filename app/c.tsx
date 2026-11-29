@@ -51,6 +51,7 @@ import { VinylRecord } from '../src/types';
 import { Thumb } from '../src/components/Thumb';
 import { BuyLinks } from '../src/components/BuyLinks';
 import { FlipCover } from '../src/components/FlipCover';
+import { WhoHasIt } from '../src/components/WhoHasIt';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -64,7 +65,7 @@ const MAX_WIDTH = 1100;
 const GOLD = '#F5A623';
 
 export default function PublicCollectionScreen() {
-  const params = useLocalSearchParams<{ u?: string }>();
+  const params = useLocalSearchParams<{ u?: string; a?: string }>();
   const [status, setStatus] = useState<Status>('loading');
   const [collection, setCollection] = useState<PublicCollection | null>(null);
   const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
@@ -89,11 +90,21 @@ export default function PublicCollectionScreen() {
       return;
     }
     let cancelled = false;
+    // ?a=<album id> (from Explore's Recently Added) opens that album's sheet.
+    let albumId = typeof params.a === 'string' ? params.a : '';
+    if (!albumId && Platform.OS === 'web' && typeof window !== 'undefined') {
+      albumId = new URLSearchParams(window.location.search).get('a') ?? '';
+    }
+    const openAlbum = (c: PublicCollection | null) => {
+      const rec = albumId && c ? c.records.find((r) => r.id === albumId) : undefined;
+      if (rec) { setSelected(rec); albumId = ''; }
+    };
     // Seen earlier in this tab? Show it now and refresh quietly.
     const cached = cachedPublicCollection(slug);
     if (cached) {
       setCollection(cached);
       setStatus('ready');
+      openAlbum(cached);
     } else {
       setStatus('loading');
     }
@@ -102,10 +113,11 @@ export default function PublicCollectionScreen() {
         if (cancelled) return;
         setCollection(c);
         setStatus(c ? 'ready' : 'not-found');
+        openAlbum(c);
       })
       .catch(() => { if (!cancelled && !cached) setStatus('error'); });
     return () => { cancelled = true; };
-  }, [params.u]);
+  }, [params.u, params.a]);
 
   const all = collection?.records ?? [];
   const owned = useMemo(() => all.filter((r) => !r.is_wishlist), [all]);
@@ -247,7 +259,7 @@ export default function PublicCollectionScreen() {
         initialNumToRender={10}
         windowSize={7}
       />
-      <AlbumSheet record={selected} onClose={() => setSelected(null)} />
+      <AlbumSheet record={selected} ownerId={collection.ownerId} onClose={() => setSelected(null)} />
     </SafeAreaView>
   );
 }
@@ -304,7 +316,7 @@ function Stat({ value, label, gold }: { value: number; label: string; gold?: boo
 }
 
 /** Read-only details for one album. */
-function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: () => void }) {
+function AlbumSheet({ record, ownerId, onClose }: { record: VinylRecord | null; ownerId: string; onClose: () => void }) {
   const { width } = useWindowDimensions();
   const art = Math.min(width - 64, 360);
   const meta = record ? [record.year, record.label, record.genre].filter(Boolean).join(' · ') : '';
@@ -338,6 +350,8 @@ function AlbumSheet({ record, onClose }: { record: VinylRecord | null; onClose: 
               <Text style={styles.sheetAlbum}>{record.album}</Text>
               <Text style={styles.sheetArtist}>{record.artist}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
+              {/* Chips open another collection; close this sheet first. */}
+              <WhoHasIt artist={record.artist} album={record.album} ownerId={ownerId} onNavigate={onClose} />
               {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
             </ScrollView>
           </TouchableOpacity>

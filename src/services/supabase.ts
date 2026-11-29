@@ -161,6 +161,7 @@ export async function updateShareSlug(slug: string | null): Promise<void> {
 }
 
 export interface PublicCollection {
+  ownerId: string;
   collectionName: string;
   profileImageUrl: string | null;
   records: VinylRecord[];
@@ -188,6 +189,7 @@ export async function fetchPublicCollection(slug: string): Promise<PublicCollect
     return null;
   }
   const result: PublicCollection = {
+    ownerId: data.user_id,
     collectionName: data.collection_name,
     profileImageUrl: data.profile_image_url,
     records: data.records ?? [],
@@ -201,6 +203,42 @@ export async function fetchTracklist(recordId: string): Promise<Track[]> {
   const { data, error } = await db().from('records').select('tracklist').eq('id', recordId).maybeSingle();
   if (error) throw error;
   return (data?.tracklist as Track[] | null) ?? [];
+}
+
+// ── Explore: activity feed and "who has it" ─────────────────────────────────
+
+export interface ActivityItem {
+  record_id: string;
+  user_id: string;
+  artist: string;
+  album: string;
+  album_art_url: string | null;
+  is_wishlist: boolean;
+  created_at: string;
+  collection_name: string;
+  slug: string | null;
+  profile_image_url: string | null;
+}
+
+/** Newest albums from shared collections plus your own (RPC recent_activity). */
+export async function fetchRecentActivity(max = 40): Promise<ActivityItem[]> {
+  const { data, error } = await db().rpc('recent_activity', { max_rows: max });
+  if (error) throw error;
+  return (data ?? []) as ActivityItem[];
+}
+
+export interface WhoHas {
+  user_id: string;
+  collection_name: string;
+  slug: string | null;
+  is_wishlist: boolean;
+}
+
+/** Other collections (shared, or yours) with the same album, owned or wished for. */
+export async function fetchWhoHas(artist: string, album: string, excludeUserId: string): Promise<WhoHas[]> {
+  const { data, error } = await db().rpc('who_has', { p_artist: artist, p_album: album, p_exclude_user: excludeUserId });
+  if (error) throw error;
+  return (data ?? []) as WhoHas[];
 }
 
 export interface SharedCollection {
