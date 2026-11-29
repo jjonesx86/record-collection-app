@@ -241,11 +241,10 @@ supabase/
   sheet and on the album page, in this order: **Easy Street** (Easy Street
   Records, the family's favourite store, first by the owner's choice: its
   site search `easystreetonline.com/Search?terms=<artist album>`; the cloud
-  environment can't reach that host, so it's untested from here), **Amazon** (CDs & Vinyl search
-  + "vinyl"), **Walmart** (search + "vinyl"; owner's pick — they used to work
-  there), **Discogs** (marketplace for the exact pressing,
+  environment can't reach that host, so it's untested from here), **Amazon**
+  (CDs & Vinyl search + "vinyl"), **Discogs** (marketplace for the exact pressing,
   `/sell/release/<discogs_id>`, else a vinyl search). Plain links: no APIs,
-  **no affiliate tags** (owner's choice). Exact Amazon product links would
+  **no affiliate tags** (owner's choice). Walmart was removed (owner's choice). Exact Amazon product links would
   need Amazon's product API (Associates account with sales) — not used.
 
 ## Fill in missing details (background job)

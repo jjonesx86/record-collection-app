@@ -10,7 +10,7 @@ import type { VinylRecord } from '../types';
 const webLink = (url: string) =>
   ({ href: url, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }) as object;
 
-/** Compact "Where to buy" row for a wish-list album: Easy Street, Amazon, Walmart, Discogs. */
+/** Compact "Where to buy" row for a wish-list album: Easy Street, Amazon, Discogs. */
 export function BuyLinks({ record, theme = 'dark' }: {
   record: Pick<VinylRecord, 'artist' | 'album' | 'discogs_id'>;
   theme?: 'dark' | 'light';
