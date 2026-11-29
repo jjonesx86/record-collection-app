@@ -71,7 +71,7 @@ app/
   (tabs)/account.tsx    profile, email/password change, sign out
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
   social.tsx            Explore: directory of SHARED collections; a card opens /c?u=<slug>
-  upload.tsx            CSV import, profile image
+  upload.tsx            Settings: profile, sharing, CSV export (backup) + import, album art, account
   c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out).
                         Cover mosaic header, Wish List first (gift prompt), then the
                         collection with search/sort/filters; tap an album → detail sheet
@@ -85,6 +85,7 @@ src/
   services/images.ts    thumbUrl(): our stored thumbnail for a storage image (free)
   services/albumLookup.ts  search/barcode/art/tracklist: Discogs first, MusicBrainz fallback
   services/discogs.ts, musicbrainz.ts, csvImport.ts, fileSystem(.web).ts
+  services/csvExport.ts  Export to CSV (backup); csvImport reads its columns back (round trip)
   hooks/                useCollection, useDiscogs, useSearch, useCamera(.web)
   store/                zustand store, selectors, storage(.web)
   components/           RecordCard, SearchBar, AlbumArtImage(.web), DiscogsResultsPicker,
@@ -219,6 +220,19 @@ the ones that matter.
   is bigger than the thumbnail.
 - The Discogs token ships in the web bundle and is in `.env.example` in this
   public repo — treat it as public; rotate it if abused.
+
+## CSV export / import (backups)
+
+- Settings → Collection Data → **Export to CSV (backup)** downloads
+  `vinyly-<collection>-<date>.csv` with columns Artist, Album, Genre, Year,
+  Label, Wish List (Yes/blank), Discogs ID, Cover URL, Added, fetched fresh
+  from the database (`src/services/csvExport.ts`, browser download in
+  `download.web.ts`). UTF-8 with a byte-order mark so Excel shows accents.
+- **Import** reads those columns back (case-insensitive headers; only Artist
+  and Album required, so plain Google Sheets exports still work) and skips
+  albums already present (artist + album + collection/wish list). So
+  re-importing a backup only adds what's missing. Tracklists aren't exported;
+  the background job refills them.
 
 ## Where to buy (wish lists)
 

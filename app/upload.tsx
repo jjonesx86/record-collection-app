@@ -46,6 +46,8 @@ import {
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { notify } from '../src/services/notify';
+import { buildCollectionCsv, exportFileName } from '../src/services/csvExport';
+import { downloadTextFile } from '../src/services/download';
 import { colors, column, radius, type, webHover, SAFE_NONE } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
 
@@ -396,17 +398,43 @@ export default function SettingsScreen() {
     }
   };
 
+  // ── CSV export (backup) ──────────────────────────────────────────
+  const [exportStatus, setExportStatus] = useState<{ text: string; isError: boolean } | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
+    setExporting(true);
+    setExportStatus(null);
+    try {
+      // Fresh from the database, so the backup is complete and current.
+      const all = await fetchAllRecords();
+      if (!all.length) {
+        setExportStatus({ text: 'Nothing to export yet.', isError: true });
+        return;
+      }
+      const name = exportFileName(collectionName);
+      downloadTextFile(name, buildCollectionCsv(all));
+      const wish = all.filter((r) => r.is_wishlist).length;
+      setExportStatus({
+        text: `Saved ${name}: ${all.length - wish} albums and ${wish} wish-list albums.`,
+        isError: false,
+      });
+    } catch (e) {
+      setExportStatus({ text: e instanceof Error ? e.message : 'Export failed.', isError: true });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const runImport = async () => {
     if (!preview) return;
     setImportState('importing');
     try {
-      // Filter out records that already exist in the collection (by artist + album)
-      const existing = new Set(
-        records.map((r) => `${r.artist.toLowerCase().trim()}|${r.album.toLowerCase().trim()}`)
-      );
-      const newRecords = preview.records.filter(
-        (r) => !existing.has(`${r.artist.toLowerCase().trim()}|${r.album.toLowerCase().trim()}`)
-      );
+      // Skip albums you already have (artist + album, collection and wish list
+      // kept apart), so re-importing a backup only adds what's missing.
+      const key = (r: { artist: string; album: string; is_wishlist?: boolean }) =>
+        `${r.artist.toLowerCase().trim()}|${r.album.toLowerCase().trim()}|${r.is_wishlist ? 'w' : 'c'}`;
+      const existing = new Set(records.map(key));
+      const newRecords = preview.records.filter((r) => !existing.has(key(r)));
       const skipped = preview.records.length - newRecords.length;
       setSkippedCount(skipped);
 
@@ -685,15 +713,30 @@ export default function SettingsScreen() {
         {/* ── Collection Data section ── */}
         <Text style={styles.sectionLabel}>COLLECTION DATA</Text>
         <View style={styles.section}>
+          <TouchableOpacity
+            style={[styles.sectionRow, exporting && styles.rowDisabled]}
+            onPress={handleExport}
+            disabled={exporting}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="download-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+            <Text style={styles.sectionRowText}>{exporting ? 'Preparing…' : 'Export to CSV (backup)'}</Text>
+          </TouchableOpacity>
+          <View style={styles.sectionDivider} />
           <TouchableOpacity style={styles.sectionRow} onPress={pickFile} activeOpacity={0.7}>
             <Ionicons name="document-text-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Import from CSV</Text>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
+        {exportStatus ? (
+          <Text style={[styles.sectionFooter, exportStatus.isError && styles.shareError]}>{exportStatus.text}</Text>
+        ) : null}
         <Text style={styles.sectionFooter}>
-          Export from Google Sheets as CSV (File → Download → CSV).{'\n'}
-          Expected columns: <Text style={styles.mono}>Artist, Album, Genre</Text>
+          Export saves every album and wish-list album (with year, label, Discogs link and cover) as a
+          spreadsheet you can open in Excel, Numbers or Google Sheets, and import again later.{'\n'}
+          Import needs at least <Text style={styles.mono}>Artist, Album</Text> columns; it also reads
+          the export's other columns and skips albums you already have.
         </Text>
 
         {/* ── Album art section ── */}

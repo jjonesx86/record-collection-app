@@ -1,14 +1,17 @@
 import Papa from 'papaparse';
 import { VinylRecord } from '../types';
 
-interface CsvRow {
-  Artist?: string;
-  artist?: string;
-  Album?: string;
-  album?: string;
-  Genre?: string;
-  genre?: string;
+type CsvRow = Record<string, string | undefined>;
+
+/** Value of the first matching column, case-insensitive ("Wish List", "wishlist"…). */
+function col(row: CsvRow, ...names: string[]): string {
+  const wanted = names.map((n) => n.toLowerCase().replace(/[^a-z]/g, ''));
+  for (const key of Object.keys(row)) {
+    if (wanted.includes(key.toLowerCase().replace(/[^a-z]/g, ''))) return (row[key] ?? '').trim();
+  }
+  return '';
 }
+const yes = (v: string) => /^(y|yes|true|1|x|✓)$/i.test(v);
 
 export interface ImportPreview {
   records: Omit<VinylRecord, 'id' | 'created_at' | 'updated_at'>[];
@@ -33,15 +36,24 @@ export function parseCsv(csvText: string): ImportPreview {
 
   let skippedRows = 0;
   for (const row of result.data) {
-    const artist = (row.Artist ?? row.artist ?? '').trim();
-    const album = (row.Album ?? row.album ?? '').trim();
+    const artist = col(row, 'Artist');
+    const album = col(row, 'Album');
 
     if (!artist || !album) { skippedRows++; continue; }
 
+    // Optional columns, as written by Export to CSV (a full round trip).
+    const year = parseInt(col(row, 'Year'), 10);
+    const cover = col(row, 'Cover URL', 'Album Art URL');
+    const discogs = col(row, 'Discogs ID');
     records.push({
       artist,
       album,
-      genre: (row.Genre ?? row.genre ?? '').trim() || undefined,
+      genre: col(row, 'Genre') || undefined,
+      year: year > 1800 && year < 2200 ? year : undefined,
+      label: col(row, 'Label') || undefined,
+      is_wishlist: yes(col(row, 'Wish List', 'Wishlist')),
+      discogs_id: /^\d+$/.test(discogs) ? discogs : undefined,
+      album_art_url: cover.startsWith('https://') ? cover : undefined,
     });
   }
 
