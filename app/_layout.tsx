@@ -130,8 +130,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="c" options={{ headerShown: false }} />
         <Stack.Screen name="stats" options={{ title: 'Collection Stats', ...backTo('/home') }} />
-        <Stack.Screen name="review" options={{ title: 'Review Suggestions', ...backTo('/upload') }} />
-        <Stack.Screen name="group" options={{ title: 'Group', ...backTo('/upload') }} />
+        <Stack.Screen name="review" options={{ title: 'Review Suggestions', ...backTo('/account') }} />
+        <Stack.Screen name="group" options={{ title: 'Group', ...backTo('/account') }} />
         <Stack.Screen name="join" options={{ title: 'Group invite', ...backTo('/') }} />
         <Stack.Screen name="collection/[id]" options={{ title: '' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy', ...backTo('/') }} />

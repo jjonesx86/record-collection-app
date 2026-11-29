@@ -36,10 +36,12 @@ collections of the people in their **group** (family and friends).
   these (and the public-page helpers) as "definer functions callable by
   anon/authenticated" — intended.
 - **Sign-up (step 2, Nov 29):** after creating an account you land on the
-  invite you came from (`afterSignUpPath`), else the welcome step
-  `/group?welcome=1` (create a group / join with a code / "Skip for now").
+  invite you came from, else your (empty) **Collection** to start adding
+  records (`afterSignUpPath` = `afterSignInPath`). Owner's choice: groups and
+  invites come later (Explore's "not in a group yet" prompt, Settings →
+  Group). The old welcome step (`/group?welcome=1`) was removed.
   Email confirmation is on: the sign-up page shows "Check your email" and
-  the email's link signs them in at `afterSignUpPath()` (welcome step or the
+  the email's link signs them in at `afterSignUpPath()` (Collection or the
   invite). Profiles are created by the DB
   trigger `on_auth_user_created` → `handle_new_user()`.
 - **Delete my account** (Settings → Danger Zone; confirm + type DELETE): edge
@@ -58,7 +60,8 @@ collections of the people in their **group** (family and friends).
   in the user metadata (confirmation email + `emailRedirectTo` as before).
   The Auth hook **Before User Created** → Postgres function
   `hook_require_signup_ticket` refuses any new user without a valid ticket,
-  so the captcha can't be skipped by calling Supabase directly. With the hook
+  so the captcha can't be skipped by calling Supabase directly (all live since
+  Nov 29, 2026: direct /auth/v1/signup → 403, e2e 31/31 on vinyly.ai). With the hook
   on, the dashboard's "Add user"/"Invite user" are refused too (switch it off
   briefly). Test accounts are made by SQL and don't go through it. Password
   reset is protected by Supabase's email rate limits (a captcha there could
@@ -77,8 +80,8 @@ collections of the people in their **group** (family and friends).
   reset email arrives. **"Confirm email" is ON** (Supabase → Authentication
   → Sign In / Providers → Email; check with `GET /auth/v1/settings` →
   `mailer_autoconfirm: false`); the owner tested the whole sign-up →
-  branded email → welcome step flow on Nov 29. The confirmation link signs them in at `afterSignUpPath()` (the
-  invite they came from, or the welcome step) via `emailRedirectTo`.
+  branded email → sign-in flow on Nov 29. The confirmation link signs them in at `afterSignUpPath()` (the
+  invite they came from, or the Collection) via `emailRedirectTo`.
   Branded templates (confirm signup, reset password, change email) are in
   `supabase/email-templates/` — pasted into Supabase → Authentication →
   Emails → Templates by the owner (no API access to auth settings here).
@@ -160,14 +163,17 @@ app/
   index.tsx             entry; routes to /home or /auth/login
   auth/login.tsx, auth/signup.tsx
   (tabs)/home.tsx       the user's collection
-  (tabs)/explore.tsx    Explore tab (re-exports social.tsx)
+  (tabs)/explore.tsx    Explore: your group's collections; a card opens /c?id=<user id>
   (tabs)/add/           index, manual, scan (store mode: scan → ScanResultCard)
-  (tabs)/account.tsx    profile, email/password change, sign out
+  (tabs)/account.tsx    Settings (/account): profile, group, public link, CSV export + import,
+                        album details, account, Danger Zone
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
-  social.tsx            Explore: your group's collections; a card opens /c?id=<user id>
   group.tsx             Settings → Group: members, invite link/QR, owner tools, leave
   join.tsx              invite link /join?code= (works signed out)
-  upload.tsx            Settings: profile, sharing, CSV export (backup) + import, album art, account
+  upload.tsx, social.tsx  old addresses: redirect to /account and /explore. Tab
+                        screens must live in (tabs)/ — a screen file outside it is
+                        also its own tab-less page (Group's back once landed on
+                        a bare /upload titled "upload")
   c.tsx                 read-only collection: /c?u=<slug> (public link, signed out OK)
                         or /c?id=<user id> (someone in your group).
                         Cover mosaic header, Wish List first (gift prompt), then the
@@ -447,7 +453,7 @@ supabase/
   Stack pages use `...backTo('<fallback>')` (`src/components/HeaderBack.tsx`)
   so the back chevron is there even after a reload, when the stack has no
   history (the built-in one vanished). It goes back within its own stack,
-  else to the fallback (Stats → /home, Review → /upload,
+  else to the fallback (Stats → /home, Review and Group → /account (the Settings tab),
   Scan/Manual → /add, Privacy/Terms → /). Add it to any new stack page.
   **`?from=/path`**: a screen opened from another tab returns there (the Shop
   tab's scan button opens `/add/scan?from=/shopping`; the scanner passes
