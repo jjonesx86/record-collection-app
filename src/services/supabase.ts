@@ -804,3 +804,84 @@ export async function upsertRecords(records: Omit<VinylRecord, 'id' | 'created_a
 
   return totalInserted;
 }
+
+// ── Admin tools (site owner only) ────────────────────────────────────────────
+// The database decides who's an admin (table app_admins) and requires an
+// authenticator-app code entered within the last hour (supabase/schema.sql, "Admin tools").
+// Signing in with just the password never gives admin access.
+
+export type AdminStatus = { admin: boolean; unlocked_until?: string | null };
+
+export class AdminLockedError extends Error {
+  constructor() { super('Enter the code from your authenticator app.'); this.name = 'AdminLockedError'; }
+}
+
+/** Is this account an admin, and is the admin area unlocked right now? */
+export async function fetchAdminStatus(): Promise<AdminStatus> {
+  const { data, error } = await db().rpc('admin_status');
+  if (error) throw error;
+  return (data ?? { admin: false }) as AdminStatus;
+}
+
+/** Call an admin_* database function. Throws AdminLockedError when the code has expired. */
+export async function adminRpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await db().rpc(fn, args);
+  if (error) {
+    if (/admin-locked/.test(error.message ?? '')) throw new AdminLockedError();
+    throw error;
+  }
+  return data as T;
+}
+
+export type AdminAction =
+  | 'delete_user' | 'block' | 'unblock' | 'confirm_email'
+  | 'resend_confirmation' | 'send_password_reset' | 'change_email';
+
+/** Account-level actions (edge function `admin`). */
+export async function adminAccountAction(action: AdminAction, userId: string, email?: string): Promise<void> {
+  const { error } = await db().functions.invoke('admin', { method: 'POST', body: { action, user_id: userId, email } });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    const msg: string = body?.error ?? error.message ?? 'That didn’t work.';
+    if (/admin-locked/.test(msg)) throw new AdminLockedError();
+    throw new Error(msg);
+  }
+}
+
+/** The verified authenticator for this account, if any. */
+export async function fetchTotpFactor(): Promise<{ id: string } | null> {
+  const { data, error } = await db().auth.mfa.listFactors();
+  if (error) throw error;
+  const f = (data?.totp ?? [])[0];
+  return f ? { id: f.id } : null;
+}
+
+/**
+ * Start setting up an authenticator app. Removes half-finished attempts
+ * first (an unconfirmed one blocks a new one with the same name).
+ */
+export async function enrollTotp(): Promise<{ id: string; qrCode: string; secret: string; uri: string }> {
+  const { data: list } = await db().auth.mfa.listFactors();
+  for (const f of (list?.all ?? []) as { id: string; status: string; factor_type: string }[]) {
+    if (f.factor_type === 'totp' && f.status !== 'verified') await db().auth.mfa.unenroll({ factorId: f.id });
+  }
+  const { data, error } = await db().auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Vinyly admin' });
+  if (error) throw error;
+  // Supabase gives raw SVG markup (supabase-js may prefix "data:image/svg+xml;utf-8,"):
+  // encode it so an <Image> can show it.
+  const raw: string = data.totp.qr_code ?? '';
+  const svg = raw.slice(Math.max(0, raw.indexOf('<svg')));
+  const qrCode = svg.startsWith('<svg') ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : raw;
+  return { id: data.id, qrCode, secret: data.totp.secret, uri: data.totp.uri };
+}
+
+/** Check a 6-digit code; on success this session is unlocked for admin for an hour. */
+export async function verifyTotp(factorId: string, code: string): Promise<void> {
+  const { error } = await db().auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, '') });
+  if (error) {
+    if (/ip address/i.test(error.message ?? '')) {
+      throw new Error('Your connection changed while checking the code. Please try again.');
+    }
+    throw new Error(/invalid|expired/i.test(error.message ?? '') ? 'That code didn’t work. Check your app and try the newest code.' : error.message);
+  }
+}

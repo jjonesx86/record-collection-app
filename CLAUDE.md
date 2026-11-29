@@ -94,6 +94,49 @@ collections of the people in their **group** (family and friends).
 - Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
   in localStorage).
 
+## Admin tools (Dec 2026)
+
+- **Settings → Admin tools** (`/admin`, shown only to admins) for the site
+  owner: **Overview** (accounts, sign-ups per week, unconfirmed/blocked,
+  groups, albums; a gold warning for accounts that never confirmed their
+  email after 2 days = likely spam), **Users** (search + filters → `/admin/user?id=`),
+  **Groups** (→ `/admin/group?id=`), **Jobs** (background job backlog and
+  failures, last pg_cron runs, "Retry everything that gave up") and **Log**.
+  User page: confirm email / resend confirmation / password reset email /
+  block–unblock / change email, collection name, public link, move to or
+  remove from a group, create a group for them, view and delete albums,
+  delete the account. Group page: rename, invite link (copy/reset), make
+  owner, remove/add members, delete. **No logging in as someone else**
+  (owner's choice).
+- **Who:** table `app_admins` (only the owner's account, Meg and Jeff's
+  Collection; add/remove rows by SQL). **How:** every `admin_*` database
+  function calls `require_admin()`: in `app_admins` AND the session entered
+  an **authenticator-app code (TOTP, Supabase MFA) within the last hour**
+  (`aal2` + the `totp` entry in the JWT's `amr`). Owner's choice: the shared
+  family login (Meg and Jeff use one account) signs in with just the
+  password as always — only the admin page asks for the code, so only the
+  phone with the authenticator gets in. App-code MFA is free; SMS MFA is a
+  paid add-on (not used). `AdminGate` (`src/components/admin/`) shows
+  set-up (QR + key) or the code box, and relocks when the hour is up.
+- Account-level actions (delete, block, emails, change email) go through
+  edge function **`admin`** (verify_jwt on): it calls `admin_whoami` with
+  the caller's own token first, refuses to delete/block admins, and uses the
+  same `_shared/accounts.ts` clean-up as self-service delete-account. Every
+  change is written to `admin_log` (no table access for users; read via
+  `admin_log_list`). Data functions and grants are in `schema.sql` →
+  "Admin tools".
+- **Lost phone:** there are no backup codes. Reset the owner's authenticator
+  with `delete from auth.mfa_factors where user_id in (select user_id from public.app_admins);`
+  then set it up again from the Admin page.
+- **Testing:** the test accounts are never admins (owner's promise: tests
+  don't get admin powers). DB functions were checked in SQL with simulated
+  JWT claims (`set_config('request.jwt.claims', …, true)`); the UI with
+  Playwright routes stubbing `rest/v1/rpc/admin_*`. Real TOTP verify fails
+  from the cloud environment with `mfa_ip_address_mismatch` (the proxy
+  changes egress IP between the challenge and verify requests); over one
+  connection (Python `http.client` tunnel) it works. Remove any test
+  factors afterwards (`auth/v1/factors/<id>` DELETE).
+
 ## Direction (decided Nov 2026)
 
 **Web only.** The app is built with Expo / React Native Web, but there is no
@@ -108,7 +151,7 @@ guards — pages are pre-rendered without a window.
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `cache-cover`,
-  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account` and `sign-up`, and pg_cron jobs
+  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account`, `sign-up` and `admin`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
   and calls its function only when there's work: `... where exists (...)`
   in the cron command; mirror any change to a function's selection there),
@@ -180,6 +223,7 @@ app/
                         collection with search/sort/filters; tap an album → detail sheet
   (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins
   stats.tsx             collection stats, linked from the Collection header
+  admin/                admin tools (index, user, group): site owner only, 2FA code
   review.tsx            review suggested album details (Settings → Album Details)
   privacy.tsx, terms.tsx
 src/
@@ -205,6 +249,8 @@ supabase/
   functions/make-thumbs/ background job: stores a small JPEG next to every stored image (pg_cron)
   functions/delete-account/ Settings → Delete My Account (files, group, auth user)
   functions/sign-up/    sign-up with the Turnstile check (Supabase's captcha is off)
+  functions/admin/      admin tools' account actions (delete, block, emails)
+  functions/_shared/accounts.ts  account deletion shared by delete-account + admin
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```

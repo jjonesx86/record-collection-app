@@ -930,3 +930,361 @@ begin
 end $$;
 revoke execute on function public.hook_require_signup_ticket(jsonb) from public, anon, authenticated;
 grant execute on function public.hook_require_signup_ticket(jsonb) to supabase_auth_admin;
+
+-- ── Admin tools (Dec 2026) ────────────────────────────────────────────────
+-- Applied live with the Supabase connector (Dec 2026); safe to re-run.
+--
+-- Who: public.app_admins (the owner's account only; add or remove rows by
+-- SQL). How: every admin_* function calls require_admin(), which needs
+--   1. the signed-in user to be in app_admins, AND
+--   2. a session that entered an authenticator-app code (TOTP, aal2) within
+--      the last hour (the "totp" entry in the JWT's amr claim).
+-- Signing in with just the password (the shared family login) gives no admin
+-- access. Every change is written to public.admin_log.
+-- Account-level actions (delete user, block, emails) are in edge function
+-- `admin`, which calls admin_whoami() with the caller's token first.
+
+create table if not exists public.app_admins (
+  user_id uuid primary key references auth.users on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.app_admins enable row level security;
+revoke all on public.app_admins from anon, authenticated, public;
+
+create table if not exists public.admin_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  admin_id uuid,
+  action text not null,
+  target_user uuid,
+  target_group uuid,
+  details jsonb not null default '{}'::jsonb
+);
+alter table public.admin_log enable row level security;
+revoke all on public.admin_log from anon, authenticated, public;
+create index if not exists admin_log_at on public.admin_log (at desc);
+
+-- When this session's admin unlock ends (null = no code entered).
+create or replace function public.admin_unlocked_until()
+returns timestamptz language sql stable security definer set search_path = '' as $$
+  select to_timestamp(max((e->>'timestamp')::bigint)) + interval '1 hour'
+  from jsonb_array_elements(coalesce(auth.jwt()->'amr', '[]'::jsonb)) e
+  where e->>'method' = 'totp' and auth.jwt()->>'aal' = 'aal2';
+$$;
+
+create or replace function public.require_admin()
+returns uuid language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := auth.uid(); until timestamptz;
+begin
+  if me is null or not exists (select 1 from public.app_admins where user_id = me) then
+    raise exception 'Admins only.' using errcode = '42501';
+  end if;
+  until := public.admin_unlocked_until();
+  if until is null or until < now() then
+    raise exception 'admin-locked: enter the code from your authenticator app.' using errcode = '42501';
+  end if;
+  return me;
+end $$;
+
+-- For the app: show the Admin row? unlocked until when?
+create or replace function public.admin_status()
+returns json language sql stable security definer set search_path = '' as $$
+  select case
+    when exists (select 1 from public.app_admins where user_id = auth.uid())
+      then json_build_object('admin', true, 'unlocked_until',
+        (select u from (select public.admin_unlocked_until() u) x where u > now()))
+    else json_build_object('admin', false)
+  end;
+$$;
+
+create or replace function public.admin_whoami()
+returns uuid language sql stable security definer set search_path = '' as $$
+  select public.require_admin();
+$$;
+
+create or replace function public.admin_note(p_action text, p_user uuid, p_group uuid, p_details jsonb)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.admin_log (admin_id, action, target_user, target_group, details)
+  values (auth.uid(), p_action, p_user, p_group, coalesce(p_details, '{}'::jsonb));
+$$;
+
+-- ── Read ────────────────────────────────────────────────────────────────
+create or replace function public.admin_overview()
+returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return json_build_object(
+    'users', (select count(*) from auth.users),
+    'confirmed', (select count(*) from auth.users where email_confirmed_at is not null),
+    'unconfirmed', (select count(*) from auth.users where email_confirmed_at is null),
+    'unconfirmed_old', (select count(*) from auth.users where email_confirmed_at is null and created_at < now() - interval '2 days'),
+    'blocked', (select count(*) from auth.users where banned_until > now()),
+    'signups_7d', (select count(*) from auth.users where created_at > now() - interval '7 days'),
+    'signups_30d', (select count(*) from auth.users where created_at > now() - interval '30 days'),
+    'active_7d', (select count(*) from auth.users where last_sign_in_at > now() - interval '7 days'),
+    'groups', (select count(*) from public.groups),
+    'no_group', (select count(*) from auth.users u where not exists (select 1 from public.group_members m where m.user_id = u.id)),
+    'albums', (select count(*) from public.records where not is_wishlist),
+    'wishlist', (select count(*) from public.records where is_wishlist),
+    'public_links', (select count(*) from public.user_profiles where url_slug is not null),
+    'signups_by_week', (
+      select coalesce(json_agg(json_build_object('week', w, 'n', n) order by w), '[]'::json) from (
+        select gs::date w, (select count(*) from auth.users u where u.created_at >= gs and u.created_at < gs + interval '7 days') n
+        from generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()), interval '1 week') gs
+      ) x)
+  );
+end $$;
+
+create or replace function public.admin_users(p_search text default null)
+returns json language plpgsql stable security definer set search_path = '' as $$
+declare q text := nullif(btrim(coalesce(p_search, '')), '');
+begin
+  perform public.require_admin();
+  return (
+    select coalesce(json_agg(row_to_json(x) order by x.created_at desc), '[]'::json) from (
+      select u.id, u.email, u.created_at, u.last_sign_in_at, u.email_confirmed_at, u.banned_until,
+             p.collection_name, p.url_slug, g.id as group_id, g.name as group_name,
+             (g.owner_id = u.id) as group_owner,
+             (select count(*) from public.records r where r.user_id = u.id and not r.is_wishlist) as albums,
+             (select count(*) from public.records r where r.user_id = u.id and r.is_wishlist) as wishlist,
+             exists (select 1 from public.app_admins a where a.user_id = u.id) as is_admin
+      from auth.users u
+      left join public.user_profiles p on p.user_id = u.id
+      left join public.group_members m on m.user_id = u.id
+      left join public.groups g on g.id = m.group_id
+      where q is null or u.email ilike '%' || q || '%' or p.collection_name ilike '%' || q || '%'
+         or g.name ilike '%' || q || '%'
+      limit 1000
+    ) x);
+end $$;
+
+create or replace function public.admin_user(p_user uuid)
+returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return json_build_object(
+    'user', (
+      select row_to_json(x) from (
+        select u.id, u.email, u.created_at, u.last_sign_in_at, u.email_confirmed_at, u.banned_until,
+               p.collection_name, p.url_slug, p.profile_image_url, g.id as group_id, g.name as group_name,
+               (g.owner_id = u.id) as group_owner,
+               exists (select 1 from public.app_admins a where a.user_id = u.id) as is_admin
+        from auth.users u
+        left join public.user_profiles p on p.user_id = u.id
+        left join public.group_members m on m.user_id = u.id
+        left join public.groups g on g.id = m.group_id
+        where u.id = p_user) x),
+    'records', (
+      select coalesce(json_agg(json_build_object('id', r.id, 'artist', r.artist, 'album', r.album, 'year', r.year,
+        'label', r.label, 'genre', r.genre, 'is_wishlist', r.is_wishlist, 'album_art_url', r.album_art_url,
+        'created_at', r.created_at) order by r.is_wishlist desc, lower(r.artist), lower(r.album)), '[]'::json)
+      from public.records r where r.user_id = p_user),
+    'log', (
+      select coalesce(json_agg(json_build_object('at', l.at, 'action', l.action, 'details', l.details) order by l.at desc), '[]'::json)
+      from (select * from public.admin_log where target_user = p_user order by at desc limit 20) l)
+  );
+end $$;
+
+create or replace function public.admin_groups()
+returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return (
+    select coalesce(json_agg(json_build_object(
+      'id', g.id, 'name', g.name, 'owner_id', g.owner_id, 'invite_code', g.invite_code, 'created_at', g.created_at,
+      'members', (
+        select coalesce(json_agg(json_build_object('user_id', m.user_id, 'email', u.email,
+          'collection_name', p.collection_name, 'joined_at', m.joined_at) order by m.joined_at), '[]'::json)
+        from public.group_members m join auth.users u on u.id = m.user_id
+        left join public.user_profiles p on p.user_id = m.user_id where m.group_id = g.id)
+    ) order by lower(g.name)), '[]'::json)
+    from public.groups g);
+end $$;
+
+create or replace function public.admin_jobs()
+returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return json_build_object(
+    'covers_pending', (select count(*) from public.records where album_art_url like 'https://%'
+                         and album_art_url not like '%/storage/v1/object/public/album-covers/%'),
+    'cover_failures', (select count(*) from public.cover_sync_failures where tries >= 3),
+    'enrichment', (select coalesce(json_object_agg(status, n), '{}'::json)
+                   from (select status, count(*) n from public.record_enrichment group by status) s),
+    'tracklists_pending', (select count(*) from public.records where tracklist is null and coalesce(tracklist_tries, 0) < 3),
+    'tracklists_given_up', (select count(*) from public.records where tracklist is null and coalesce(tracklist_tries, 0) >= 3),
+    'thumbs_todo', (select count(*) from public.thumbs_todo(100000)),
+    'thumb_failures', (select count(*) from public.thumb_failures where tries >= 3),
+    'runs', (
+      select coalesce(json_agg(json_build_object('job', j.jobname, 'schedule', j.schedule, 'active', j.active,
+        'last_status', d.status, 'last_start', d.start_time, 'last_message', left(d.return_message, 200),
+        'failed_24h', (select count(*) from cron.job_run_details f where f.jobid = j.jobid and f.status = 'failed'
+                         and f.start_time > now() - interval '24 hours')) order by j.jobname), '[]'::json)
+      from cron.job j
+      left join lateral (select * from cron.job_run_details d where d.jobid = j.jobid order by d.start_time desc limit 1) d on true)
+  );
+end $$;
+
+create or replace function public.admin_log_list(p_limit int default 200)
+returns json language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  return (
+    select coalesce(json_agg(json_build_object('id', l.id, 'at', l.at, 'action', l.action, 'details', l.details,
+      'admin_email', a.email, 'target_user', l.target_user, 'target_email', t.email,
+      'target_group', l.target_group, 'group_name', g.name) order by l.at desc), '[]'::json)
+    from (select * from public.admin_log order by at desc limit greatest(1, least(p_limit, 1000))) l
+    left join auth.users a on a.id = l.admin_id
+    left join auth.users t on t.id = l.target_user
+    left join public.groups g on g.id = l.target_group);
+end $$;
+
+-- ── Change ──────────────────────────────────────────────────────────────
+create or replace function public.admin_set_collection_name(p_user uuid, p_name text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare old text;
+begin
+  perform public.require_admin();
+  if nullif(btrim(coalesce(p_name, '')), '') is null then raise exception 'Enter a name.'; end if;
+  select collection_name into old from public.user_profiles where user_id = p_user;
+  update public.user_profiles set collection_name = btrim(p_name), updated_at = now() where user_id = p_user;
+  perform public.admin_note('rename collection', p_user, null, json_build_object('from', old, 'to', btrim(p_name))::jsonb);
+end $$;
+
+-- p_slug null/empty = turn the public link off.
+create or replace function public.admin_set_public_link(p_user uuid, p_slug text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare old text; s text := nullif(lower(btrim(coalesce(p_slug, ''))), '');
+begin
+  perform public.require_admin();
+  if s is not null and s !~ '^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])?$' then
+    raise exception 'Link names use 3–40 letters, numbers or dashes (not at the ends).';
+  end if;
+  select url_slug into old from public.user_profiles where user_id = p_user;
+  begin
+    update public.user_profiles set url_slug = s, updated_at = now() where user_id = p_user;
+  exception when unique_violation then raise exception 'That link name is taken.';
+  end;
+  perform public.admin_note(case when s is null then 'public link off' else 'set public link' end,
+    p_user, null, json_build_object('from', old, 'to', s)::jsonb);
+end $$;
+
+-- Move someone to another group (p_group null = just remove them from theirs).
+create or replace function public.admin_set_user_group(p_user uuid, p_group uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare old uuid; oldname text; newname text;
+begin
+  perform public.require_admin();
+  select m.group_id, g.name into old, oldname from public.group_members m join public.groups g on g.id = m.group_id where m.user_id = p_user;
+  if p_group is not null then
+    select name into newname from public.groups where id = p_group;
+    if newname is null then raise exception 'That group no longer exists.'; end if;
+    if old = p_group then return; end if;
+  end if;
+  perform public.leave_group_for(p_user);
+  if p_group is not null then
+    insert into public.group_members (group_id, user_id) values (p_group, p_user);
+  end if;
+  perform public.admin_note(case when p_group is null then 'remove from group' else 'move to group' end,
+    p_user, coalesce(p_group, old), json_build_object('from', oldname, 'to', newname)::jsonb);
+end $$;
+
+create or replace function public.admin_create_group(p_name text, p_owner uuid)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare gid uuid;
+begin
+  perform public.require_admin();
+  if nullif(btrim(coalesce(p_name, '')), '') is null then raise exception 'Enter a group name.'; end if;
+  perform public.leave_group_for(p_owner);
+  insert into public.groups (name, owner_id) values (btrim(p_name), p_owner) returning id into gid;
+  insert into public.group_members (group_id, user_id) values (gid, p_owner);
+  perform public.admin_note('create group', p_owner, gid, json_build_object('name', btrim(p_name))::jsonb);
+  return gid;
+end $$;
+
+create or replace function public.admin_rename_group(p_group uuid, p_name text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare old text;
+begin
+  perform public.require_admin();
+  if nullif(btrim(coalesce(p_name, '')), '') is null then raise exception 'Enter a group name.'; end if;
+  select name into old from public.groups where id = p_group;
+  update public.groups set name = btrim(p_name) where id = p_group;
+  perform public.admin_note('rename group', null, p_group, json_build_object('from', old, 'to', btrim(p_name))::jsonb);
+end $$;
+
+create or replace function public.admin_set_group_owner(p_group uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  if not exists (select 1 from public.group_members where group_id = p_group and user_id = p_user) then
+    raise exception 'That person isn''t in the group.';
+  end if;
+  update public.groups set owner_id = p_user where id = p_group;
+  perform public.admin_note('change group owner', p_user, p_group, '{}'::jsonb);
+end $$;
+
+create or replace function public.admin_reset_group_invite(p_group uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_admin();
+  update public.groups set invite_code = public.new_invite_code() where id = p_group;
+  perform public.admin_note('reset invite link', null, p_group, '{}'::jsonb);
+end $$;
+
+-- Members stay; they just aren't in a group any more. Nobody's records change.
+create or replace function public.admin_delete_group(p_group uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare n text; members int;
+begin
+  perform public.require_admin();
+  select name into n from public.groups where id = p_group;
+  select count(*) into members from public.group_members where group_id = p_group;
+  delete from public.groups where id = p_group;
+  perform public.admin_note('delete group', null, null, json_build_object('name', n, 'members', members)::jsonb);
+end $$;
+
+create or replace function public.admin_delete_record(p_record uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r record;
+begin
+  perform public.require_admin();
+  select user_id, artist, album, is_wishlist into r from public.records where id = p_record;
+  if r.user_id is null then return; end if;
+  delete from public.records where id = p_record;
+  perform public.admin_note('delete album', r.user_id, null,
+    json_build_object('artist', r.artist, 'album', r.album, 'wishlist', r.is_wishlist)::jsonb);
+end $$;
+
+-- Clears the "gave up after 3 tries" markers so the background jobs try again.
+create or replace function public.admin_retry_jobs()
+returns json language plpgsql security definer set search_path = '' as $$
+declare c int; t int; e int; tl int;
+begin
+  perform public.require_admin();
+  delete from public.cover_sync_failures; get diagnostics c = row_count;
+  delete from public.thumb_failures; get diagnostics t = row_count;
+  delete from public.record_enrichment where status = 'error'; get diagnostics e = row_count;
+  update public.records set tracklist_tries = 0 where tracklist is null and coalesce(tracklist_tries, 0) >= 3;
+  get diagnostics tl = row_count;
+  perform public.admin_note('retry background jobs', null, null,
+    json_build_object('covers', c, 'thumbs', t, 'details', e, 'tracklists', tl)::jsonb);
+  return json_build_object('covers', c, 'thumbs', t, 'details', e, 'tracklists', tl);
+end $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'admin_unlocked_until()', 'require_admin()', 'admin_status()', 'admin_whoami()',
+    'admin_overview()', 'admin_users(text)', 'admin_user(uuid)', 'admin_groups()', 'admin_jobs()',
+    'admin_log_list(integer)', 'admin_set_collection_name(uuid, text)', 'admin_set_public_link(uuid, text)',
+    'admin_set_user_group(uuid, uuid)', 'admin_create_group(text, uuid)', 'admin_rename_group(uuid, text)',
+    'admin_set_group_owner(uuid, uuid)', 'admin_reset_group_invite(uuid)', 'admin_delete_group(uuid)',
+    'admin_delete_record(uuid)', 'admin_retry_jobs()']
+  loop
+    execute format('revoke execute on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated', f);
+  end loop;
+end $$;
+revoke execute on function public.admin_note(text, uuid, uuid, jsonb) from public, anon, authenticated;
