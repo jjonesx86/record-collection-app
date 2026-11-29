@@ -308,6 +308,17 @@ the ones that matter.
   punctuation, leading "The"). Only shared collections (and yours) appear.
 - `public_collection` returns the owner's `user_id` (to exclude them from
   who-has).
+- **Family Leaderboard** (above Recently Added) and **milestone posts** in the
+  feed, computed in `src/services/leaderboard.ts` from RPC `family_events`
+  (every album in shared collections plus your own; the feed uses it too).
+  Designed so small collections can win: Top collector (albums added to a
+  collection this calendar month), Hot streak (consecutive Mon–Sun weeks with
+  an addition; still alive if the last one was last week), Wish-list wins
+  (wish → collection moves this year, from `records.moved_from_wishlist_at`,
+  set by trigger `track_wishlist_move`; counting started Nov 2026, no history
+  before). Milestones: collection size 10/25/50/100/250/500 (highest per day,
+  so CSV imports post once) and "X also owns Y — Z had it first". Phones show
+  the three competitions stacked.
 
 ## Performance notes
 

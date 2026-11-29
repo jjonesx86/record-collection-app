@@ -23,7 +23,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, router, useFocusEffect } from 'expo-router';
-import { ActivityItem, cachedSharedCollections, fetchRecentActivity, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { ActivityItem, cachedSharedCollections, FamilyEvent, fetchFamilyEvents, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { computeLeaderboard, computeMilestones, Leaderboard, Milestone, Ranked } from '../src/services/leaderboard';
 import { ActivityGroup, groupActivity, groupVerb, timeAgo } from '../src/services/activity';
 import { colors, radius, type, webHover } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
@@ -38,7 +39,7 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activity, setActivity] = useState<ActivityItem[] | null>(null);
+  const [events, setEvents] = useState<FamilyEvent[] | null>(null);
   const [showAll, setShowAll] = useState(false);
   const { width } = useWindowDimensions();
 
@@ -61,7 +62,7 @@ export default function ExploreScreen() {
       show(shared, user?.id ?? null);
       setError(null);
       // The feed is extra: if it fails, the collections still show.
-      fetchRecentActivity(40).then(setActivity).catch(() => setActivity((a) => a ?? []));
+      fetchFamilyEvents().then(setEvents).catch(() => setEvents((e) => e ?? []));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load collections.');
     }
@@ -130,27 +131,133 @@ export default function ExploreScreen() {
           </View>
         )}
 
-        {activity && activity.length ? (
-          <RecentlyAdded groups={groupActivity(activity)} myId={myId} showAll={showAll} onShowAll={() => setShowAll(true)} />
+        {events && events.length ? (
+          <>
+            <FamilyLeaderboard board={computeLeaderboard(events)} stacked={contentWidth < 600} />
+            <RecentlyAdded
+              groups={groupActivity(toActivity(events))}
+              milestones={computeMilestones(events)}
+              myId={myId}
+              showAll={showAll}
+              onShowAll={() => setShowAll(true)}
+            />
+          </>
         ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const FIRST_GROUPS = 5;
+const FIRST_ROWS = 6;
 
-function RecentlyAdded({ groups, myId, showAll, onShowAll }: {
-  groups: ActivityGroup[]; myId: string | null; showAll: boolean; onShowAll: () => void;
+/** Newest 40 albums as feed items. */
+function toActivity(events: FamilyEvent[]): ActivityItem[] {
+  return [...events]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 40)
+    .map((e) => ({
+      record_id: e.record_id, user_id: e.user_id, artist: e.artist, album: e.album, album_art_url: e.album_art_url,
+      is_wishlist: e.is_wishlist, created_at: e.created_at, collection_name: e.collection_name, slug: e.slug,
+      profile_image_url: e.profile_image_url,
+    }));
+}
+
+/** Three small competitions that reset or reward effort, so anyone can win. */
+function FamilyLeaderboard({ board, stacked }: { board: Leaderboard; stacked: boolean }) {
+  // Phones: one full-width row per competition; wider screens: three tiles.
+  return (
+    <View style={styles.board}>
+      <Text style={styles.feedTitle}>Family Leaderboard</Text>
+      <View style={[styles.boardRow, stacked && styles.boardStacked]}>
+        <BoardTile icon="trophy" title={`Top collector · ${board.monthLabel}`} rows={board.topCollector} unit={(n) => `${n} album${n === 1 ? '' : 's'}`} empty="Nobody yet this month. Add an album to take the lead!" />
+        <BoardTile icon="flame" title="Hot streak" rows={board.streaks} unit={(n) => `${n} week${n === 1 ? '' : 's'}`} empty="Add an album this week to start a streak." />
+        <BoardTile icon="gift" gold title={`Wish-list wins · ${new Date().getFullYear()}`} rows={board.wishWins} unit={(n) => `${n} found`} empty={'Tap "I bought this!" on a wish-list album to score.'} />
+      </View>
+    </View>
+  );
+}
+
+function BoardTile({ icon, title, rows, unit, empty, gold }: {
+  icon: keyof typeof Ionicons.glyphMap; title: string; rows: Ranked[]; unit: (n: number) => string; empty: string; gold?: boolean;
 }) {
-  const shown = showAll ? groups : groups.slice(0, FIRST_GROUPS);
+  const [first, ...rest] = rows;
+  const tint = gold ? colors.gold : colors.accent;
+  return (
+    <View style={styles.tile}>
+      <View style={styles.tileHead}>
+        <Ionicons name={icon} size={14} color={tint} />
+        <Text style={styles.tileTitle} numberOfLines={2}>{title}</Text>
+      </View>
+      {first ? (
+        <>
+          <View style={styles.winner}>
+            {first.avatar ? (
+              <Thumb uri={first.avatar} size={36} style={styles.winnerAvatar} />
+            ) : (
+              <View style={[styles.winnerAvatar, styles.avatarPlaceholder]}><Ionicons name="disc" size={18} color={colors.textSecondary} /></View>
+            )}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.winnerName} numberOfLines={1}>{first.name}</Text>
+              <Text style={[styles.winnerValue, { color: tint }]}>{unit(first.value)}</Text>
+            </View>
+          </View>
+          {rest.length ? (
+            <Text style={styles.runnersUp} numberOfLines={2}>
+              {rest.slice(0, 3).map((r) => `${r.name} ${r.value}`).join('  ·  ')}
+            </Text>
+          ) : null}
+        </>
+      ) : (
+        <Text style={styles.tileEmpty}>{empty}</Text>
+      )}
+    </View>
+  );
+}
+
+function MilestoneRow({ m, mine }: { m: Milestone; mine: boolean }) {
+  const open = () => {
+    if (m.kind !== 'shared') return;
+    if (mine) router.push(`/collection/${m.recordId}` as Href);
+    else if (m.person.slug) router.push(`/c?u=${encodeURIComponent(m.person.slug)}&a=${m.recordId}` as Href);
+  };
+  return (
+    <TouchableOpacity style={styles.milestone} onPress={open} disabled={m.kind !== 'shared'} activeOpacity={0.8}>
+      <Text style={styles.milestoneEmoji}>{m.kind === 'count' ? '🎉' : '🤝'}</Text>
+      {m.kind === 'shared' && m.cover ? <AlbumArtImage uri={m.cover} size={40} style={{ borderRadius: 4 }} /> : null}
+      <Text style={styles.milestoneText} numberOfLines={3}>
+        <Text style={styles.activityName}>{m.person.name}</Text>
+        {m.kind === 'count'
+          ? <> reached <Text style={styles.activityWhat}>{m.count} albums</Text></>
+          : <> also owns <Text style={styles.activityWhat}>{m.album}</Text>. {m.firstOwner} had it first</>}
+        <Text style={styles.activityWhen}>{`  ·  ${timeAgo(m.at)}`}</Text>
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
+type FeedRow = { at: string; key: string; group?: ActivityGroup; milestone?: Milestone };
+
+function RecentlyAdded({ groups, milestones, myId, showAll, onShowAll }: {
+  groups: ActivityGroup[]; milestones: Milestone[]; myId: string | null; showAll: boolean; onShowAll: () => void;
+}) {
+  // Albums and milestones on one timeline, newest first.
+  const oldest = groups.length ? groups[groups.length - 1].newest : '';
+  const rows: FeedRow[] = [
+    ...groups.map((g) => ({ at: g.newest, key: g.key, group: g })),
+    ...milestones.filter((m) => m.at >= oldest).map((m) => ({ at: m.at, key: m.key, milestone: m })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const shown = showAll ? rows : rows.slice(0, FIRST_ROWS);
   return (
     <View style={styles.feed}>
       <Text style={styles.feedTitle}>Recently Added</Text>
-      {shown.map((g) => (
-        <ActivityRow key={g.key} group={g} mine={g.userId === myId} />
-      ))}
-      {!showAll && groups.length > FIRST_GROUPS ? (
+      {shown.map((r) =>
+        r.group ? (
+          <ActivityRow key={r.key} group={r.group} mine={r.group.userId === myId} />
+        ) : (
+          <MilestoneRow key={r.key} m={r.milestone as Milestone} mine={r.milestone?.person.userId === myId} />
+        )
+      )}
+      {!showAll && rows.length > FIRST_ROWS ? (
         <TouchableOpacity style={styles.more} onPress={onShowAll} accessibilityRole="button">
           <Text style={styles.moreText}>Show more</Text>
         </TouchableOpacity>
@@ -288,6 +395,21 @@ const styles = StyleSheet.create({
   stripCover: { borderRadius: 6 },
   stripCoverWish: { borderWidth: 2, borderColor: colors.gold },
   stripTitle: { marginTop: 5, color: colors.textSecondary, fontSize: 11 },
+  board: { marginTop: 12, gap: 10 },
+  boardRow: { flexDirection: 'row', gap: 8 },
+  boardStacked: { flexDirection: 'column' },
+  tile: { flex: 1, minWidth: 0, backgroundColor: colors.card, borderRadius: radius.lg, padding: 10, gap: 8 },
+  tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
+  tileTitle: { flex: 1, color: colors.textMuted, fontSize: 11, fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
+  winner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  winnerAvatar: { width: 36, height: 36, borderRadius: 18 },
+  winnerName: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  winnerValue: { fontSize: 13, fontWeight: '700', marginTop: 1 },
+  runnersUp: { color: colors.textMuted, fontSize: 11, lineHeight: 15 },
+  tileEmpty: { color: colors.textSecondary, fontSize: 12, lineHeight: 16 },
+  milestone: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.card, borderRadius: radius.lg, padding: 12 },
+  milestoneEmoji: { fontSize: 20 },
+  milestoneText: { flex: 1, color: colors.textSecondary, fontSize: 14, lineHeight: 19 },
   more: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.card, ...webHover },
   moreText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
 });

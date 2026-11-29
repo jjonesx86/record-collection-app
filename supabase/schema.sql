@@ -353,3 +353,36 @@ $$;
 grant execute on function public.who_has(text, text, uuid) to anon, authenticated;
 
 -- public_collection now also returns 'user_id' (the owner), first key of the json.
+
+-- Family Leaderboard (Nov 2026)
+alter table public.records add column if not exists moved_from_wishlist_at timestamptz;
+
+create or replace function public.track_wishlist_move()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if coalesce(old.is_wishlist, false) and not coalesce(new.is_wishlist, false) then
+    new.moved_from_wishlist_at := now();
+  elsif coalesce(new.is_wishlist, false) then
+    new.moved_from_wishlist_at := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists track_wishlist_move on public.records;
+create trigger track_wishlist_move before update of is_wishlist on public.records
+  for each row execute function public.track_wishlist_move();
+
+create or replace function public.family_events()
+returns table (record_id uuid, user_id uuid, collection_name text, slug text, profile_image_url text,
+               artist text, album text, album_art_url text, is_wishlist boolean,
+               created_at timestamptz, moved_from_wishlist_at timestamptz, match_key text)
+language sql stable security invoker set search_path = '' as $$
+  select r.id, r.user_id, p.collection_name, p.url_slug, p.profile_image_url,
+         r.artist, r.album, r.album_art_url, coalesce(r.is_wishlist, false),
+         r.created_at, r.moved_from_wishlist_at,
+         public.norm_music(r.artist) || '|' || public.norm_music(r.album)
+  from public.records r
+  join public.user_profiles p on p.user_id = r.user_id
+  where (p.url_slug is not null and not p.hidden) or p.user_id = (select auth.uid())
+  order by r.created_at;
+$$;
+grant execute on function public.family_events() to authenticated;

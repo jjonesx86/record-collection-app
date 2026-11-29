@@ -227,6 +227,29 @@ export async function fetchRecentActivity(max = 40): Promise<ActivityItem[]> {
   return (data ?? []) as ActivityItem[];
 }
 
+export interface FamilyEvent {
+  record_id: string;
+  user_id: string;
+  collection_name: string;
+  slug: string | null;
+  profile_image_url: string | null;
+  artist: string;
+  album: string;
+  album_art_url: string | null;
+  is_wishlist: boolean;
+  created_at: string;
+  moved_from_wishlist_at: string | null;
+  /** normalised "artist|album" for matching across collections */
+  match_key: string;
+}
+
+/** Every album in shared collections plus your own, oldest first (RPC family_events). */
+export async function fetchFamilyEvents(): Promise<FamilyEvent[]> {
+  const { data, error } = await db().rpc('family_events');
+  if (error) throw error;
+  return (data ?? []) as FamilyEvent[];
+}
+
 export interface WhoHas {
   user_id: string;
   collection_name: string;
