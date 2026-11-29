@@ -38,40 +38,46 @@ collections of the people in their **group** (family and friends).
 - **Sign-up (step 2, Nov 29):** after creating an account you land on the
   invite you came from (`afterSignUpPath`), else the welcome step
   `/group?welcome=1` (create a group / join with a code / "Skip for now").
-  Supabase currently auto-confirms new accounts (`mailer_autoconfirm: true`,
-  check with `GET /auth/v1/settings`); the sign-up page also handles
-  confirmation being on ("Check your email"; the link returns to `/`, and
-  `afterSignInPath` resumes a pending invite). Profiles are created by the DB
+  Email confirmation is on: the sign-up page shows "Check your email" and
+  the email's link signs them in at `afterSignUpPath()` (welcome step or the
+  invite). Profiles are created by the DB
   trigger `on_auth_user_created` → `handle_new_user()`.
 - **Delete my account** (Settings → Danger Zone; confirm + type DELETE): edge
   function `delete-account` (verify_jwt on) leaves the group
   (`leave_group_for`, granted to service_role), deletes the user's files in
   `album-covers/<uid>/` and `profile-images/<uid>/`, then the auth user; the
   database cascades records, enrichment rows, profile and membership.
-- **Captcha** (`src/components/Captcha.tsx`, Cloudflare Turnstile) on sign
-  in, sign up and password reset. **ON since Nov 29, 2026** (site key in
-  `.env.example`; Supabase → Authentication → Attack Protection → Turnstile
-  with the secret key). Rollout order matters: site key live first, then
-  Supabase — on Nov 29 it was switched on first and every sign-in failed
-  ("no captcha_token found") until it was switched off again. The pages never
-  block a submit themselves (`captchaMessage` turns Supabase's refusal into a
-  friendly message). **Automated tests can't sign in while it's on** unless
-  the cloud environment can reach challenges.cloudflare.com (and a headless
-  browser passes the Managed check) — ask the owner to allow that host, or
-  to switch captcha off briefly for a test run. Tokens are
-  single-use (`resetKey` after each attempt). The cloud environment can't
-  reach challenges.cloudflare.com: test with Cloudflare's test site key
+- **Captcha** (`src/components/Captcha.tsx`, Cloudflare Turnstile) on
+  **sign-up only** (Dec 2026; sign-in and password reset have none, so
+  automated tests sign in normally — the owner's choice). Supabase's own
+  captcha setting is **OFF** (it's all-or-nothing and also covered sign-in).
+  Instead the sign-up page calls edge function **`sign-up`** (verify_jwt off):
+  it checks the token with Cloudflare (function secret `TURNSTILE_SECRET_KEY`,
+  entered by the owner in Edge Functions → Secrets), stores a one-time ticket
+  in `signup_tickets`, then calls Supabase's normal `/auth/v1/signup` with it
+  in the user metadata (confirmation email + `emailRedirectTo` as before).
+  The Auth hook **Before User Created** → Postgres function
+  `hook_require_signup_ticket` refuses any new user without a valid ticket,
+  so the captcha can't be skipped by calling Supabase directly. With the hook
+  on, the dashboard's "Add user"/"Invite user" are refused too (switch it off
+  briefly). Test accounts are made by SQL and don't go through it. Password
+  reset is protected by Supabase's email rate limits (a captcha there could
+  be bypassed anyway). The page never blocks a submit itself
+  (`captchaMessage` turns the function's refusal into a friendly message).
+  Tokens are single-use (`resetKey` after each attempt). Headless browsers
+  get the interactive check, so test sign-up with Cloudflare's test site key
   `1x00000000000000000000AA` and a Playwright route that stubs
   `window.turnstile`; build with `expo export --clear` after changing env
   values (Metro caches inlined `EXPO_PUBLIC_*`; a stale cache gave a
-  pre-render/client mismatch → #418).
+  pre-render/client mismatch → #418). History: on Nov 29 Supabase's captcha
+  was switched on before the site key shipped and every sign-in failed.
 - **Email: live since Nov 29, 2026** — Resend on vinyly.ai as Supabase's
   custom SMTP (sender no-reply@vinyly.ai; the API key is entered only in
   Supabase → Authentication → Emails → SMTP). The owner confirmed a password
-  reset email arrives. "Confirm email" for new sign-ups: the owner is turning
-  it on (Supabase → Authentication → Sign In / Providers → Email → Confirm
-  email → Save; check with `GET /auth/v1/settings` → `mailer_autoconfirm:
-  false`). The confirmation link signs them in at `afterSignUpPath()` (the
+  reset email arrives. **"Confirm email" is ON** (Supabase → Authentication
+  → Sign In / Providers → Email; check with `GET /auth/v1/settings` →
+  `mailer_autoconfirm: false`); the owner tested the whole sign-up →
+  branded email → welcome step flow on Nov 29. The confirmation link signs them in at `afterSignUpPath()` (the
   invite they came from, or the welcome step) via `emailRedirectTo`.
   Branded templates (confirm signup, reset password, change email) are in
   `supabase/email-templates/` — pasted into Supabase → Authentication →
@@ -80,7 +86,8 @@ collections of the people in their **group** (family and friends).
   still verified.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
-  (Nov 29, 2026). They mention privacy@ and legal@vinyly.ai.
+  (Nov 29, 2026). No contact email (the domain has no mailboxes; removed by
+  the owner's choice). Add a Contact section back if one is set up.
 - Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
   in localStorage).
 
@@ -98,7 +105,7 @@ guards — pages are pre-rendered without a window.
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `cache-cover`,
-  `sync-covers`, `enrich-records`, `make-thumbs` and `delete-account`, and pg_cron jobs
+  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account` and `sign-up`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
   and calls its function only when there's work: `... where exists (...)`
   in the cron command; mirror any change to a function's selection there),
@@ -191,6 +198,7 @@ supabase/
   functions/enrich-records/ background job: fills in missing year/label/genre/cover + tracklists (pg_cron)
   functions/make-thumbs/ background job: stores a small JPEG next to every stored image (pg_cron)
   functions/delete-account/ Settings → Delete My Account (files, group, auth user)
+  functions/sign-up/    sign-up with the Turnstile check (Supabase's captcha is off)
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
@@ -237,6 +245,9 @@ supabase/
   family never sees them. No public link normally; profiles `hidden = true`.
   Use them for any test that writes data; never write with a real family
   account.
+- The owner also keeps a personal **production test account** (made through
+  the real sign-up + email confirmation on Nov 29, 2026; not in a group).
+  It's theirs: don't write with it or change it.
 - Passwords are not stored anywhere. To get one for a session, generate it
   locally, bcrypt-hash it (`pip install bcrypt`; use the `$2a$` prefix), and
   set the hash with the Supabase connector:

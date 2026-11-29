@@ -70,7 +70,7 @@ export default function PrivacyPolicy() {
       <Section title="Third-Party Services">
         <Bullet>Supabase: database, sign-in and file storage. Your data is stored on Supabase-managed servers.</Bullet>
         <Bullet>Discogs, MusicBrainz and Cover Art Archive: album details, covers and tracklists. Your searches and scanned barcodes are sent to them.</Bullet>
-        <Bullet>Cloudflare Turnstile: a check on sign-in and sign-up pages that tells people from bots.</Bullet>
+        <Bullet>Cloudflare Turnstile: a check on the sign-up page that tells people from bots.</Bullet>
         <Bullet>An email delivery service, for account emails.</Bullet>
         <Body>
           Links to Spotify and to stores (such as Easy Street Records, Amazon and Discogs) take you to those sites, and their own privacy policies apply there. We don't get paid for those links.
@@ -92,7 +92,7 @@ export default function PrivacyPolicy() {
 
       <Section title="Children's Privacy">
         <Body>
-          Vinyly is not for children under 13. We do not knowingly collect personal information from children under 13. If you believe a child has created an account, contact us and we will delete it.
+          Vinyly is not for children under 13. We do not knowingly collect personal information from children under 13. We will delete any account we learn belongs to a child under 13.
         </Body>
       </Section>
 
@@ -102,11 +102,6 @@ export default function PrivacyPolicy() {
         </Body>
       </Section>
 
-      <Section title="Contact Us">
-        <Body>
-          Questions about this policy or your data? Contact us at privacy@vinyly.ai
-        </Body>
-      </Section>
 
       <View style={styles.footer}>
         <Text style={styles.footerText}>© 2026 Vinyly. All rights reserved.</Text>
