@@ -14,6 +14,7 @@ import { router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { requestPasswordReset } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
+import { AuthShell, PasswordField } from '../../src/components/AuthShell';
 
 export default function ForgotPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string }>();
@@ -43,12 +44,8 @@ export default function ForgotPasswordScreen() {
   const backToLogin = () => router.replace('/auth/login' as Href);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
+    <AuthShell>
+      <View style={styles.inner}>
           <View style={styles.header}>
             <Text style={styles.title}>Reset your password</Text>
             <Text style={styles.subtitle}>
@@ -101,23 +98,21 @@ export default function ForgotPasswordScreen() {
                 <Text style={styles.linkText}>Remembered it? <Text style={styles.linkBold}>Sign in</Text></Text>
               </TouchableOpacity>
             </View>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          )}      </View>
+    </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1 },
   flex: { flex: 1 },
-  inner: { width: '100%', maxWidth: 440, alignSelf: 'center', flexGrow: 1, justifyContent: 'center', padding: 24, gap: 32 },
+  inner: { gap: 24 },
   header: { alignItems: 'center', gap: 12 },
   title: { fontSize: 28, fontWeight: '700', color: '#fff', textAlign: 'center' },
   subtitle: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
   form: { gap: 12 },
   input: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.bg,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,

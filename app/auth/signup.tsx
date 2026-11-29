@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +14,7 @@ import { router, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { signUp } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
+import { AuthShell, PasswordField } from '../../src/components/AuthShell';
 
 export default function SignupScreen() {
   const [email, setEmail] = useState('');
@@ -47,13 +49,10 @@ export default function SignupScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.inner}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+    <AuthShell>
+      <View style={styles.inner}>
         <View style={styles.header}>
-          <Text style={styles.vinyl}>🎵</Text>
+          <Image source={require('../../assets/logo-web.jpg')} style={styles.logo} resizeMode="contain" />
           <Text style={styles.title}>Create Account</Text>
           <Text style={styles.subtitle}>Start your record collection</Text>
         </View>
@@ -70,22 +69,20 @@ export default function SignupScreen() {
             autoCorrect={false}
             textContentType="emailAddress"
           />
-          <TextInput
+          <PasswordField
             style={styles.input}
             placeholder="Password"
             placeholderTextColor={colors.textMuted}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
             textContentType="newPassword"
           />
-          <TextInput
+          <PasswordField
             style={styles.input}
             placeholder="Confirm Password"
             placeholderTextColor={colors.textMuted}
             value={confirm}
             onChangeText={setConfirm}
-            secureTextEntry
             textContentType="newPassword"
           />
 
@@ -112,15 +109,15 @@ export default function SignupScreen() {
           <Text style={styles.linkText}>
             Already have an account? <Text style={styles.linkBold}>Sign in</Text>
           </Text>
-        </TouchableOpacity>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </TouchableOpacity>      </View>
+    </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  inner: { width: '100%', maxWidth: 440, alignSelf: 'center', flex: 1, justifyContent: 'center', padding: 24, gap: 32 },
+  container: { flex: 1 },
+  inner: { gap: 24 },
+  logo: { width: 56, height: 56, borderRadius: 14, marginBottom: 8 },
 
   header: { alignItems: 'center', gap: 8 },
   vinyl: { fontSize: 56 },
@@ -129,7 +126,7 @@ const styles = StyleSheet.create({
 
   form: { gap: 12 },
   input: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.bg,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,

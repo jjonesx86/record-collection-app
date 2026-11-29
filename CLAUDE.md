@@ -299,6 +299,20 @@ the ones that matter.
   "I bought this!", duplicate confirmations and many Settings messages.)
 - Settings keeps "Delete Entire Catalog" alone in a red Danger Zone.
 
+## Sign-in pages (Nov 2026)
+
+- Sign in, create account, forgot and reset password share `AuthShell`
+  (`src/components/AuthShell.tsx`): a slowly drifting wall of album covers
+  (`CoverWall.web.tsx`, CSS animation, still with "reduce motion", fades in
+  after load) behind a frosted card; wide screens (≥ 900 px, decided after
+  mount to avoid hydration #418) add a pitch beside it, phones show it under
+  the card. Covers come from RPC `cover_wall` (anon allowed, security
+  invoker → shared collections only; round-robin across collections so the
+  big one doesn't fill the wall; thumbnails only).
+- "See an example collection →" opens `/c?u=jonesfamilycollection`
+  (`EXAMPLE_SLUG`; the owner chose their own collection as the showcase).
+- `PasswordField` = password box with a show/hide eye.
+
 ## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 
 - Explore = collections (yours first, **no "You" label** — owner's request),

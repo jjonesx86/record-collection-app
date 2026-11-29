@@ -24,6 +24,7 @@ import { router, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getSession, updatePassword } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
+import { AuthShell, PasswordField } from '../../src/components/AuthShell';
 
 const MIN_LENGTH = 6; // Supabase's default minimum
 
@@ -143,23 +144,21 @@ export default function ResetPasswordScreen() {
           <Text style={styles.subtitle}>At least {MIN_LENGTH} characters.</Text>
         </View>
         <View style={styles.form}>
-          <TextInput
+          <PasswordField
             style={styles.input}
             placeholder="New password"
             placeholderTextColor={colors.textMuted}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
             textContentType="newPassword"
             autoComplete="new-password"
           />
-          <TextInput
+          <PasswordField
             style={styles.input}
             placeholder="Confirm new password"
             placeholderTextColor={colors.textMuted}
             value={confirm}
             onChangeText={setConfirm}
-            secureTextEntry
             textContentType="newPassword"
             autoComplete="new-password"
             onSubmitEditing={handleSave}
@@ -185,29 +184,23 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-          {body}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <AuthShell>
+      <View style={styles.inner}>
+          {body}      </View>
+    </AuthShell>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
+  container: { flex: 1 },
   flex: { flex: 1 },
-  inner: { width: '100%', maxWidth: 440, alignSelf: 'center', flexGrow: 1, justifyContent: 'center', padding: 24, gap: 32 },
+  inner: { gap: 24 },
   header: { alignItems: 'center', gap: 12 },
   title: { fontSize: 28, fontWeight: '700', color: '#fff', textAlign: 'center' },
   subtitle: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center' },
   form: { gap: 12 },
   input: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.bg,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
