@@ -1288,3 +1288,80 @@ begin
   end loop;
 end $$;
 revoke execute on function public.admin_note(text, uuid, uuid, jsonb) from public, anon, authenticated;
+
+-- ── Gift claiming (Dec 2026) ──────────────────────────────────────────────
+-- "I'm getting this": someone in your group claims an album on your wish
+-- list so nobody else buys it too. Everyone else in the group sees it's
+-- taken; YOU never do (no function returns claims on your own records, and
+-- the table has no read access at all). A claim ends when the album leaves
+-- the wish list (moved to the collection, or deleted) or the claimer
+-- un-claims it. Claims by people no longer in the wisher's group are
+-- ignored (and can be replaced).
+create table if not exists public.gift_claims (
+  record_id uuid primary key references public.records on delete cascade,
+  claimer_id uuid not null references auth.users on delete cascade,
+  claimed_at timestamptz not null default now()
+);
+alter table public.gift_claims enable row level security;
+revoke all on public.gift_claims from anon, authenticated, public;
+create index if not exists gift_claims_claimer on public.gift_claims (claimer_id);
+
+-- Claims on the wish lists of the other people in my group (never mine).
+create or replace function public.group_gift_claims()
+returns json language sql stable security definer set search_path = '' as $$
+  select coalesce(json_agg(json_build_object(
+    'record_id', c.record_id, 'claimer_id', c.claimer_id,
+    'claimer_name', coalesce(p.collection_name, 'Someone'), 'claimed_at', c.claimed_at)), '[]'::json)
+  from public.gift_claims c
+  join public.records r on r.id = c.record_id
+  left join public.user_profiles p on p.user_id = c.claimer_id
+  where r.is_wishlist
+    and r.user_id <> (select auth.uid())
+    and r.user_id in (select public.my_group_user_ids())
+    and c.claimer_id in (select public.my_group_user_ids());
+$$;
+
+create or replace function public.claim_gift(p_record uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); owner uuid; wish boolean; cur uuid; curname text;
+begin
+  if me is null then raise exception 'Please sign in.'; end if;
+  select user_id, is_wishlist into owner, wish from public.records where id = p_record;
+  if owner is null or not wish then raise exception 'That album isn''t on a wish list any more.'; end if;
+  if owner = me then raise exception 'That''s your own wish list.'; end if;
+  if owner not in (select public.my_group_user_ids()) then raise exception 'You can only claim gifts for people in your group.'; end if;
+  select claimer_id into cur from public.gift_claims where record_id = p_record;
+  if cur = me then return; end if;
+  if cur is not null and cur in (select public.my_group_user_ids()) then
+    select collection_name into curname from public.user_profiles where user_id = cur;
+    raise exception '% is already getting this.', coalesce(curname, 'Someone else');
+  end if;
+  insert into public.gift_claims (record_id, claimer_id) values (p_record, me)
+  on conflict (record_id) do update set claimer_id = excluded.claimer_id, claimed_at = now();
+end $$;
+
+create or replace function public.unclaim_gift(p_record uuid)
+returns void language sql security definer set search_path = '' as $$
+  delete from public.gift_claims where record_id = p_record and claimer_id = (select auth.uid());
+$$;
+
+-- Off the wish list (bought, received) → the claim is done.
+create or replace function public.end_gift_claim()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if old.is_wishlist and not new.is_wishlist then
+    delete from public.gift_claims where record_id = new.id;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.end_gift_claim() from public, anon, authenticated;
+drop trigger if exists end_gift_claim on public.records;
+create trigger end_gift_claim after update of is_wishlist on public.records
+  for each row execute function public.end_gift_claim();
+
+revoke execute on function public.group_gift_claims() from public, anon;
+revoke execute on function public.claim_gift(uuid) from public, anon;
+revoke execute on function public.unclaim_gift(uuid) from public, anon;
+grant execute on function public.group_gift_claims() to authenticated;
+grant execute on function public.claim_gift(uuid) to authenticated;
+grant execute on function public.unclaim_gift(uuid) to authenticated;

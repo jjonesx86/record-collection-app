@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Thumb } from '../../src/components/Thumb';
 import { EmptyState } from '../../src/components/EmptyState';
-import { collectionHref, deleteRecord, fetchFamilyEvents, getCurrentUser, markWishlistBought, updateRecord } from '../../src/services/supabase';
+import { claimGift, collectionHref, deleteRecord, fetchFamilyEvents, fetchGiftClaims, getCurrentUser, GiftClaim, markWishlistBought, unclaimGift, updateRecord } from '../../src/services/supabase';
 import { sectionsByLetter, shoppingList, ShoppingItem, Wanter } from '../../src/services/storeMode';
 import { useCollectionStore } from '../../src/store/collectionStore';
 import { confirmThen, errorMessage } from '../../src/services/notify';
@@ -21,15 +21,18 @@ import { colors, column, radius, type, webHover, SAFE_NONE } from '../../src/the
  * Albums on YOUR wish list have a checkbox (a basket): tick them as you pick
  * them up, then "I bought these" moves them all to your collection (with
  * Undo), or "Remove from wish list" deletes them (with a confirm). Albums only
- * others want have no checkbox — you can't change other people's lists.
+ * others want have a gift button instead: "I'm getting this" (gift claiming,
+ * Dec 2026) — the rest of the group sees it's taken, the person who wants it
+ * never does. "Gifts I'm getting" filters to the ones you claimed.
  */
 const CACHE_KEY = 'vinyly-shopping-list';
 const BASKET_KEY = 'vinyly-shopping-basket';
 const FILTER_KEY = 'vinyly-shopping-filter';
 const UNDO_MS = 8000;
 
-type Cache = { items: ShoppingItem[]; myId: string | null; at: number };
-type Done = { text: string; undoIds: string[] };
+type Cache = { items: ShoppingItem[]; myId: string | null; at: number; claims?: GiftClaim[] };
+type Done = { text: string; undoIds: string[]; undoClaim?: string };
+const GIFTS = 'gifts'; // filter: gifts you're getting
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -60,9 +63,9 @@ export default function ShoppingListScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [events, user] = await Promise.all([fetchFamilyEvents(), getCurrentUser()]);
+      const [events, user, claims] = await Promise.all([fetchFamilyEvents(), getCurrentUser(), fetchGiftClaims().catch(() => [] as GiftClaim[])]);
       const myId = user?.id ?? null;
-      const next = { items: shoppingList(events, myId), myId, at: Date.now() };
+      const next = { items: shoppingList(events, myId), myId, at: Date.now(), claims };
       setCache(next);
       save(CACHE_KEY, next);
     } catch (e) {
@@ -83,6 +86,9 @@ export default function ShoppingListScreen() {
   const items = cache?.items ?? [];
   const myId = cache?.myId ?? null;
   const mine = (it: ShoppingItem) => it.wanters.find((w) => w.user_id === myId);
+  const claimOf = useMemo(() => new Map((cache?.claims ?? []).map((c) => [c.record_id, c])), [cache]);
+  const gifting = (it: ShoppingItem) => it.wanters.some((w) => claimOf.get(w.record_id)?.claimer_id === myId);
+  const [claiming, setClaiming] = useState<string | null>(null);
 
   // The basket only holds albums still on your wish list.
   const myIds = useMemo(() => new Set(items.map((it) => mine(it)?.record_id).filter(Boolean) as string[]), [items, myId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,8 +106,12 @@ export default function ShoppingListScreen() {
       Number(b.user_id === myId) - Number(a.user_id === myId) || a.collection_name.localeCompare(b.collection_name));
   }, [items, myId]);
 
-  const activeFilter = filter !== 'all' && people.some((p) => p.user_id === filter) ? filter : 'all';
-  const shown = activeFilter === 'all' ? items : items.filter((it) => it.wanters.some((w) => w.user_id === activeFilter));
+  const giftCount = items.filter(gifting).length;
+  const activeFilter = filter === GIFTS ? (giftCount ? GIFTS : 'all')
+    : filter !== 'all' && people.some((p) => p.user_id === filter) ? filter : 'all';
+  const shown = activeFilter === 'all' ? items
+    : activeFilter === GIFTS ? items.filter(gifting)
+    : items.filter((it) => it.wanters.some((w) => w.user_id === activeFilter));
   const sections = sectionsByLetter(shown);
   const mineShown = shown.filter((it) => mine(it)).length;
   const chooseFilter = (f: string) => { setFilter(f); save(FILTER_KEY, f); };
@@ -174,6 +184,33 @@ export default function ShoppingListScreen() {
     );
   };
 
+  // ── Gift claiming ("I'm getting this") on albums only others want ─────────
+  // One other person wants it → the gift button claims theirs. Several → open
+  // the album (claims are per person, made in the album sheet).
+  const claimable = (it: ShoppingItem) => it.wanters.filter((w) => w.user_id !== myId);
+  const toggleGift = async (it: ShoppingItem) => {
+    const others = claimable(it);
+    if (others.length !== 1) { open(it); return; }
+    const w = others[0];
+    const c = claimOf.get(w.record_id);
+    if (c && c.claimer_id !== myId) return; // someone else is getting it
+    setClaiming(w.record_id);
+    try {
+      if (c) { await unclaimGift(w.record_id); showDone({ text: `Not getting ${it.album} after all`, undoIds: [] }); }
+      else { await claimGift(w.record_id); showDone({ text: `You're getting ${it.album} for ${w.collection_name}. They won't see it.`, undoIds: [], undoClaim: w.record_id }); }
+    } catch (e) {
+      setError(errorMessage(e, 'Could not save that. Check your connection.'));
+    } finally {
+      setClaiming(null);
+      refresh();
+    }
+  };
+  const undoClaim = async (recordId: string) => {
+    setDone(null);
+    try { await unclaimGift(recordId); } catch { /* shown on refresh */ }
+    refresh();
+  };
+
   // Your own copy opens your album page; someone else's opens their public page's album sheet.
   const open = (it: ShoppingItem) => {
     const w = mine(it) ?? it.wanters[0];
@@ -189,12 +226,14 @@ export default function ShoppingListScreen() {
       <ScrollView contentContainerStyle={[styles.scroll, barVisible && styles.scrollWithBar]}>
         <View style={styles.inner}>
           <Text style={styles.intro}>
-            Everyone's wish lists, sorted by artist like the record bins. Tick albums from your wish list as you pick them up, then mark them bought.
+            Everyone's wish lists, sorted by artist like the record bins. Tick albums from your wish list as you pick them up, then mark them bought. Tap the gift on someone else's to say you're getting it: your group sees it's taken, they don't.
           </Text>
 
-          {people.length > 1 ? (
+          {people.length > 1 || giftCount ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {[{ user_id: 'all', collection_name: 'Everyone' } as Wanter, ...people].map((p) => {
+              {[{ user_id: 'all', collection_name: 'Everyone' } as Wanter,
+                ...(giftCount ? [{ user_id: GIFTS, collection_name: `🎁 Gifts I'm getting (${giftCount})` } as Wanter] : []),
+                ...people].map((p) => {
                 const on = activeFilter === p.user_id;
                 return (
                   <TouchableOpacity
@@ -212,7 +251,7 @@ export default function ShoppingListScreen() {
           ) : null}
 
           <Text style={styles.count}>
-            {albums(shown.length)}{mineShown ? ` · ${mineShown} on your wish list` : ''}
+            {albums(shown.length)}{mineShown ? ` · ${mineShown} on your wish list` : ''}{giftCount && activeFilter !== GIFTS ? ` · ${giftCount} ${giftCount === 1 ? 'gift' : 'gifts'} you're getting` : ''}
           </Text>
 
           {error && cache ? (
@@ -246,19 +285,43 @@ export default function ShoppingListScreen() {
                           >
                             <Ionicons name={ticked ? 'checkbox' : 'square-outline'} size={24} color={ticked ? colors.gold : colors.textMuted} />
                           </TouchableOpacity>
-                        ) : (
-                          // Someone else's wish: nothing you can do to it here.
-                          <View style={styles.tick}>
-                            <Ionicons name="gift-outline" size={20} color={colors.textMuted} />
-                          </View>
-                        )}
+                        ) : (() => {
+                          // Someone else's wish: "I'm getting this" (gift claim).
+                          const others = claimable(it);
+                          const c = others.length === 1 ? claimOf.get(others[0].record_id) : undefined;
+                          const state = c ? (c.claimer_id === myId ? 'mine' : 'taken') : 'free';
+                          return (
+                            <TouchableOpacity
+                              onPress={() => toggleGift(it)}
+                              style={styles.tick}
+                              disabled={busy || !!claiming || state === 'taken'}
+                              accessibilityRole="button"
+                              accessibilityLabel={state === 'mine' ? `Not getting ${it.album} after all` : state === 'taken' ? `${c?.claimer_name} is getting ${it.album}` : `I'm getting ${it.album}`}
+                            >
+                              {claiming && others.some((w) => w.record_id === claiming) ? <ActivityIndicator size="small" color={colors.gold} /> : (
+                                <Ionicons name={state === 'free' ? 'gift-outline' : 'gift'} size={22}
+                                  color={state === 'mine' ? colors.gold : state === 'taken' ? colors.textMuted : colors.textSecondary} />
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })()}
                         <TouchableOpacity style={styles.rowMain} onPress={() => open(it)} accessibilityRole="link">
                           {it.cover ? <Thumb uri={it.cover} size={48} style={styles.cover} /> : <View style={[styles.cover, styles.coverEmpty]} />}
                           <View style={styles.rowText}>
                             <Text style={styles.artist} numberOfLines={1}>{it.artist}</Text>
                             <Text style={styles.album} numberOfLines={1}>{it.album}</Text>
-                            <Text style={styles.wanters} numberOfLines={1}>
-                              {it.wanters.map((w) => w.collection_name).join(', ')}
+                            <Text style={styles.wanters} numberOfLines={2}>
+                              {it.wanters.map((w, wi) => {
+                                const c = w.user_id === myId ? undefined : claimOf.get(w.record_id);
+                                return (
+                                  <Text key={w.user_id}>
+                                    {wi ? ', ' : ''}{w.collection_name}
+                                    {c ? <Text style={c.claimer_id === myId ? styles.giftMine : styles.giftTaken}>
+                                      {c.claimer_id === myId ? ' (you’re getting it)' : ` (${c.claimer_name} is getting it)`}
+                                    </Text> : null}
+                                  </Text>
+                                );
+                              })}
                             </Text>
                           </View>
                         </TouchableOpacity>
@@ -298,7 +361,11 @@ export default function ShoppingListScreen() {
               <View style={styles.doneRow}>
                 <Ionicons name="checkmark-circle" size={20} color={colors.success} />
                 <Text style={styles.doneText}>{done.text}</Text>
-                {done.undoIds.length ? (
+                {done.undoClaim ? (
+                  <TouchableOpacity onPress={() => undoClaim(done.undoClaim!)} disabled={busy} accessibilityRole="button" style={webHover}>
+                    <Text style={styles.undo}>Undo</Text>
+                  </TouchableOpacity>
+                ) : done.undoIds.length ? (
                   <TouchableOpacity onPress={undo} disabled={busy} accessibilityRole="button" style={webHover}>
                     <Text style={styles.undo}>Undo</Text>
                   </TouchableOpacity>
@@ -341,6 +408,8 @@ const styles = StyleSheet.create({
   artist: { ...type.cardTitle, fontSize: 15 },
   album: { ...type.secondary, color: colors.text },
   wanters: { ...type.caption, color: colors.gold },
+  giftMine: { color: colors.accent, fontWeight: '700' },
+  giftTaken: { color: colors.textMuted },
   bar: {
     position: 'absolute', left: 0, right: 0, bottom: 0,
     backgroundColor: colors.bgDeep, borderTopWidth: 1, borderTopColor: colors.border,

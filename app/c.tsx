@@ -30,7 +30,8 @@ import {
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { cachedMemberCollection, cachedPublicCollection, fetchMemberCollection, fetchPublicCollection, fetchTracklist, PublicCollection } from '../src/services/supabase';
+import { cachedMemberCollection, cachedPublicCollection, fetchGiftClaims, fetchMemberCollection, fetchPublicCollection, fetchTracklist, getCurrentUser, GiftClaim, PublicCollection } from '../src/services/supabase';
+import { GiftClaimBox } from '../src/components/GiftClaim';
 import type { Track } from '../src/types';
 import { useSearch } from '../src/hooks/useSearch';
 import { SearchBar } from '../src/components/SearchBar';
@@ -74,6 +75,10 @@ export default function PublicCollectionScreen() {
   const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
   const [mode, setMode] = useState<ViewMode>('grid');
   const [selected, setSelected] = useState<VinylRecord | null>(null);
+  // Gift claims ("I'm getting this") on this person's wish list: only for
+  // signed-in people in their group, and never on your own page.
+  const [myId, setMyId] = useState<string | null>(null);
+  const [claims, setClaims] = useState<Map<string, GiftClaim>>(new Map());
   // The album this page was opened for (?a=, from the Shop tab or Recent
   // Activity). Closing it goes back to where you came from instead of
   // leaving you on this collection's page.
@@ -123,6 +128,19 @@ export default function PublicCollectionScreen() {
       .catch(() => { if (!cancelled && !cached) setStatus('error'); });
     return () => { cancelled = true; };
   }, [params.u, params.id, params.a]);
+
+  useEffect(() => { getCurrentUser().then((u) => setMyId(u?.id ?? null)).catch(() => {}); }, []);
+  const canClaim = !!myId && !!collection && collection.ownerId !== myId;
+  const loadClaims = () => {
+    if (!canClaim) { setClaims(new Map()); return; }
+    fetchGiftClaims().then((cs) => setClaims(new Map(cs.map((c) => [c.record_id, c])))).catch(() => {});
+  };
+  useEffect(loadClaims, [canClaim, collection?.ownerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const giftBadges = useMemo(() => {
+    const m = new Map<string, 'mine' | 'taken'>();
+    claims.forEach((c, id) => m.set(id, c.claimer_id === myId ? 'mine' : 'taken'));
+    return m;
+  }, [claims, myId]);
 
   const all = collection?.records ?? [];
   const owned = useMemo(() => all.filter((r) => !r.is_wishlist), [all]);
@@ -243,6 +261,7 @@ export default function PublicCollectionScreen() {
             size={tileSize}
             onPress={setSelected}
             highlight={row.items[0]?.is_wishlist === true}
+            badges={row.items[0]?.is_wishlist === true ? giftBadges : undefined}
           />
         );
       default:
@@ -267,6 +286,7 @@ export default function PublicCollectionScreen() {
       <AlbumSheet
         record={selected}
         ownerId={collection.ownerId}
+        gift={canClaim && myId ? { myId, ownerName: collection.collectionName, claims, onChanged: loadClaims } : undefined}
         onClose={() => {
           const fromLink = !!selected && selected.id === openedFromLink.current;
           openedFromLink.current = null;
@@ -331,9 +351,11 @@ function Stat({ value, label, gold }: { value: number; label: string; gold?: boo
 }
 
 /** Read-only details for one album. */
-function AlbumSheet({ record, ownerId, onClose, onNavigate }: {
+function AlbumSheet({ record, ownerId, gift, onClose, onNavigate }: {
   record: VinylRecord | null;
   ownerId: string;
+  /** Set when you can claim gifts here (signed in, their group, not your page). */
+  gift?: { myId: string; ownerName: string; claims: Map<string, GiftClaim>; onChanged: () => void };
   onClose: () => void;
   /** Leaving for another collection via a "who has it" chip (just close, no back). */
   onNavigate: () => void;
@@ -373,6 +395,9 @@ function AlbumSheet({ record, ownerId, onClose, onNavigate }: {
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
               {/* Chips open another collection; close this sheet first. */}
               <WhoHasIt artist={record.artist} album={record.album} ownerId={ownerId} onNavigate={onNavigate} />
+              {record.is_wishlist && gift ? (
+                <GiftClaimBox recordId={record.id} ownerName={gift.ownerName} claim={gift.claims.get(record.id)} myId={gift.myId} onChanged={gift.onChanged} />
+              ) : null}
               {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
             </ScrollView>
           </TouchableOpacity>
