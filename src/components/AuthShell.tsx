@@ -4,7 +4,7 @@ import {
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Href, router } from 'expo-router';
 import { CoverWall } from './CoverWall';
 import { colors, radius } from '../theme';

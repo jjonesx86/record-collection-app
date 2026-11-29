@@ -2,8 +2,8 @@
 // Makes a small JPEG next to every image in our storage, so the app never
 // shows full-size covers/photos as thumbnails AND never uses Supabase's paid
 // image transformations:
-//   album-covers/<user>/<record>.jpg?v=123  → album-covers/<user>/<record>.123.thumb.jpg  (400×400)
-//   profile-images/<user>/profile.jpg?t=456 → profile-images/<user>/profile.456.thumb.jpg (256×256)
+//   album-covers/<user>/<record>.jpg?v=123  → <record>.123.thumb.jpg (400×400) + <record>.123.sm.jpg (200×200)
+//   profile-images/<user>/profile.jpg?t=456 → profile.456.thumb.jpg (256×256) + profile.456.sm.jpg (128×128)
 // The version (?v= / ?t= in the saved URL) is in the name, so a replaced image
 // gets a new thumbnail and browsers can cache thumbnails forever. Which images
 // need one comes from RPC thumbs_todo (images used by records/profiles that
@@ -23,6 +23,16 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+async function upload(bucket: string, name: string, img: Image): Promise<number> {
+  const jpeg = await img.encodeJPEG(78);
+  const { error } = await admin.storage
+    .from(bucket)
+    .upload(name, jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
+  if (error) throw new Error(`upload: ${error.message}`);
+  return jpeg.byteLength;
+}
+
+/** Two sizes per image: <base>.<ver>.thumb.jpg (400/256) and <base>.<ver>.sm.jpg (half that). */
 async function makeThumb(bucket: string, name: string, thumbName: string): Promise<number> {
   const { data: blob, error } = await admin.storage.from(bucket).download(name);
   if (error || !blob) throw new Error(`download: ${error?.message ?? 'empty'}`);
@@ -32,13 +42,11 @@ async function makeThumb(bucket: string, name: string, thumbName: string): Promi
   // Centre-crop to a square, then shrink (never enlarge).
   const side = Math.min(decoded.width, decoded.height);
   const square = decoded.crop(Math.floor((decoded.width - side) / 2), Math.floor((decoded.height - side) / 2), side, side);
-  const out = side > size ? square.resize(size, size) : square;
-  const jpeg = await out.encodeJPEG(78);
-  const { error: upError } = await admin.storage
-    .from(bucket)
-    .upload(thumbName, jpeg, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
-  if (upError) throw new Error(`upload: ${upError.message}`);
-  return jpeg.byteLength;
+  const big = side > size ? square.clone().resize(size, size) : square.clone();
+  const small = side > size / 2 ? square.clone().resize(size / 2, size / 2) : square.clone();
+  let bytes = await upload(bucket, thumbName, big);
+  bytes += await upload(bucket, thumbName.replace(/\.thumb\.jpg$/, '.sm.jpg'), small);
+  return bytes;
 }
 
 Deno.serve(async (req) => {

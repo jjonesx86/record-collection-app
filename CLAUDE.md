@@ -207,8 +207,10 @@ the ones that matter.
   Supabase's `/storage/v1/render/image/…` endpoint (billed per image; the
   feature should be switched off in Storage → Settings). Instead job
   `make-thumbs` (pg_cron, every minute, 8 per run, imagescript in Deno)
-  stores `<path>.<version>.thumb.jpg` next to each image used by a record or
-  profile (covers 400×400, profile photos 256×256, ~30–40 KB); the version is
+  stores `<path>.<version>.thumb.jpg` (covers 400×400, photos 256×256,
+  ~36 KB) AND `<path>.<version>.sm.jpg` (half size, ~10 KB) next to each
+  image used by a record or profile; `thumbUrl` picks .sm for covers shown
+  at ≤ 110 px (Explore strips, list rows, cover wall); the version is
   the URL's `?v=` (covers) or `?t=` (profile photos), so replaced images get
   new thumbnails. RPC `thumbs_todo` lists what's missing; failures go to
   `thumb_failures` (3 tries). In the app use `AlbumArtImage` or `Thumb`
@@ -351,6 +353,15 @@ the ones that matter.
   back to `auth.getUser()`, which costs a round trip on every screen.
 - Settings' share switch caches the last known link name in the persisted
   store (`shareSlug`) and flips optimistically; it's hidden until known.
+- **Bundle size** (sign-in page JS ~675 → ~413 KB gzip, Nov 2026):
+  import icons as `import Ionicons from '@expo/vector-icons/Ionicons'` (the
+  package root bundles every icon set's glyph map); the web barcode scanner
+  loads zxing through ONE dynamic import (`src/services/barcodeDecoder.web.ts`)
+  — two separate `import()`s made a shared "__common" chunk that Expo loads
+  on every page. Check what a page loads with
+  `grep -o '<script[^>]*src="[^"]*"' dist/auth/login.html` after an export.
+- The sign-in cover wall waits for page load + browser idle, shows 24 small
+  covers, and falls back to the 400 px copy if a small one is missing.
 - `app/(tabs)/add/scan.tsx` (native) is still bundled on web by Expo Router;
   it must not import `expo-camera` at the top (its web build starts a QR
   worker that downloads jsQR from a CDN on every page).

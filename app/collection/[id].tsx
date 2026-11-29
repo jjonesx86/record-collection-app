@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCollectionStore } from '../../src/store/collectionStore';
 import * as ImagePicker from 'expo-image-picker';
 import { deleteRecord, moveToCollection, updateRecord, saveCover, uploadAlbumCoverPhoto } from '../../src/services/supabase';

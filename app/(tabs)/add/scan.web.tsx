@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
 import { useCollectionStore } from '../../../src/store/collectionStore';
 import { DiscogsResult } from '../../../src/types';
@@ -83,15 +83,15 @@ export default function ScanScreen() {
 
     async function start() {
       try {
+        // One on-demand chunk (see barcodeDecoder.web.ts for why).
         const {
           MultiFormatReader,
           BarcodeFormat,
           DecodeHintType,
           BinaryBitmap,
           HybridBinarizer,
-        } = await import('@zxing/library');
-
-        const { HTMLCanvasElementLuminanceSource } = await import('@zxing/browser');
+          HTMLCanvasElementLuminanceSource,
+        } = await import('../../../src/services/barcodeDecoder.web');
 
         if (cancelled) return;
 

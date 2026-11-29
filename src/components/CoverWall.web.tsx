@@ -3,7 +3,8 @@ import { fetchCoverWall } from '../services/supabase';
 import { thumbUrl } from '../services/images';
 import { colors } from '../theme';
 
-const TILE = 132;   // px
+const TILE = 120;   // px
+const COUNT = 24;
 const GAP = 10;
 const ROWS = 5;
 
@@ -17,8 +18,14 @@ export function CoverWall() {
   const [covers, setCovers] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    // Start only once the page has loaded and the browser is idle, so the
+    // covers never compete with the app code the sign-in form needs.
     let cancelled = false;
-    fetchCoverWall(36).then((c) => { if (!cancelled) setCovers(c); }).catch(() => {});
+    const go = () => fetchCoverWall(COUNT).then((c) => { if (!cancelled) setCovers(c); }).catch(() => {});
+    const idle = (cb: () => void) =>
+      ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (f: () => void, o?: object) => number }).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
+    if (document.readyState === 'complete') idle(go);
+    else window.addEventListener('load', () => idle(go), { once: true });
     return () => { cancelled = true; };
   }, []);
   useEffect(() => {
@@ -28,7 +35,8 @@ export function CoverWall() {
   }, [covers.length]);
 
   const rows = Array.from({ length: ROWS }, (_, r) =>
-    covers.filter((_, i) => i % ROWS === r).map((u) => thumbUrl(u, TILE) ?? u)
+    // Small (200 px) copies: the wall is dimmed, so they look the same at a quarter of the bytes.
+    covers.filter((_, i) => i % ROWS === r).map((u) => ({ small: thumbUrl(u, 100) ?? u, fallback: thumbUrl(u, TILE) ?? u }))
   ).filter((r) => r.length);
 
   return (
@@ -58,7 +66,9 @@ export function CoverWall() {
               {loop.map((src, i) => (
                 <img
                   key={i}
-                  src={src}
+                  src={src.small}
+                  // A brand-new cover may not have its small copy yet.
+                  onError={(e) => { const el = e.currentTarget; if (el.src !== src.fallback) el.src = src.fallback; }}
                   alt=""
                   loading="lazy"
                   decoding="async"

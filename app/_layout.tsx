@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { Stack, router, Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { onAuthStateChange, fetchUserProfileById } from '../src/services/supabase';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { headerOptions } from '../src/theme';

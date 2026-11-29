@@ -21,7 +21,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Href, router, useFocusEffect } from 'expo-router';
 import { ActivityItem, cachedSharedCollections, FamilyEvent, fetchFamilyEvents, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
 import { computeLeaderboard, computeMilestones, Leaderboard, Milestone, Ranked } from '../src/services/leaderboard';

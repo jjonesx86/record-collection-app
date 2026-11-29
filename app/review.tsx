@@ -14,7 +14,7 @@ import {
   DetailSuggestion,
 } from '../src/services/supabase';
 import { AlbumArtImage } from '../src/components/AlbumArtImage';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, column, radius, webHover, SAFE_BOTTOM } from '../src/theme';
 import { EmptyState } from '../src/components/EmptyState';
 

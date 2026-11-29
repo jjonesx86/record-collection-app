@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { AlbumArtImage } from '../../../src/components/AlbumArtImage';
 import { colors, column, SAFE_NONE } from '../../../src/theme';
 import { confirmThen, notify } from '../../../src/services/notify';
