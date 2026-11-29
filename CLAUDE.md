@@ -37,7 +37,8 @@ collections of the people in their **group** (family and friends).
   anon/authenticated" — intended.
 - **Sign-up (step 2, Nov 29):** after creating an account you land on the
   invite you came from (`afterSignUpPath`), else the welcome step
-  `/group?welcome=1` (create a group / join with a code / "Skip for now").
+  `/group?welcome=1` (create a group / join with a code / "Skip for now";
+  titled "Welcome", back and "Go to my collection" lead to /home).
   Email confirmation is on: the sign-up page shows "Check your email" and
   the email's link signs them in at `afterSignUpPath()` (welcome step or the
   invite). Profiles are created by the DB
@@ -161,14 +162,17 @@ app/
   index.tsx             entry; routes to /home or /auth/login
   auth/login.tsx, auth/signup.tsx
   (tabs)/home.tsx       the user's collection
-  (tabs)/explore.tsx    Explore tab (re-exports social.tsx)
+  (tabs)/explore.tsx    Explore: your group's collections; a card opens /c?id=<user id>
   (tabs)/add/           index, manual, scan (store mode: scan → ScanResultCard)
-  (tabs)/account.tsx    profile, email/password change, sign out
+  (tabs)/account.tsx    Settings (/account): profile, group, public link, CSV export + import,
+                        album details, account, Danger Zone
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
-  social.tsx            Explore: your group's collections; a card opens /c?id=<user id>
   group.tsx             Settings → Group: members, invite link/QR, owner tools, leave
   join.tsx              invite link /join?code= (works signed out)
-  upload.tsx            Settings: profile, sharing, CSV export (backup) + import, album art, account
+  upload.tsx, social.tsx  old addresses: redirect to /account and /explore. Tab
+                        screens must live in (tabs)/ — a screen file outside it is
+                        also its own tab-less page (Group's back once landed on
+                        a bare /upload titled "upload")
   c.tsx                 read-only collection: /c?u=<slug> (public link, signed out OK)
                         or /c?id=<user id> (someone in your group).
                         Cover mosaic header, Wish List first (gift prompt), then the
@@ -448,7 +452,7 @@ supabase/
   Stack pages use `...backTo('<fallback>')` (`src/components/HeaderBack.tsx`)
   so the back chevron is there even after a reload, when the stack has no
   history (the built-in one vanished). It goes back within its own stack,
-  else to the fallback (Stats → /home, Review → /upload,
+  else to the fallback (Stats → /home, Review and Group → /account (the Settings tab),
   Scan/Manual → /add, Privacy/Terms → /). Add it to any new stack page.
   **`?from=/path`**: a screen opened from another tab returns there (the Shop
   tab's scan button opens `/add/scan?from=/shopping`; the scanner passes

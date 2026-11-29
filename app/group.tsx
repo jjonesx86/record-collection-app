@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Href, router, useLocalSearchParams } from 'expo-router';
+import { Href, router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { HeaderBack } from '../src/components/HeaderBack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Thumb } from '../src/components/Thumb';
@@ -22,6 +23,13 @@ import { colors, column, radius, type, webHover, SAFE_BOTTOM } from '../src/them
 export default function GroupScreen() {
   // /group?welcome=1: right after creating an account (the welcome step).
   const { welcome } = useLocalSearchParams<{ welcome?: string }>();
+  const isWelcome = welcome === '1';
+  const navigation = useNavigation();
+  // The welcome step opens from the confirmation email with no history:
+  // back (and "Go to my collection") lead to the Collection tab, not Settings.
+  useEffect(() => {
+    if (isWelcome) navigation.setOptions({ title: 'Welcome', headerLeft: () => <HeaderBack fallback="/home" /> });
+  }, [isWelcome, navigation]);
   const [group, setGroup] = useState<Group | null | undefined>(undefined); // undefined = loading
   const [myId, setMyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,8 +83,13 @@ export default function GroupScreen() {
           {group ? (
             <InGroup group={group} myId={myId} busy={busy} run={run} />
           ) : (
-            <NoGroup busy={busy} run={run} welcome={welcome === '1'} />
+            <NoGroup busy={busy} run={run} welcome={isWelcome} />
           )}
+          {isWelcome && group ? (
+            <TouchableOpacity style={[styles.btn, styles.btnPrimary, styles.done]} onPress={() => router.replace('/home' as Href)} accessibilityRole="button">
+              <Text style={styles.btnPrimaryText}>Go to my collection</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -379,6 +392,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   intro: { ...type.secondary, lineHeight: 20, marginBottom: 6 },
   welcome: { ...type.title },
+  done: { marginTop: 8 },
   skip: { alignItems: 'center', gap: 4, marginTop: 18, paddingVertical: 8, ...webHover },
   error: { color: colors.danger, fontSize: 14 },
   status: { color: colors.success, fontSize: 14 },
