@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -16,6 +16,9 @@ export default function AddChoiceScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={SAFE_NONE}>
+      {/* Scrolls on short screens (a phone browser's toolbars leave ~650 px);
+          centred when it fits. */}
+      <ScrollView contentContainerStyle={styles.scroll}>
       <View style={styles.content}>
         <Text style={styles.heading}>Add an Album</Text>
         <Text style={styles.sub}>Where would you like to add it?</Text>
@@ -60,7 +63,7 @@ export default function AddChoiceScreen() {
           <View style={[styles.iconCircle, destination === 'wishlist' && styles.iconCircleWish]}>
             <Ionicons
               name="barcode-outline"
-              size={30}
+              size={26}
               color={destination === 'wishlist' ? WISHLIST_COLOR : COLLECTION_COLOR}
             />
           </View>
@@ -76,7 +79,7 @@ export default function AddChoiceScreen() {
           <View style={[styles.iconCircle, destination === 'wishlist' && styles.iconCircleWish]}>
             <Ionicons
               name="search-outline"
-              size={30}
+              size={26}
               color={destination === 'wishlist' ? WISHLIST_COLOR : COLLECTION_COLOR}
             />
           </View>
@@ -100,13 +103,15 @@ export default function AddChoiceScreen() {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: { ...column(520), flex: 1, padding: 24, gap: 16, justifyContent: 'center', alignItems: 'center' },
+  scroll: { flexGrow: 1, justifyContent: 'center' },
+  content: { ...column(520), paddingHorizontal: 20, paddingVertical: 20, gap: 14, alignItems: 'center' },
   heading: { ...type.title, marginBottom: 2 },
   sub: { fontSize: 16, color: colors.textSecondary, marginBottom: 6 },
   toggle: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.pill, padding: 4, gap: 4, marginBottom: 8 },
@@ -117,12 +122,12 @@ const styles = StyleSheet.create({
   pillTextOnAccent: { color: colors.onAccent },
   pillTextOnGold: { color: colors.onGold },
   option: {
-    width: '100%', backgroundColor: colors.card, borderRadius: radius.lg, padding: 24,
-    alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, ...webHover,
+    width: '100%', backgroundColor: colors.card, borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 20,
+    alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, ...webHover,
   },
   iconCircle: {
-    width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.accentSoft, marginBottom: 4,
+    width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accentSoft, marginBottom: 2,
   },
   iconCircleWish: { backgroundColor: colors.goldSoft },
   optionTitle: { ...type.heading },
