@@ -271,7 +271,13 @@ the ones that matter.
   don't hard-code hex colours in screens.
 - Headers: `headerOptions` from the theme (no hairline, chevron-only back).
   The Add tab's header comes from its own stack (no double header).
-- Section headings on Collection and the public page: title case, 20 px, count
+- **Type scale** (`type` in the theme): hero 26 (album page / public page
+  name), title 22 (one big in-page title), heading 17 (= header titles;
+  section headings like Wish List, Leaderboard, Recent Activity; dialog and
+  empty-state titles), cardTitle 16, body 16, secondary 14, caption 12,
+  `section` 12 uppercase label. Section headings are never bigger than the
+  screen title. Use the tokens instead of ad-hoc font sizes.
+- Section headings on Collection and the public page: title case, count
   beside the title. Small uppercase labels (`type.section`) are for grouped
   settings-style sections (Settings, Stats, Tracklist).
 - Desktop widths: `column()` (720 px) for forms/settings/legal,
@@ -293,10 +299,10 @@ the ones that matter.
   "I bought this!", duplicate confirmations and many Settings messages.)
 - Settings keeps "Delete Entire Catalog" alone in a red Danger Zone.
 
-## Explore: Recently Added + "who has it" (Nov 2026)
+## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 
 - Explore = collections (yours first, **no "You" label** — owner's request),
-  then "Recently Added": newest albums across shared collections plus your
+  then "Recent Activity": newest albums across shared collections plus your
   own (RPC `recent_activity`, security invoker), grouped one row per person
   per day per collection/wish list (`src/services/activity.ts`), first 5
   groups + "Show more". No date cutoff (family adds are rare). Tapping a
@@ -308,7 +314,8 @@ the ones that matter.
   punctuation, leading "The"). Only shared collections (and yours) appear.
 - `public_collection` returns the owner's `user_id` (to exclude them from
   who-has).
-- **Family Leaderboard** (above Recently Added) and **milestone posts** in the
+- **Leaderboard** (above Recent Activity; not "Family" — not everyone is
+  family) and **milestone posts** in the
   feed, computed in `src/services/leaderboard.ts` from RPC `family_events`
   (every album in shared collections plus your own; the feed uses it too).
   Designed so small collections can win: Top collector (albums added to a

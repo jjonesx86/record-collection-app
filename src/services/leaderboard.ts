@@ -1,5 +1,5 @@
 /**
- * Explore's Family Leaderboard and milestone posts, computed from
+ * Explore's Leaderboard and milestone posts, computed from
  * family_events (every album in shared collections plus your own).
  * Everything here resets or measures effort, so smaller collections can win:
  *  - Top collector: albums added to a collection this calendar month

@@ -1,6 +1,6 @@
 /**
- * Explore: a directory of shared collections (yours first), then "Recently
- * added" — the newest albums across the family, one row per person per day.
+ * Explore: a directory of shared collections (yours first), then "Recent
+ * Activity" — the newest albums and milestones across shared collections, one row per person per day.
  * Tapping a collection opens its public page (/c?u=<slug>); tapping a cover
  * opens that album (yours: the album page; others: /c?u=<slug>&a=<id>).
  *
@@ -162,12 +162,13 @@ function toActivity(events: FamilyEvent[]): ActivityItem[] {
     }));
 }
 
-/** Three small competitions that reset or reward effort, so anyone can win. */
+/** Three small competitions that reset or reward effort, so anyone can win.
+ * Titled just "Leaderboard": not everyone on Vinyly is family. */
 function FamilyLeaderboard({ board, stacked }: { board: Leaderboard; stacked: boolean }) {
   // Phones: one full-width row per competition; wider screens: three tiles.
   return (
     <View style={styles.board}>
-      <Text style={styles.feedTitle}>Family Leaderboard</Text>
+      <Text style={styles.feedTitle}>Leaderboard</Text>
       <View style={[styles.boardRow, stacked && styles.boardStacked]}>
         <BoardTile icon="trophy" title={`Top collector · ${board.monthLabel}`} rows={board.topCollector} unit={(n) => `${n} album${n === 1 ? '' : 's'}`} empty="Nobody yet this month. Add an album to take the lead!" />
         <BoardTile icon="flame" title="Hot streak" rows={board.streaks} unit={(n) => `${n} week${n === 1 ? '' : 's'}`} empty="Add an album this week to start a streak." />
@@ -249,7 +250,7 @@ function RecentlyAdded({ groups, milestones, myId, showAll, onShowAll }: {
   const shown = showAll ? rows : rows.slice(0, FIRST_ROWS);
   return (
     <View style={styles.feed}>
-      <Text style={styles.feedTitle}>Recently Added</Text>
+      <Text style={styles.feedTitle}>Recent Activity</Text>
       {shown.map((r) =>
         r.group ? (
           <ActivityRow key={r.key} group={r.group} mine={r.group.userId === myId} />
@@ -373,7 +374,7 @@ const styles = StyleSheet.create({
   avatar: { width: 56, height: 56, borderRadius: 28 },
   avatarPlaceholder: { backgroundColor: '#2f2f4a', alignItems: 'center', justifyContent: 'center' },
   cardBody: { flex: 1, minWidth: 0 },
-  name: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  name: { ...type.cardTitle },
   counts: { color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 3 },
   wish: { color: '#F5A623' },
   covers: { flexDirection: 'row', gap: 4, marginTop: 10 },
@@ -382,7 +383,7 @@ const styles = StyleSheet.create({
 
   // Recently added
   feed: { marginTop: 12, gap: 14 },
-  feedTitle: { fontSize: 20, fontWeight: '800', color: colors.text, marginBottom: 2 },
+  feedTitle: { ...type.heading, marginBottom: 2 },
   activity: { backgroundColor: colors.card, borderRadius: radius.lg, paddingVertical: 12, gap: 10 },
   activityHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   activityAvatar: { width: 28, height: 28, borderRadius: 14 },

@@ -34,14 +34,26 @@ export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
 export const MAX_WIDTH = 720;
 export const MAX_WIDTH_WIDE = 1100;
 
-export const type: Record<string, TextStyle> = {
-  title: { fontSize: 26, fontWeight: '800', color: colors.text },
-  heading: { fontSize: 20, fontWeight: '700', color: colors.text },
-  body: { fontSize: 16, color: colors.text },
-  secondary: { fontSize: 14, color: colors.textSecondary },
-  caption: { fontSize: 12, color: colors.textMuted },
+/**
+ * One type scale for every screen (Nov 2026 font audit):
+ *  hero 26  album name on its page, collection name on the public page
+ *  title 22 the one big in-page title (Add an Album, Import Complete)
+ *  heading 17 screen titles (headers), section headings (Wish List,
+ *            Leaderboard, Recent Activity), dialog and empty-state titles
+ *  cardTitle 16 names on cards and tiles
+ *  body 16 / secondary 14 / caption 12; `section` = small uppercase label
+ * Section headings are never bigger than the screen title.
+ */
+export const type = {
+  hero: { fontSize: 26, fontWeight: '800', color: colors.text } as TextStyle,
+  title: { fontSize: 22, fontWeight: '800', color: colors.text } as TextStyle,
+  heading: { fontSize: 17, fontWeight: '700', color: colors.text } as TextStyle,
+  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.text } as TextStyle,
+  body: { fontSize: 16, color: colors.text } as TextStyle,
+  secondary: { fontSize: 14, color: colors.textSecondary } as TextStyle,
+  caption: { fontSize: 12, color: colors.textMuted } as TextStyle,
   /** Section labels everywhere: "WISH LIST", "COLLECTION PROFILE", "BY GENRE". */
-  section: { fontSize: 13, fontWeight: '700', letterSpacing: 0.8, color: colors.textMuted, textTransform: 'uppercase' },
+  section: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, color: colors.textMuted, textTransform: 'uppercase' } as TextStyle,
 };
 
 /** Centred column with a readable max width (phones: full width). */
@@ -51,7 +63,7 @@ export const column = (max = MAX_WIDTH): ViewStyle => ({ width: '100%', maxWidth
 export const headerOptions = {
   headerStyle: { backgroundColor: colors.bg },
   headerTintColor: colors.text,
-  headerTitleStyle: { color: colors.text, fontWeight: '700' as const, fontSize: 17 },
+  headerTitleStyle: { color: colors.text, fontWeight: '700' as const, fontSize: 17 }, // = type.heading
   headerShadowVisible: false,          // no hairline under the header
   headerBackButtonDisplayMode: 'minimal' as const, // just the chevron, no squeezed back title
   contentStyle: { backgroundColor: colors.bg },

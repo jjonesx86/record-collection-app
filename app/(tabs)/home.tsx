@@ -32,7 +32,7 @@ import {
 } from '../../src/services/browse';
 import { VinylRecord } from '../../src/types';
 import { Thumb } from '../../src/components/Thumb';
-import { colors, column, MAX_WIDTH_WIDE } from '../../src/theme';
+import { colors, column, MAX_WIDTH_WIDE, type } from '../../src/theme';
 import { EmptyState } from '../../src/components/EmptyState';
 
 export default function HomeScreen() {
@@ -83,7 +83,7 @@ export default function HomeScreen() {
         <View style={styles.sectionHeader}>
           <Ionicons
             name={row.wishlist ? 'gift-outline' : 'disc-outline'}
-            size={20}
+            size={17}
             color={row.wishlist ? colors.gold : colors.text}
           />
           <Text style={[styles.sectionHeaderText, row.wishlist && styles.sectionHeaderWishlist]}>{row.title}</Text>
@@ -212,9 +212,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#ffffff',
+    ...type.heading,
     flex: 1,
   },
   errorBanner: {
@@ -247,15 +245,13 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   sectionHeaderText: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
+    ...type.heading,
   },
   sectionHeaderWishlist: {
     color: colors.gold,
   },
   sectionCount: {
-    fontSize: 15,
+    fontSize: 14,
     color: colors.textMuted,
     marginLeft: 2,
   },

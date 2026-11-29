@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
   // Preview
   previewContainer: { ...column(), flex: 1, padding: 16, gap: 12 },
   previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  previewTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  previewTitle: { ...type.heading },
   previewCount: { fontSize: 14, color: colors.textMuted },
   previewRow: { backgroundColor: colors.card, borderRadius: radius.sm, padding: 12, marginBottom: 6 },
   previewAlbum: { fontSize: 15, fontWeight: '600', color: colors.text },
@@ -995,7 +995,7 @@ const styles = StyleSheet.create({
 
   // Done
   doneContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
-  doneHeading: { fontSize: 24, fontWeight: '700', color: colors.text },
+  doneHeading: { ...type.title },
   doneSub: { fontSize: 15, color: colors.textSecondary, textAlign: 'center' },
 
   mono: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 12, color: colors.textSecondary },
@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 32,
   },
   confirmBox: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 24, width: '100%', maxWidth: 340, gap: 12 },
-  confirmTitle: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  confirmTitle: { ...type.heading, textAlign: 'center' },
   confirmMsg: { fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
   confirmActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   confirmCancel: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', ...webHover },

@@ -52,6 +52,7 @@ import { Thumb } from '../src/components/Thumb';
 import { BuyLinks } from '../src/components/BuyLinks';
 import { FlipCover } from '../src/components/FlipCover';
 import { WhoHasIt } from '../src/components/WhoHasIt';
+import { colors, type } from '../src/theme';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -90,7 +91,7 @@ export default function PublicCollectionScreen() {
       return;
     }
     let cancelled = false;
-    // ?a=<album id> (from Explore's Recently Added) opens that album's sheet.
+    // ?a=<album id> (from Explore's Recent Activity) opens that album's sheet.
     let albumId = typeof params.a === 'string' ? params.a : '';
     if (!albumId && Platform.OS === 'web' && typeof window !== 'undefined') {
       albumId = new URLSearchParams(window.location.search).get('a') ?? '';
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: { width: '100%', alignSelf: 'center', paddingBottom: 24 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
-  messageTitle: { fontSize: 20, fontWeight: '700', color: '#fff', marginTop: 8 },
+  messageTitle: { ...type.heading, marginTop: 8 },
   messageText: { fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.6)', textAlign: 'center', maxWidth: 360 },
 
   hero: { marginBottom: 8 },
@@ -409,7 +410,7 @@ const styles = StyleSheet.create({
   heroBody: { alignItems: 'center', marginTop: -52, paddingHorizontal: 16 },
   avatar: { width: 104, height: 104, borderRadius: 52, borderWidth: 4, borderColor: '#1a1a2e' },
   avatarPlaceholder: { backgroundColor: '#2a2a44', alignItems: 'center', justifyContent: 'center' },
-  heroName: { marginTop: 12, fontSize: 28, fontWeight: '800', color: '#fff', textAlign: 'center' },
+  heroName: { ...type.hero, marginTop: 12, textAlign: 'center' },
   statsRow: { flexDirection: 'row', gap: 28, marginTop: 14 },
   stat: { alignItems: 'center' },
   statValue: { fontSize: 20, fontWeight: '700', color: '#fff' },
@@ -418,8 +419,8 @@ const styles = StyleSheet.create({
   sectionIntro: { paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12 },
   collectionIntro: { paddingTop: 16, paddingBottom: 8 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sectionTitle: { fontSize: 22, fontWeight: '800', color: '#fff' },
-  sectionCount: { fontSize: 15, color: 'rgba(255,255,255,0.45)', marginLeft: 2 },
+  sectionTitle: { ...type.heading },
+  sectionCount: { fontSize: 14, color: colors.textMuted, marginLeft: 2 },
   sectionSub: { marginTop: 4, fontSize: 14, color: 'rgba(255,255,255,0.6)' },
   empty: { color: '#888', textAlign: 'center', padding: 32, fontSize: 15 },
 

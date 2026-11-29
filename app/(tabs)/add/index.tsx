@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 type Destination = 'collection' | 'wishlist';
 
-import { colors, column, radius, webHover } from '../../../src/theme';
+import { colors, column, radius, type, webHover } from '../../../src/theme';
 
 const COLLECTION_COLOR = colors.accent;
 const WISHLIST_COLOR = colors.gold;
@@ -91,7 +91,7 @@ export default function AddChoiceScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: { ...column(520), flex: 1, padding: 24, gap: 16, justifyContent: 'center', alignItems: 'center' },
-  heading: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: 2 },
+  heading: { ...type.title, marginBottom: 2 },
   sub: { fontSize: 16, color: colors.textSecondary, marginBottom: 6 },
   toggle: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: radius.pill, padding: 4, gap: 4, marginBottom: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 18, borderRadius: radius.pill, ...webHover },
@@ -109,6 +109,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft, marginBottom: 4,
   },
   iconCircleWish: { backgroundColor: colors.goldSoft },
-  optionTitle: { fontSize: 19, fontWeight: '700', color: colors.text },
+  optionTitle: { ...type.heading },
   optionSub: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
 });
