@@ -149,9 +149,11 @@ collections of the people in their **group** (family and friends).
   this"), `unclaim_gift` (claimer only). Trigger `end_gift_claim` deletes the
   claim when the album leaves the wish list (bought/received); deleting the
   record cascades. One claim per wish-list record (per person, not per album).
-- Where: the collection page's album sheet (`GiftClaimBox`,
-  `src/components/GiftClaim.tsx`: claim / "Not getting it after all" /
-  "X is getting this"), gold "You're getting it" / dark "Taken" badges on the
+- Where: the collection page's album view (`GiftClaimBox`,
+  `src/components/GiftClaim.tsx`: a full-width gold "I'm getting this"
+  button shaped like "I bought this!"; claimed → gold outline "You're
+  getting this" + "Not getting it after all"; someone else → grey "X is
+  getting this"; no boxed panel — owner's taste), gold "You're getting it" / dark "Taken" badges on the
   wish-list covers (`CoverTile` `badge`), and the **Shop tab**: albums only
   others want have a gift button (one tap claims; several people wanting it →
   opens the album to pick whose), names show "(you're getting it)" /
@@ -247,7 +249,8 @@ app/
   c.tsx                 read-only collection: /c?u=<slug> (public link, signed out OK)
                         or /c?id=<user id> (someone in your group).
                         Cover mosaic header, Wish List first (gift prompt), then the
-                        collection with search/sort/filters; tap an album → detail sheet
+                        collection with search/sort/filters; tap an album → a full-screen
+                        view laid out like your own album page (glow hero, one gold action)
   (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins,
                         gift claiming ("I'm getting this")
   stats.tsx             collection stats, linked from the Collection header
@@ -554,7 +557,8 @@ supabase/
   `MAX_WIDTH_WIDE` (1100 px) for the Collection grid and public page.
 - Album page (`app/collection/[id].tsx`): cover hero with a CSS glow
   (`HeroGlow.tsx`) and the flip cover, one primary action ("I bought
-  this!" for wish-list albums), buy links; occasional actions in the header's ⋯
+  this!" for wish-list albums), buy links (no "On your wish list" badge:
+  the owner found it noise; the action says it); occasional actions in the header's ⋯
   menu; editing has Cancel/Save in the header.
 - Covers flip to show the tracklist (`FlipCover.tsx`, CSS 3D; tap, click,
   Enter or Space; cross-fade with "reduce motion") on
