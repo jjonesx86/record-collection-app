@@ -58,7 +58,8 @@ collections of the people in their **group** (family and friends).
   in the user metadata (confirmation email + `emailRedirectTo` as before).
   The Auth hook **Before User Created** → Postgres function
   `hook_require_signup_ticket` refuses any new user without a valid ticket,
-  so the captcha can't be skipped by calling Supabase directly. With the hook
+  so the captcha can't be skipped by calling Supabase directly (all live since
+  Nov 29, 2026: direct /auth/v1/signup → 403, e2e 31/31 on vinyly.ai). With the hook
   on, the dashboard's "Add user"/"Invite user" are refused too (switch it off
   briefly). Test accounts are made by SQL and don't go through it. Password
   reset is protected by Supabase's email rate limits (a captcha there could
