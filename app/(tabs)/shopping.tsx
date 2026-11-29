@@ -1,18 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Href, router, Stack } from 'expo-router';
+import { Href, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Thumb } from '../src/components/Thumb';
-import { EmptyState } from '../src/components/EmptyState';
-import { deleteRecord, fetchFamilyEvents, getCurrentUser, markWishlistBought, updateRecord } from '../src/services/supabase';
-import { sectionsByLetter, shoppingList, ShoppingItem, Wanter } from '../src/services/storeMode';
-import { useCollectionStore } from '../src/store/collectionStore';
-import { confirmThen, errorMessage } from '../src/services/notify';
-import { colors, column, radius, type, webHover, SAFE_BOTTOM } from '../src/theme';
+import { Thumb } from '../../src/components/Thumb';
+import { EmptyState } from '../../src/components/EmptyState';
+import { deleteRecord, fetchFamilyEvents, getCurrentUser, markWishlistBought, updateRecord } from '../../src/services/supabase';
+import { sectionsByLetter, shoppingList, ShoppingItem, Wanter } from '../../src/services/storeMode';
+import { useCollectionStore } from '../../src/store/collectionStore';
+import { confirmThen, errorMessage } from '../../src/services/notify';
+import { colors, column, radius, type, webHover, SAFE_NONE } from '../../src/theme';
 
 /**
- * Shopping list (store mode, Nov 2026): every wish list you can see (shared
+ * Shop tab (store mode, Nov 2026; a tab of its own since Nov 29, URL
+ * /shopping): every wish list you can see (shared
  * collections plus yours) as one list, one row per album with who wants it,
  * sorted and lettered by artist like a record store's bins ("The Beatles"
  * under B). The last list is saved on the device, so it opens with no signal.
@@ -184,22 +185,7 @@ export default function ShoppingListScreen() {
   const barVisible = selected.length > 0 || !!done;
 
   return (
-    <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
-      <Stack.Screen
-        options={{
-          title: 'Shopping List',
-          headerRight: () => (
-            <TouchableOpacity
-              onPress={() => router.push('/add/scan' as Href)}
-              style={styles.headerBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Scan a barcode"
-            >
-              <Ionicons name="barcode-outline" size={24} color={colors.accent} />
-            </TouchableOpacity>
-          ),
-        }}
-      />
+    <SafeAreaView style={styles.container} edges={SAFE_NONE}>
       <ScrollView contentContainerStyle={[styles.scroll, barVisible && styles.scrollWithBar]}>
         <View style={styles.inner}>
           <Text style={styles.intro}>
@@ -331,7 +317,6 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 32 },
   scrollWithBar: { paddingBottom: 150 },
   inner: { ...column(), paddingHorizontal: 16, paddingTop: 8, gap: 12 },
-  headerBtn: { paddingHorizontal: 12, paddingVertical: 6, ...webHover },
   intro: { ...type.secondary },
   chips: { gap: 8, paddingVertical: 2 },
   chip: { backgroundColor: colors.card, borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 14, maxWidth: 220, ...webHover },

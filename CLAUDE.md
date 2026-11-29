@@ -79,8 +79,8 @@ app/
   c.tsx                 PUBLIC read-only shared collection: /c?u=<slug> (works signed out).
                         Cover mosaic header, Wish List first (gift prompt), then the
                         collection with search/sort/filters; tap an album → detail sheet
+  (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins
   stats.tsx             collection stats, linked from the Collection header
-  shopping.tsx          Shopping List (store mode): everyone's wish lists, sorted like the bins
   review.tsx            review suggested album details (Settings → Album Details)
   privacy.tsx, terms.tsx
 src/
@@ -266,8 +266,11 @@ supabase/
   barcode → "Couldn't identify" + Search by name.
 - Matching (`src/services/storeMode.ts`): `normMusic` = the database's
   `norm_music` (case, leading "The", punctuation) plus accent folding.
-- **Shopping List** (`app/shopping.tsx`; Add tab → "Going record shopping?",
-  the scanner's "Shopping list" button; its header has a scan button): RPC
+- **Shop tab** = Shopping List (`app/(tabs)/shopping.tsx`, URL `/shopping`;
+  tabs are Collection, Add, **Shop**, Explore, Settings — promoted to a tab
+  Nov 29 by the owner; the Add tab's "Going record shopping?" card was then
+  removed to avoid two ways in; the scanner keeps a "Shopping list" button;
+  the tab's header has a scan button, set in `(tabs)/_layout.tsx`): RPC
   `family_events` wish-list rows merged per album with who wants it (you
   first), sorted and lettered like record bins ("The Beatles" under B,
   Discogs " (3)" suffixes hidden), filter chips per person. **Checkboxes
@@ -332,7 +335,7 @@ supabase/
   Stack pages use `...backTo('<fallback>')` (`src/components/HeaderBack.tsx`)
   so the back chevron is there even after a reload, when the stack has no
   history (the built-in one vanished). It goes back within its own stack,
-  else to the fallback (Shopping → /add, Stats → /home, Review → /upload,
+  else to the fallback (Stats → /home, Review → /upload,
   Scan/Manual → /add, Privacy/Terms → /). Add it to any new stack page.
   The Add tab's header comes from its own stack (no double header).
 - **Type scale** (`type` in the theme): hero 26 (album page / public page
