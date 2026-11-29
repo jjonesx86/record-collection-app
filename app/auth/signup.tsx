@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   Image,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   StyleSheet,
   Text,
   TextInput,

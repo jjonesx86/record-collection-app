@@ -1,6 +1,4 @@
 import { createClient, AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readAsBase64 } from './fileSystem';
 import { prepareCoverPhoto } from './coverPhoto';
 import { Track, VinylRecord } from '../types';
@@ -18,10 +16,9 @@ function db(): any {
     }
     _client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
-        storage: Platform.OS === 'web' ? undefined : AsyncStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: Platform.OS === 'web',
+        detectSessionInUrl: true,
       },
     });
   }
@@ -66,12 +63,14 @@ export async function updatePassword(password: string): Promise<void> {
   if (error) throw error;
 }
 
+/** This site's origin (https://vinyly.ai during static pre-render, which has no window). */
+function siteOrigin(): string {
+  return typeof window !== 'undefined' ? window.location.origin : 'https://vinyly.ai';
+}
+
 /** Where password-reset emails send people. Must be in Supabase Auth → URL Configuration → Redirect URLs. */
 function passwordResetUrl(): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `${window.location.origin}/auth/reset`;
-  }
-  return 'https://vinyly.ai/auth/reset';
+  return `${siteOrigin()}/auth/reset`;
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
@@ -126,10 +125,7 @@ export function slugify(name: string): string {
 }
 
 export function shareUrl(slug: string): string {
-  const origin = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? window.location.origin
-    : 'https://vinyly.ai';
-  return `${origin}/c?u=${encodeURIComponent(slug)}`;
+  return `${siteOrigin()}/c?u=${encodeURIComponent(slug)}`;
 }
 
 export async function fetchMyShareSlug(): Promise<string | null> {
@@ -218,13 +214,6 @@ export interface ActivityItem {
   collection_name: string;
   slug: string | null;
   profile_image_url: string | null;
-}
-
-/** Newest albums from shared collections plus your own (RPC recent_activity). */
-export async function fetchRecentActivity(max = 40): Promise<ActivityItem[]> {
-  const { data, error } = await db().rpc('recent_activity', { max_rows: max });
-  if (error) throw error;
-  return (data ?? []) as ActivityItem[];
 }
 
 export interface FamilyEvent {
@@ -484,11 +473,6 @@ export async function dismissDetailSuggestion(recordId: string): Promise<void> {
 /** A real image link (CSV imports sometimes left junk like "#NAME?"). */
 export function isUsableCoverUrl(url?: string | null): url is string {
   return !!url && /^https:\/\//i.test(url);
-}
-
-/** Already stored in our bucket. */
-export function isStoredCover(url?: string | null): boolean {
-  return !!url && url.includes('/storage/v1/object/public/album-covers/');
 }
 
 /**

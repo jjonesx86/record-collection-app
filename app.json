@@ -3,54 +3,19 @@
     "name": "Vinyly",
     "slug": "record_collection_app",
     "version": "1.2.0",
-    "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "recordcollection",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#111111"
-    },
-    "ios": {
-      "supportsTablet": true,
-      "infoPlist": {
-        "NSCameraUsageDescription": "Used to scan vinyl record barcodes",
-        "NSPhotoLibraryUsageDescription": "Used to set your collection profile photo",
-        "ITSAppUsesNonExemptEncryption": false
-      },
-      "bundleIdentifier": "com.jonesfamily.recordcollection"
-    },
-    "android": {
-      "package": "com.jonesfamily.recordcollection",
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
-      ]
-    },
+    "userInterfaceStyle": "dark",
     "web": {
       "bundler": "metro",
       "output": "static",
       "favicon": "./assets/favicon.png",
       "name": "Vinyly",
       "shortName": "Vinyly",
-      "description": "Your family vinyl record collection"
+      "description": "Your vinyl collection, catalogued & shared"
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "Used to scan vinyl record barcodes"
-        }
-      ],
       "expo-font"
     ],
     "experiments": {
@@ -61,12 +26,6 @@
       "eas": {
         "projectId": "a9c63d3c-adc1-4f92-9ddf-ca06e87e1d63"
       }
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/a9c63d3c-adc1-4f92-9ddf-ca06e87e1d63"
     }
   }
 }

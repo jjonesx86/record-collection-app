@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AlbumArtImage } from './AlbumArtImage';
 import { VinylRecord } from '../types';
 import { colors } from '../theme';
@@ -33,7 +33,7 @@ export function CoverTile({ record, size, onPress, highlight }: TileProps) {
         const { pressed, hovered } = state as { pressed: boolean; hovered?: boolean };
         return [
           { width: size },
-          Platform.OS === 'web' && ({ cursor: 'pointer', transition: 'transform 150ms ease-out' } as object),
+          ({ cursor: 'pointer', transition: 'transform 150ms ease-out' } as object),
           hovered && { transform: [{ translateY: -3 }] },
           pressed && { opacity: 0.75 },
         ];

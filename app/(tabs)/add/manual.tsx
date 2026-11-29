@@ -1,15 +1,10 @@
 import React, { useState } from 'react';
 import {
-  Alert,
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
   ActivityIndicator,
 } from 'react-native';
@@ -212,11 +207,7 @@ export default function ManualEntryScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={SAFE_NONE}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <KeyboardDismissWrapper>
+      <View style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {artUrl ? (
             <View style={styles.artPreview}>
@@ -269,8 +260,7 @@ export default function ManualEntryScreen() {
             )}
           </TouchableOpacity>
         </ScrollView>
-        </KeyboardDismissWrapper>
-      </KeyboardAvoidingView>
+      </View>
 
       <DiscogsResultsPicker
         visible={pickerVisible}
@@ -281,15 +271,6 @@ export default function ManualEntryScreen() {
         onClose={() => setPickerVisible(false)}
       />
     </SafeAreaView>
-  );
-}
-
-function KeyboardDismissWrapper({ children }: { children: React.ReactElement }) {
-  if (Platform.OS === 'web') return children;
-  return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      {children}
-    </TouchableWithoutFeedback>
   );
 }
 

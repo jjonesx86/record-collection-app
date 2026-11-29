@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TextInputProps,
+  ScrollView, StyleSheet, Text, TextInput, TextInputProps,
   TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -28,7 +28,7 @@ export function AuthShell({ children, pitch = false }: { children: React.ReactNo
   return (
     <SafeAreaView style={styles.root}>
       <CoverWall />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.scroll, wide && styles.scrollWide]} keyboardShouldPersistTaps="handled">
           {wide && pitch ? (
             <View style={styles.brand}>
@@ -37,11 +37,11 @@ export function AuthShell({ children, pitch = false }: { children: React.ReactNo
             </View>
           ) : null}
           <View style={styles.column}>
-            <View style={[styles.card, Platform.OS === 'web' && (styles.glass as object)]}>{children}</View>
+            <View style={[styles.card, styles.glass as object]}>{children}</View>
             {!wide && pitch ? <Pitch compact /> : null}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

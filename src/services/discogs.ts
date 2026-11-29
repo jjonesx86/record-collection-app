@@ -8,22 +8,19 @@
  *
  * - Every request goes through one queue: at most ~1 request/second and never
  *   more than WINDOW_MAX in any 60s window. Browsers can't read Discogs'
- *   X-Discogs-Ratelimit-* headers (not exposed via CORS), so we pace ourselves;
- *   on native we also honour the remaining count when the headers are visible.
+ *   X-Discogs-Ratelimit-* headers (not exposed via CORS), so we pace ourselves.
  * - A 429 pauses the whole queue and retries with backoff; transient 5xx retry once.
  * - Searches make at most 2 requests (vinyl, then any format), US pressings first.
  * - No speculative release fetches: release details are fetched one at a time,
  *   only when needed.
  * - Responses are cached in memory for the session.
- * - On web the token is sent as a query param with no custom headers, so the
+ * - The token is sent as a query param with no custom headers, so the
  *   browser doesn't send a CORS preflight before every request.
  */
-import { Platform } from 'react-native';
 import { DiscogsResult, DiscogsSearchResponse, DiscogsRawResult, Track } from '../types';
 
 const BASE_URL = 'https://api.discogs.com';
 const TOKEN = process.env.EXPO_PUBLIC_DISCOGS_TOKEN ?? '';
-const IS_WEB = Platform.OS === 'web';
 
 const MIN_INTERVAL_MS = 1100;   // ~55 req/min at most, steady
 const WINDOW_MS = 60_000;
@@ -72,12 +69,7 @@ function aborted(signal?: AbortSignal): Error {
 
 async function sendWithRetry(path: string, signal?: AbortSignal): Promise<unknown> {
   const url = new URL(BASE_URL + path);
-  const init: RequestInit = {};
-  if (IS_WEB) {
-    if (TOKEN) url.searchParams.set('token', TOKEN);
-  } else {
-    init.headers = { 'User-Agent': 'VinylyApp/1.0 +https://vinyly.ai', Authorization: `Discogs token=${TOKEN}` };
-  }
+  if (TOKEN) url.searchParams.set('token', TOKEN);
 
   for (let attempt = 0; ; attempt++) {
     if (signal?.aborted) throw aborted(signal);
@@ -91,16 +83,10 @@ async function sendWithRetry(path: string, signal?: AbortSignal): Promise<unknow
     let response: Response;
     try {
       discogsStats.sent++;
-      response = await fetch(url.toString(), { ...init, signal: controller.signal });
+      response = await fetch(url.toString(), { signal: controller.signal });
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
-    }
-
-    // Native can see the rate-limit headers; slow down before running out.
-    const remaining = Number(response.headers.get('x-discogs-ratelimit-remaining'));
-    if (Number.isFinite(remaining) && response.headers.has('x-discogs-ratelimit-remaining') && remaining <= 3) {
-      pausedUntil = Math.max(pausedUntil, Date.now() + 15_000);
     }
 
     if (response.status === 429) {

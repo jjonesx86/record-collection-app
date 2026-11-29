@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -21,9 +20,8 @@ export default function TabLayout() {
         tabBarActiveTintColor: ACTIVE,
         tabBarInactiveTintColor: INACTIVE,
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '500',
-          ...Platform.select({ web: { fontSize: 10 } }),
         },
       }}
     >
@@ -31,7 +29,7 @@ export default function TabLayout() {
         name="home"
         options={{
           headerShown: false,
-          tabBarLabel: Platform.select({ web: 'Collection', default: 'My Collection' }),
+          tabBarLabel: 'Collection',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="disc-outline" size={size} color={color} />
           ),

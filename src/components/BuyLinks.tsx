@@ -1,9 +1,9 @@
 import React from 'react';
-import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { buyLinks } from '../services/buyLinks';
 import type { VinylRecord } from '../types';
 
-// On web each button is a real <a target="_blank"> link (React Native Web
+// Each button is a real <a target="_blank"> link (React Native Web
 // renders a View with `href` as an anchor). Opening with window.open() from a
 // tap handler behaved differently per site/browser: Discogs replaced the
 // current page instead of opening a tab.
@@ -20,28 +20,15 @@ export function BuyLinks({ record, theme = 'dark' }: {
     <View style={styles.wrap}>
       <Text style={[styles.heading, dark ? styles.headingDark : styles.headingLight]}>Buy:</Text>
       {buyLinks(record).map((l) => (
-        Platform.OS === 'web' ? (
-          <View
-            key={l.store}
-            style={[styles.pill, dark ? styles.pillDark : styles.pillLight]}
-            accessibilityRole="link"
-            accessibilityLabel={`Buy ${record.album} on ${l.store} (opens in a new tab)`}
-            {...webLink(l.url)}
-          >
-            <Text style={[styles.store, dark ? styles.storeDark : styles.storeLight]}>{l.store}</Text>
-          </View>
-        ) : (
-          <TouchableOpacity
-            key={l.store}
-            style={[styles.pill, dark ? styles.pillDark : styles.pillLight]}
-            onPress={() => Linking.openURL(l.url)}
-            activeOpacity={0.75}
-            accessibilityRole="link"
-            accessibilityLabel={`Buy ${record.album} on ${l.store}`}
-          >
-            <Text style={[styles.store, dark ? styles.storeDark : styles.storeLight]}>{l.store}</Text>
-          </TouchableOpacity>
-        )
+        <View
+          key={l.store}
+          style={[styles.pill, dark ? styles.pillDark : styles.pillLight]}
+          accessibilityRole="link"
+          accessibilityLabel={`Buy ${record.album} on ${l.store} (opens in a new tab)`}
+          {...webLink(l.url)}
+        >
+          <Text style={[styles.store, dark ? styles.storeDark : styles.storeLight]}>{l.store}</Text>
+        </View>
       ))}
     </View>
   );

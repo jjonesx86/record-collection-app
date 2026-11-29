@@ -11,8 +11,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,7 +30,7 @@ type Status = 'checking' | 'ready' | 'invalid' | 'done';
 
 /** Error Supabase put in the URL (e.g. expired link), read before the client clears it. */
 function linkErrorFromUrl(): string | null {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const query = new URLSearchParams(window.location.search);
   const code = params.get('error_code') ?? query.get('error_code');
@@ -91,11 +89,7 @@ export default function ResetPasswordScreen() {
 
   const goToApp = () => {
     // Go through the splash route so the profile (collection name, photo) loads.
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.location.href = '/';
-    } else {
-      router.replace('/' as Href);
-    }
+    if (typeof window !== 'undefined') window.location.href = '/';
   };
 
   let body: React.ReactNode;

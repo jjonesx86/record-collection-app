@@ -17,7 +17,6 @@ import {
   FlatList,
   Image,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -82,7 +81,7 @@ export default function PublicCollectionScreen() {
   useEffect(() => {
     // Fall back to the raw URL: the page is pre-rendered without a query string.
     let slug = typeof params.u === 'string' ? params.u : '';
-    if (!slug && Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (!slug && typeof window !== 'undefined') {
       slug = new URLSearchParams(window.location.search).get('u') ?? '';
     }
     slug = slug.trim();
@@ -93,7 +92,7 @@ export default function PublicCollectionScreen() {
     let cancelled = false;
     // ?a=<album id> (from Explore's Recent Activity) opens that album's sheet.
     let albumId = typeof params.a === 'string' ? params.a : '';
-    if (!albumId && Platform.OS === 'web' && typeof window !== 'undefined') {
+    if (!albumId && typeof window !== 'undefined') {
       albumId = new URLSearchParams(window.location.search).get('a') ?? '';
     }
     const openAlbum = (c: PublicCollection | null) => {
@@ -372,7 +371,7 @@ function BackButton({ onPress }: { onPress: () => void }) {
 
 function Footer() {
   const goHome = () => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = '/';
+    if (typeof window !== 'undefined') window.location.href = '/';
     else router.replace('/' as Href);
   };
   return (
