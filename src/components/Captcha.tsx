@@ -17,6 +17,19 @@ import { StyleSheet, View } from 'react-native';
 export const CAPTCHA_SITE_KEY = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 export const captchaEnabled = !!CAPTCHA_SITE_KEY;
 
+/**
+ * The pages never block a sign-in themselves (a widget that failed to load —
+ * ad blocker, typo in the key, slow network — would otherwise lock people
+ * out): they send the token if there is one and Supabase decides. When
+ * Supabase rejects a missing/bad token, show this instead of its raw error.
+ */
+export function captchaMessage(e: unknown): string | null {
+  const m = (e as { message?: unknown } | null)?.message;
+  return typeof m === 'string' && /captcha/i.test(m)
+    ? "The security check didn't go through. Please wait a moment for it to finish, then try again."
+    : null;
+}
+
 type Turnstile = {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
   reset: (id: string) => void;

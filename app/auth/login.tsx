@@ -12,7 +12,7 @@ import { router, Href } from 'expo-router';
 import { signIn } from '../../src/services/supabase';
 import { colors, radius, type } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
-import { Captcha, captchaEnabled } from '../../src/components/Captcha';
+import { Captcha, captchaMessage } from '../../src/components/Captcha';
 import { errorMessage } from '../../src/services/notify';
 
 export default function LoginScreen() {
@@ -28,17 +28,13 @@ export default function LoginScreen() {
       setError('Please enter your email and password.');
       return;
     }
-    if (captchaEnabled && !captcha) {
-      setError('Please wait for the security check below, then try again.');
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
       await signIn(email.trim(), password, captcha);
       // Leave loading=true until _layout.tsx SIGNED_IN event navigates (and fetches profile)
     } catch (e) {
-      setError(errorMessage(e, 'Sign in failed.'));
+      setError(captchaMessage(e) ?? errorMessage(e, 'Sign in failed.'));
       setLoading(false);
       setCaptchaReset((n) => n + 1); // a captcha token works once
     }

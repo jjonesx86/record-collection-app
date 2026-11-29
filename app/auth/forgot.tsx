@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { requestPasswordReset } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
-import { Captcha, captchaEnabled } from '../../src/components/Captcha';
+import { Captcha, captchaMessage } from '../../src/components/Captcha';
 import { errorMessage } from '../../src/services/notify';
 
 export default function ForgotPasswordScreen() {
@@ -31,17 +31,13 @@ export default function ForgotPasswordScreen() {
       setError('Please enter the email you signed up with.');
       return;
     }
-    if (captchaEnabled && !captcha) {
-      setError('Please wait for the security check below, then try again.');
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
       await requestPasswordReset(trimmed, captcha);
       setSent(true);
     } catch (e) {
-      setError(errorMessage(e, 'Could not send the reset email.'));
+      setError(captchaMessage(e) ?? errorMessage(e, 'Could not send the reset email.'));
     } finally {
       setLoading(false);
       setCaptchaReset((n) => n + 1); // a captcha token works once
