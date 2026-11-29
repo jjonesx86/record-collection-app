@@ -137,6 +137,30 @@ collections of the people in their **group** (family and friends).
   connection (Python `http.client` tunnel) it works. Remove any test
   factors afterwards (`auth/v1/factors/<id>` DELETE).
 
+## Gift claiming (Dec 2026)
+
+- **"I'm getting this"** on an album on someone else's wish list (people in
+  your group only): the rest of the group sees it's taken, **the person who
+  wants it never does** — no function returns claims on your own records and
+  table `gift_claims` (record_id PK → records, claimer_id, claimed_at) has no
+  read access at all. RPCs: `group_gift_claims()` (claims on the wish lists
+  of the others in my group, by claimers still in my group), `claim_gift`
+  (refuses your own wish list, other groups, and "X is already getting
+  this"), `unclaim_gift` (claimer only). Trigger `end_gift_claim` deletes the
+  claim when the album leaves the wish list (bought/received); deleting the
+  record cascades. One claim per wish-list record (per person, not per album).
+- Where: the collection page's album sheet (`GiftClaimBox`,
+  `src/components/GiftClaim.tsx`: claim / "Not getting it after all" /
+  "X is getting this"), gold "You're getting it" / dark "Taken" badges on the
+  wish-list covers (`CoverTile` `badge`), and the **Shop tab**: albums only
+  others want have a gift button (one tap claims; several people wanting it →
+  opens the album to pick whose), names show "(you're getting it)" /
+  "(X is getting it)", a **"🎁 Gifts I'm getting"** filter chip, and an Undo
+  in the bottom bar. Claims are part of the Shop tab's offline copy.
+- Shared family logins are one account, so they can't claim for each other.
+- Tested with the two test accounts (friend claims, the wisher sees nothing
+  in Shop / Collection / Explore); leave `gift_claims` empty after tests.
+
 ## Direction (decided Nov 2026)
 
 **Web only.** The app is built with Expo / React Native Web, but there is no
@@ -224,7 +248,8 @@ app/
                         or /c?id=<user id> (someone in your group).
                         Cover mosaic header, Wish List first (gift prompt), then the
                         collection with search/sort/filters; tap an album → detail sheet
-  (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins
+  (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins,
+                        gift claiming ("I'm getting this")
   stats.tsx             collection stats, linked from the Collection header
   admin.tsx, admin/     admin tools (/admin; admin/user, admin/group): site owner only, 2FA code
   review.tsx            review suggested album details (Settings → Album Details)

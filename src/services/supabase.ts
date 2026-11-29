@@ -430,6 +430,28 @@ export async function fetchFamilyEvents(): Promise<FamilyEvent[]> {
   return (data ?? []) as FamilyEvent[];
 }
 
+// ── Gift claiming ("I'm getting this") ──────────────────────────────────────
+// Claims on the wish lists of the other people in your group. The database
+// never returns claims on your own wish list, so the surprise stays a surprise.
+export type GiftClaim = { record_id: string; claimer_id: string; claimer_name: string; claimed_at: string };
+
+export async function fetchGiftClaims(): Promise<GiftClaim[]> {
+  const { data, error } = await db().rpc('group_gift_claims');
+  if (error) throw error;
+  return (data ?? []) as GiftClaim[];
+}
+
+/** "I'm getting this": claim someone's wish-list album (throws if someone else already has). */
+export async function claimGift(recordId: string): Promise<void> {
+  const { error } = await db().rpc('claim_gift', { p_record: recordId });
+  if (error) throw error;
+}
+
+export async function unclaimGift(recordId: string): Promise<void> {
+  const { error } = await db().rpc('unclaim_gift', { p_record: recordId });
+  if (error) throw error;
+}
+
 /** Random covers from shared collections, balanced across collections (sign-in background). */
 export async function fetchCoverWall(max = 36): Promise<string[]> {
   const { data, error } = await db().rpc('cover_wall', { max_rows: max });
