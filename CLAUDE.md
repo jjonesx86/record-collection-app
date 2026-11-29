@@ -124,6 +124,9 @@ the browser bundle — never put a secret here):
 
 - `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 - `EXPO_PUBLIC_DISCOGS_TOKEN`
+- `EXPO_PUBLIC_TURNSTILE_SITE_KEY` (Cloudflare Turnstile widget "Vinyly",
+  hostname vinyly.ai, Managed; public — the secret key lives only in
+  Supabase → Authentication → Attack Protection)
 
 The Supabase service-role key must never be used in app code.
 
