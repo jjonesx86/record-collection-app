@@ -65,10 +65,13 @@ collections of the people in their **group** (family and friends).
   `window.turnstile`; build with `expo export --clear` after changing env
   values (Metro caches inlined `EXPO_PUBLIC_*`; a stale cache gave a
   pre-render/client mismatch → #418).
-- **Email:** password resets (and confirmation, if switched on) need custom
-  SMTP — Supabase's built-in email only reaches org members. Planned: Resend
-  on vinyly.ai (owner sets it up in Resend + DNS + Supabase → Authentication
-  → Emails → SMTP; the API key is entered only there).
+- **Email: live since Nov 29, 2026** — Resend on vinyly.ai as Supabase's
+  custom SMTP (sender no-reply@vinyly.ai; the API key is entered only in
+  Supabase → Authentication → Emails → SMTP). The owner confirmed a password
+  reset email arrives. "Confirm email" for new sign-ups is optional (Supabase
+  → Authentication → Sign In / Providers → Email); the app handles both.
+  If emails stop, check Supabase auth logs and that Resend's DNS records are
+  still verified.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
   (Nov 29, 2026). They mention privacy@ and legal@vinyly.ai.
@@ -601,7 +604,7 @@ supabase/
   Icons in `public/` are made from `assets/icon.png`; phones cache home-screen
   icons, so after changing them remove and re-add the bookmark.
 - Supabase's built-in email only reaches org members and is heavily rate
-  limited; real users need custom SMTP configured.
+  limited; that's why custom SMTP (Resend) is configured — keep it.
 
 ## Working with the owner
 
