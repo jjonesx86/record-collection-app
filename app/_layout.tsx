@@ -105,6 +105,10 @@ export default function RootLayout() {
       if (event === 'SIGNED_OUT') {
         profileLoadedFor = null;
         useCollectionStore.getState().clearAll();
+        // The Shop tab's offline copy (list, basket, filter) belongs to this account.
+        try {
+          for (const k of Object.keys(window.localStorage)) if (k.startsWith('vinyly-shopping')) window.localStorage.removeItem(k);
+        } catch { /* storage blocked */ }
         webRedirect('/auth/login');
       }
     });

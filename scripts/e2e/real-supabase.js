@@ -15,7 +15,10 @@
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8099';
 const SHOTS = process.env.SHOTS || '/tmp';
-const REAL_SLUG = process.env.REAL_SLUG || 'jonesfamilycollection';
+// The owner's public link and collection name (they change: check
+// user_profiles if the first check fails).
+const REAL_SLUG = process.env.REAL_SLUG || 'megjeffcollection';
+const REAL_NAME = process.env.REAL_NAME || "Meg and Jeff's Collection";
 const env = {
   TEST_EMAIL: process.env.TEST_EMAIL, TEST_PASSWORD: process.env.TEST_PASSWORD,
   TEST2_EMAIL: process.env.TEST2_EMAIL, TEST2_PASSWORD: process.env.TEST2_PASSWORD,
@@ -41,7 +44,7 @@ const text = async p => (await p.innerText('body')).replace(/\s+/g, ' ');
   let p = await newPage();
   await p.goto(BASE + '/c?u=' + REAL_SLUG); await p.waitForTimeout(5000);
   let t = await text(p);
-  check('real shared page shows Jones Family Collection with album count', t.includes('Jones Family Collection') && /\d+ albums/.test(t), t.slice(0, 160));
+  check("real shared page shows the owner's collection with album count", t.includes(REAL_NAME) && /\d+ albums/.test(t), t.slice(0, 160));
   check('no writes from public page', p.writes.length === 0, p.writes.join('\n'));
   await p.screenshot({ path: SHOTS + '/real-public.png' });
   await p.goto(BASE + '/c?u=no-such-collection-xyz'); await p.waitForTimeout(4000);
@@ -66,7 +69,7 @@ const text = async p => (await p.innerText('body')).replace(/\s+/g, ' ');
   t = await text(p);
   // The collections list (above the Leaderboard / Recent Activity).
   const list = t.split('Leaderboard')[0].split('Recent Activity')[0];
-  check('Explore lists the test group, not the family', list.includes('Vinyly Test Friend') && list.includes('Vinyly Test Collection') && !list.includes('Jones Family Collection'), list.slice(0, 300));
+  check('Explore lists the test group, not the family', list.includes('Vinyly Test Friend') && list.includes('Vinyly Test Collection') && !list.includes(REAL_NAME), list.slice(0, 300));
   check('Explore shows the group header', /Vinyly Test Group\s*· 2 people/.test(t), t.slice(0, 200));
   check('Explore shows the Leaderboard and Recent Activity', t.includes('Recent Activity') && t.includes('Leaderboard'));
 

@@ -53,23 +53,27 @@ function db(): any {
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 
-export async function signUp(email: string, password: string) {
-  const { data, error } = await db().auth.signUp({ email, password });
+/**
+ * Create an account. `data.session` is null when Supabase requires email
+ * confirmation (the user signs in from the email's link, which returns to
+ * the site root). The profile row is created by a database trigger
+ * (handle_new_user), so it exists even before the first sign-in.
+ * `captchaToken`: from the Turnstile widget, when captcha protection is on.
+ */
+export async function signUp(email: string, password: string, captchaToken?: string | null) {
+  const { data, error } = await db().auth.signUp({
+    email,
+    password,
+    options: { captchaToken: captchaToken ?? undefined, emailRedirectTo: `${siteOrigin()}/` },
+  });
   if (error) throw error;
-  const user = data.user;
-  if (user) {
-    // Create profile row (ignore conflict if it already exists)
-    await db()
-      .from('user_profiles')
-      .insert({ user_id: user.id })
-      .select()
-      .maybeSingle();
-  }
   return data;
 }
 
-export async function signIn(email: string, password: string) {
-  const { data, error } = await db().auth.signInWithPassword({ email, password });
+export async function signIn(email: string, password: string, captchaToken?: string | null) {
+  const { data, error } = await db().auth.signInWithPassword({
+    email, password, options: { captchaToken: captchaToken ?? undefined },
+  });
   if (error) throw error;
   return data;
 }
@@ -77,6 +81,27 @@ export async function signIn(email: string, password: string) {
 export async function signOut() {
   const { error } = await db().auth.signOut();
   if (error) throw error;
+}
+
+/** Forget the session on this device only (e.g. after the account is gone). */
+export async function signOutLocal() {
+  await db().auth.signOut({ scope: 'local' }).catch(() => {});
+}
+
+/**
+ * Permanently delete your account (edge function delete-account): leaves your
+ * group, deletes your photos and covers in Storage, then the account — the
+ * database removes your records, wish list and profile with it. Call
+ * signOutLocal() afterwards.
+ */
+export async function deleteMyAccount(): Promise<void> {
+  const { data, error } = await db().functions.invoke('delete-account', { method: 'POST' });
+  if (error) {
+    // The function's own message (e.g. "leave group: …") when there is one.
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? error.message ?? 'Could not delete your account.');
+  }
+  if (!(data as { deleted?: boolean } | null)?.deleted) throw new Error('Could not delete your account.');
 }
 
 export async function updateEmail(email: string): Promise<void> {
@@ -99,9 +124,10 @@ function passwordResetUrl(): string {
   return `${siteOrigin()}/auth/reset`;
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(email: string, captchaToken?: string | null): Promise<void> {
   const { error } = await db().auth.resetPasswordForEmail(email, {
     redirectTo: passwordResetUrl(),
+    captchaToken: captchaToken ?? undefined,
   });
   if (error) throw error;
 }
