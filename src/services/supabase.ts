@@ -250,6 +250,13 @@ export async function fetchFamilyEvents(): Promise<FamilyEvent[]> {
   return (data ?? []) as FamilyEvent[];
 }
 
+/** Random covers from shared collections, balanced across collections (sign-in background). */
+export async function fetchCoverWall(max = 36): Promise<string[]> {
+  const { data, error } = await db().rpc('cover_wall', { max_rows: max });
+  if (error) throw error;
+  return ((data ?? []) as { album_art_url: string }[]).map((r) => r.album_art_url);
+}
+
 export interface WhoHas {
   user_id: string;
   collection_name: string;

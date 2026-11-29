@@ -386,3 +386,24 @@ language sql stable security invoker set search_path = '' as $$
   order by r.created_at;
 $$;
 grant execute on function public.family_events() to authenticated;
+
+-- Sign-in page cover wall (Nov 2026): random covers from shared collections,
+-- round-robin across collections. Anonymous visitors may call it.
+create or replace function public.cover_wall(max_rows int default 36)
+returns table (album_art_url text)
+language sql volatile security invoker set search_path = '' as $$
+  with covers as (
+    select distinct on (r.album_art_url) r.album_art_url as u, r.user_id
+    from public.records r
+    join public.user_profiles p on p.user_id = r.user_id
+    where p.url_slug is not null and not p.hidden
+      and r.album_art_url like '%/storage/v1/object/public/album-covers/%'
+  ), ranked as (
+    select u, row_number() over (partition by user_id order by random()) as turn
+    from covers
+  )
+  select u from ranked
+  order by turn, random()
+  limit least(greatest(max_rows, 1), 60);
+$$;
+grant execute on function public.cover_wall(int) to anon, authenticated;
