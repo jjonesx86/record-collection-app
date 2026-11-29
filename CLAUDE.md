@@ -182,7 +182,10 @@ hand needs `npx eas login` with the Expo account that owns project
 
 `scripts/fix-web-bundle.js` is a post-export safety net: it replaces any
 `import.meta` left in `dist/_expo/static/js/**` (a SyntaxError in Metro's
-classic-script bundles). The original was never committed; it was recreated in
+classic-script bundles), and copies every `<dir>/index.html` to `<dir>.html`
+— EAS Hosting serves `/add` only from `add.html` (`add/index.html` is reached
+only at `/add/`), so opening or reloading `/add` got the 404 page and React
+error #418 (found Nov 29, 2026, also on `/admin`). The original was never committed; it was recreated in
 Nov 2026. A clean build normally has nothing for it to fix.
 
 ## Environment
@@ -223,7 +226,7 @@ app/
                         collection with search/sort/filters; tap an album → detail sheet
   (tabs)/shopping.tsx   Shop tab (/shopping): everyone's wish lists, sorted like the bins
   stats.tsx             collection stats, linked from the Collection header
-  admin/                admin tools (index, user, group): site owner only, 2FA code
+  admin.tsx, admin/     admin tools (/admin; admin/user, admin/group): site owner only, 2FA code
   review.tsx            review suggested album details (Settings → Album Details)
   privacy.tsx, terms.tsx
 src/

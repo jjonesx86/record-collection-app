@@ -133,7 +133,7 @@ export default function RootLayout() {
         <Stack.Screen name="review" options={{ title: 'Review Suggestions', ...backTo('/account') }} />
         <Stack.Screen name="group" options={{ title: 'Group', ...backTo('/account') }} />
         <Stack.Screen name="join" options={{ title: 'Group invite', ...backTo('/') }} />
-        <Stack.Screen name="admin/index" options={{ title: 'Admin', ...backTo('/account') }} />
+        <Stack.Screen name="admin" options={{ title: 'Admin', ...backTo('/account') }} />
         <Stack.Screen name="admin/user" options={{ title: 'Account', ...backTo('/admin') }} />
         <Stack.Screen name="admin/group" options={{ title: 'Group (admin)', ...backTo('/admin') }} />
         <Stack.Screen name="collection/[id]" options={{ title: '' }} />

@@ -63,3 +63,25 @@ console.log(
     ? `fix-web-bundle: replaced ${patched} import.meta occurrence(s) in ${files.length} bundle(s).`
     : `fix-web-bundle: ${files.length} bundle(s) checked, nothing to fix.`
 );
+
+// EAS Hosting serves /add from dist/add.html, never dist/add/index.html (that
+// one is only reached at /add/). So opening or reloading /add got the 404
+// page, and React then threw hydration error #418 while recovering. For every
+// <dir>/index.html without a <dir>.html next to it, write that copy.
+function indexPages(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (!entry.isDirectory() || entry.name.startsWith('_')) return [];
+    const sub = path.join(dir, entry.name);
+    const idx = path.join(sub, 'index.html');
+    const own = fs.existsSync(idx) ? [[idx, `${sub}.html`]] : [];
+    return [...own, ...indexPages(sub)];
+  });
+}
+let copied = 0;
+for (const [from, to] of indexPages(DIST)) {
+  if (fs.existsSync(to)) continue;
+  fs.copyFileSync(from, to);
+  copied++;
+  console.log(`fix-web-bundle: ${path.relative(DIST, from)} → ${path.relative(DIST, to)}`);
+}
+if (copied) console.log(`fix-web-bundle: added ${copied} page(s) for addresses without a trailing slash.`);

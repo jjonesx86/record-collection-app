@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Href, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { adminRpc } from '../../src/services/supabase';
-import { AdminGate, UnlockedNote, useAdmin } from '../../src/components/admin/AdminGate';
-import { Badge, Button, Field, fmtDate, fmtDateTime, isBlocked, Message, Section, Stat, s } from '../../src/components/admin/ui';
-import type { AdminGroup, AdminJobs, AdminLogEntry, AdminOverview, AdminUser } from '../../src/components/admin/types';
-import { colors, column, radius, type, webHover, SAFE_BOTTOM } from '../../src/theme';
+import { adminRpc } from '../src/services/supabase';
+import { AdminGate, UnlockedNote, useAdmin } from '../src/components/admin/AdminGate';
+import { Badge, Button, Field, fmtDate, fmtDateTime, isBlocked, Message, Section, Stat, s } from '../src/components/admin/ui';
+import type { AdminGroup, AdminJobs, AdminLogEntry, AdminOverview, AdminUser } from '../src/components/admin/types';
+import { colors, column, radius, type, webHover, SAFE_BOTTOM } from '../src/theme';
 
 /**
  * Admin tools (Settings → Admin; site owner only, behind the authenticator
