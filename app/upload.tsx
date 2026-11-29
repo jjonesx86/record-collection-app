@@ -46,7 +46,7 @@ import {
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { notify } from '../src/services/notify';
-import { colors, column, radius, type, webHover } from '../src/theme';
+import { colors, column, radius, type, webHover, SAFE_NONE } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
@@ -474,7 +474,7 @@ export default function SettingsScreen() {
   // ── Preview / importing state ────────────────────────────────────
   if (importState === 'preview' || importState === 'importing') {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_NONE}>
         <View style={styles.previewContainer}>
           <View style={styles.previewHeader}>
             <Text style={styles.previewTitle}>Preview</Text>
@@ -519,7 +519,7 @@ export default function SettingsScreen() {
 
   if (importState === 'done') {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_NONE}>
         <View style={styles.doneContainer}>
           <Ionicons name="checkmark-circle-outline" size={72} color={colors.success} />
           <Text style={styles.doneHeading}>Import Complete</Text>
@@ -537,7 +537,7 @@ export default function SettingsScreen() {
 
   // ── Main settings view ───────────────────────────────────────────
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_NONE}>
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

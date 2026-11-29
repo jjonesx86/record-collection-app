@@ -372,10 +372,17 @@ the ones that matter.
   warning about the header title's maxWidth remains; it's harmless.)
 - `app/+html.tsx` is the HTML shell of every page (Expo's default plus:
   apple-touch-icon / manifest / favicon from `public/`, theme colour,
-  `viewport-fit=cover` so a saved home-screen web app keeps the tab bar above
-  the home indicator, and status bar style **`black`**). Don't use
-  `black-translucent`: on a real iPhone it doubled the status-bar space under
-  every stack header and left a gap below the tab bar (Nov 2026). Keep `ScrollViewStyleReset` in it. Screens without a stack
+  `viewport-fit=cover`, `black-translucent` status bar (recent iOS ignores
+  "black" and always draws a web app under the status bar), and in
+  `display-mode: standalone` only, html/body/#root height 100vh (100% came
+  out one status bar short → gap under the tab bar).
+- **SafeAreaView edges: always use `SAFE_NONE` / `SAFE_TOP` / `SAFE_BOTTOM`
+  from the theme, never `edges={['bottom']}`.** react-native-safe-area-context
+  5.x on web pads edges missing from an array anyway, so `['bottom']` padded
+  the top too: an empty band under every header in the iPhone home-screen web
+  app (invisible in browsers, where insets are 0). Tab screens: SAFE_NONE;
+  stack screens without the tab bar: SAFE_BOTTOM; Collection / public page
+  (no header): SAFE_TOP. Keep `ScrollViewStyleReset` in it. Screens without a stack
   header must use `SafeAreaView` (top edge) to stay clear of the notch.
   Icons in `public/` are made from `assets/icon.png`; phones cache home-screen
   icons, so after changing them remove and re-add the bookmark.

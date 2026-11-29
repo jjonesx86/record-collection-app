@@ -32,7 +32,7 @@ import {
 } from '../../src/services/browse';
 import { VinylRecord } from '../../src/types';
 import { Thumb } from '../../src/components/Thumb';
-import { colors, column, MAX_WIDTH_WIDE, type } from '../../src/theme';
+import { colors, column, MAX_WIDTH_WIDE, type, SAFE_TOP } from '../../src/theme';
 import { EmptyState } from '../../src/components/EmptyState';
 
 export default function HomeScreen() {
@@ -97,7 +97,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={SAFE_TOP}>
       <View style={styles.column}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.push('/account')} activeOpacity={0.8}>

@@ -71,3 +71,17 @@ export const headerOptions = {
 
 /** Desktop hover feedback for web (no-op on native). */
 export const webHover = Platform.OS === 'web' ? ({ cursor: 'pointer' } as ViewStyle) : {};
+
+/**
+ * SafeAreaView edges. ALWAYS pass one of these objects, never an array like
+ * ['bottom']: react-native-safe-area-context 5.x on web treats edges missing
+ * from an array as "additive", so ['bottom'] padded the TOP too. In a browser
+ * tab the insets are 0 so nobody noticed, but in an iPhone home-screen web
+ * app every screen below a header got the status-bar height twice.
+ * Tab screens use SAFE_NONE (their header and the tab bar already handle the
+ * insets); stack screens without a tab bar use SAFE_BOTTOM; screens without
+ * a header use SAFE_TOP (Collection) or the default (all edges: sign-in).
+ */
+export const SAFE_NONE = { top: 'off', bottom: 'off', left: 'off', right: 'off' } as const;
+export const SAFE_TOP = { top: 'additive', bottom: 'off', left: 'off', right: 'off' } as const;
+export const SAFE_BOTTOM = { top: 'off', bottom: 'additive', left: 'off', right: 'off' } as const;

@@ -52,7 +52,7 @@ import { Thumb } from '../src/components/Thumb';
 import { BuyLinks } from '../src/components/BuyLinks';
 import { FlipCover } from '../src/components/FlipCover';
 import { WhoHasIt } from '../src/components/WhoHasIt';
-import { colors, type } from '../src/theme';
+import { colors, type, SAFE_TOP } from '../src/theme';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -247,7 +247,7 @@ export default function PublicCollectionScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={SAFE_TOP}>
       <Stack.Screen options={{ title }} />
       <FlatList
         key={`${mode}-${columns}`}

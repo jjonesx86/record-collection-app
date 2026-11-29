@@ -15,7 +15,7 @@ import {
 } from '../src/services/supabase';
 import { AlbumArtImage } from '../src/components/AlbumArtImage';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, column, radius, webHover } from '../src/theme';
+import { colors, column, radius, webHover, SAFE_BOTTOM } from '../src/theme';
 import { EmptyState } from '../src/components/EmptyState';
 
 const FIELD_LABELS: Record<string, string> = { year: 'Year', label: 'Label', genre: 'Genre' };
@@ -62,14 +62,14 @@ export default function ReviewSuggestionsScreen() {
 
   if (items === null) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
         <View style={styles.centered}><ActivityIndicator color={colors.accent} /></View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>
           These look like your albums but aren't exact matches. Accepting fills in only the details that are empty —

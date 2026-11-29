@@ -26,7 +26,7 @@ import { BuyLinks } from '../../src/components/BuyLinks';
 import { HeroGlow } from '../../src/components/HeroGlow';
 import { FlipCover } from '../../src/components/FlipCover';
 import { WhoHasIt } from '../../src/components/WhoHasIt';
-import { colors, column, radius, space, type, webHover } from '../../src/theme';
+import { colors, column, radius, space, type, webHover, SAFE_BOTTOM } from '../../src/theme';
 import { Track } from '../../src/types';
 
 // Records whose tracklist lookup already ran this session (avoid repeat lookups).
@@ -294,7 +294,7 @@ export default function RecordDetailScreen() {
 
   if (editing) {
     return (
-      <SafeAreaView style={styles.container} edges={['bottom']}>
+      <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <KeyboardDismissWrapper>
             <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
@@ -323,7 +323,7 @@ export default function RecordDetailScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Hero: cover over a soft blurred copy of itself */}
         <View style={styles.hero}>

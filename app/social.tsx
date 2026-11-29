@@ -26,7 +26,7 @@ import { Href, router, useFocusEffect } from 'expo-router';
 import { ActivityItem, cachedSharedCollections, FamilyEvent, fetchFamilyEvents, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
 import { computeLeaderboard, computeMilestones, Leaderboard, Milestone, Ranked } from '../src/services/leaderboard';
 import { ActivityGroup, groupActivity, groupVerb, timeAgo } from '../src/services/activity';
-import { colors, radius, type, webHover } from '../src/theme';
+import { colors, radius, type, webHover, SAFE_NONE } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
 import { EmptyState } from '../src/components/EmptyState';
 import { AlbumArtImage } from '../src/components/AlbumArtImage';
@@ -96,7 +96,7 @@ export default function ExploreScreen() {
   const cardWidth = twoColumns ? (contentWidth - 32 - 12) / 2 : contentWidth - 32;
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_NONE}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { maxWidth: MAX_WIDTH }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}

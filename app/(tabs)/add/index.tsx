@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 type Destination = 'collection' | 'wishlist';
 
-import { colors, column, radius, type, webHover } from '../../../src/theme';
+import { colors, column, radius, type, webHover, SAFE_NONE } from '../../../src/theme';
 
 const COLLECTION_COLOR = colors.accent;
 const WISHLIST_COLOR = colors.gold;
@@ -15,7 +15,7 @@ export default function AddChoiceScreen() {
   const [destination, setDestination] = useState<Destination>('collection');
 
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <SafeAreaView style={styles.container} edges={SAFE_NONE}>
       <View style={styles.content}>
         <Text style={styles.heading}>Add an Album</Text>
         <Text style={styles.sub}>Where would you like to add it?</Text>
