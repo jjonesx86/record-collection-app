@@ -5,6 +5,7 @@ import { useFonts } from 'expo-font';
 import { onAuthStateChange, fetchUserProfileById } from '../src/services/supabase';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { headerOptions } from '../src/theme';
+import { backTo } from '../src/components/HeaderBack';
 
 
 function webRedirect(path: string) {
@@ -122,12 +123,12 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="c" options={{ headerShown: false }} />
-        <Stack.Screen name="stats" options={{ title: 'Collection Stats' }} />
-        <Stack.Screen name="shopping" options={{ title: 'Shopping List' }} />
-        <Stack.Screen name="review" options={{ title: 'Review Suggestions' }} />
+        <Stack.Screen name="stats" options={{ title: 'Collection Stats', ...backTo('/home') }} />
+        <Stack.Screen name="shopping" options={{ title: 'Shopping List', ...backTo('/add') }} />
+        <Stack.Screen name="review" options={{ title: 'Review Suggestions', ...backTo('/upload') }} />
         <Stack.Screen name="collection/[id]" options={{ title: '' }} />
-        <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
-        <Stack.Screen name="terms" options={{ title: 'Terms of Service' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Privacy Policy', ...backTo('/') }} />
+        <Stack.Screen name="terms" options={{ title: 'Terms of Service', ...backTo('/') }} />
       </Stack>
     </>
   );

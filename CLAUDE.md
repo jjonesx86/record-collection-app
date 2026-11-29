@@ -329,6 +329,11 @@ supabase/
   All colours, sizes, header options and widths come from `src/theme.ts`;
   don't hard-code hex colours in screens.
 - Headers: `headerOptions` from the theme (no hairline, chevron-only back).
+  Stack pages use `...backTo('<fallback>')` (`src/components/HeaderBack.tsx`)
+  so the back chevron is there even after a reload, when the stack has no
+  history (the built-in one vanished). It goes back within its own stack,
+  else to the fallback (Shopping → /add, Stats → /home, Review → /upload,
+  Scan/Manual → /add, Privacy/Terms → /). Add it to any new stack page.
   The Add tab's header comes from its own stack (no double header).
 - **Type scale** (`type` in the theme): hero 26 (album page / public page
   name), title 22 (one big in-page title), heading 17 (= header titles;
