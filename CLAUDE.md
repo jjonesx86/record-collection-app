@@ -38,10 +38,9 @@ collections of the people in their **group** (family and friends).
 - **Sign-up (step 2, Nov 29):** after creating an account you land on the
   invite you came from (`afterSignUpPath`), else the welcome step
   `/group?welcome=1` (create a group / join with a code / "Skip for now").
-  Supabase currently auto-confirms new accounts (`mailer_autoconfirm: true`,
-  check with `GET /auth/v1/settings`); the sign-up page also handles
-  confirmation being on ("Check your email"; the link returns to `/`, and
-  `afterSignInPath` resumes a pending invite). Profiles are created by the DB
+  Email confirmation is on: the sign-up page shows "Check your email" and
+  the email's link signs them in at `afterSignUpPath()` (welcome step or the
+  invite). Profiles are created by the DB
   trigger `on_auth_user_created` → `handle_new_user()`.
 - **Delete my account** (Settings → Danger Zone; confirm + type DELETE): edge
   function `delete-account` (verify_jwt on) leaves the group
@@ -68,10 +67,10 @@ collections of the people in their **group** (family and friends).
 - **Email: live since Nov 29, 2026** — Resend on vinyly.ai as Supabase's
   custom SMTP (sender no-reply@vinyly.ai; the API key is entered only in
   Supabase → Authentication → Emails → SMTP). The owner confirmed a password
-  reset email arrives. "Confirm email" for new sign-ups: the owner is turning
-  it on (Supabase → Authentication → Sign In / Providers → Email → Confirm
-  email → Save; check with `GET /auth/v1/settings` → `mailer_autoconfirm:
-  false`). The confirmation link signs them in at `afterSignUpPath()` (the
+  reset email arrives. **"Confirm email" is ON** (Supabase → Authentication
+  → Sign In / Providers → Email; check with `GET /auth/v1/settings` →
+  `mailer_autoconfirm: false`); the owner tested the whole sign-up →
+  branded email → welcome step flow on Nov 29. The confirmation link signs them in at `afterSignUpPath()` (the
   invite they came from, or the welcome step) via `emailRedirectTo`.
   Branded templates (confirm signup, reset password, change email) are in
   `supabase/email-templates/` — pasted into Supabase → Authentication →
@@ -237,6 +236,9 @@ supabase/
   family never sees them. No public link normally; profiles `hidden = true`.
   Use them for any test that writes data; never write with a real family
   account.
+- The owner also keeps a personal **production test account** (made through
+  the real sign-up + email confirmation on Nov 29, 2026; not in a group).
+  It's theirs: don't write with it or change it.
 - Passwords are not stored anywhere. To get one for a session, generate it
   locally, bcrypt-hash it (`pip install bcrypt`; use the `$2a$` prefix), and
   set the hash with the Supabase connector:
