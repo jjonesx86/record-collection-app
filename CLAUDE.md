@@ -71,7 +71,7 @@ app/
   auth/login.tsx, auth/signup.tsx
   (tabs)/home.tsx       the user's collection
   (tabs)/explore.tsx    Explore tab (re-exports social.tsx)
-  (tabs)/add/           index, manual, scan (+ scan.web)
+  (tabs)/add/           index, manual, scan (store mode: scan → ScanResultCard)
   (tabs)/account.tsx    profile, email/password change, sign out
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
   social.tsx            Explore: directory of SHARED collections; a card opens /c?u=<slug>
@@ -80,6 +80,7 @@ app/
                         Cover mosaic header, Wish List first (gift prompt), then the
                         collection with search/sort/filters; tap an album → detail sheet
   stats.tsx             collection stats, linked from the Collection header
+  shopping.tsx          Shopping List (store mode): everyone's wish lists, sorted like the bins
   review.tsx            review suggested album details (Settings → Album Details)
   privacy.tsx, terms.tsx
 src/
@@ -246,6 +247,39 @@ supabase/
   `/sell/release/<discogs_id>`, else a vinyl search). Plain links: no APIs,
   **no affiliate tags** (owner's choice). Walmart was removed (owner's choice). Exact Amazon product links would
   need Amazon's product API (Associates account with sales) — not used.
+
+## Store mode (Nov 2026)
+
+- **Every barcode scan shows an answer card first** (`ScanResultCard`), not
+  the add form: cover (flips to the tracklist, looked up in the background),
+  title, year · label, **Listen on Spotify** (`spotifyUrl`: an
+  `open.spotify.com/search/<artist album>` link — opens the app on phones; the
+  owner chose Spotify), then in order: gold **"On your wish list!"** with
+  **I bought it!** (moves it to the collection → counts as a wish-list win),
+  **"In your collection"** (this exact pressing = same `discogs_id`, else
+  "a different pressing (yours: year · label)"), and the family's "Also in /
+  Wanted by" chips (`WhoHasIt`, not linkable there). Add buttons (collection /
+  wish list, the Add tab's choice first) only when you don't have it; they
+  save straight away (cover copied in the background like manual add).
+  **Scan next** keeps the camera running for a stack of records; "Not the
+  right album? Search instead" opens the manual form prefilled. Unknown
+  barcode → "Couldn't identify" + Search by name.
+- Matching (`src/services/storeMode.ts`): `normMusic` = the database's
+  `norm_music` (case, leading "The", punctuation) plus accent folding.
+- **Shopping List** (`app/shopping.tsx`; Add tab → "Going record shopping?",
+  the scanner's "Shopping list" button; its header has a scan button): RPC
+  `family_events` wish-list rows merged per album with who wants it (you
+  first), sorted and lettered like record bins ("The Beatles" under B,
+  Discogs " (3)" suffixes hidden), filter chips per person, tick-offs. The
+  list, ticks and filter are saved in localStorage, so it opens offline
+  ("Offline? Showing the list saved …"). No prices or purchase tracking (owner
+  doesn't want them). The owner mostly buys new records, so barcode scanning
+  is the main path and search is a secondary link.
+- Testing the scanner headless: Chromium flags `--use-fake-device-for-media-stream
+  --use-fake-ui-for-media-stream --use-file-for-fake-video-capture=<file>.y4m`
+  with a video of a drawn EAN-13 (PIL + ffmpeg); e.g. 093624979357 = Rumours
+  (2021 reissue), 8713748982881 = Bill Withers – Menagerie. Use the test
+  account and delete any real-named albums afterwards.
 
 ## Fill in missing details (background job)
 

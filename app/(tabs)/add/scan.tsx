@@ -4,9 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
-import { useCollectionStore } from '../../../src/store/collectionStore';
+import { ScanResultCard } from '../../../src/components/ScanResultCard';
 import { DiscogsResult } from '../../../src/types';
-import { colors, SAFE_NONE } from '../../../src/theme';
+import { colors, webHover, SAFE_NONE } from '../../../src/theme';
 
 const CONTAINER_ID = 'barcode-scanner-container';
 
@@ -14,18 +14,20 @@ type Params = {
   destination?: 'collection' | 'wishlist';
 };
 
+/**
+ * Barcode scanner = store mode (Nov 2026): every scan first shows what the
+ * record means for you (ScanResultCard: on your wish list / in your
+ * collection / who in the family has or wants it), with quick add buttons,
+ * then "Scan next" keeps the camera going for a whole stack of records.
+ */
 export default function ScanScreen() {
   const { destination = 'collection' } = useLocalSearchParams<Params>();
   const [status, setStatus] = useState<'loading' | 'denied' | 'scanning'>('loading');
-  const [scanned, setScanned] = useState(false);
-  const [duplicate, setDuplicate] = useState<{ title: string; artist: string; data: string; results: DiscogsResult[] } | null>(null);
+  // null = nothing scanned; 'looking' = barcode read, looking it up.
+  const [scan, setScan] = useState<null | 'looking' | { data: string; results: DiscogsResult[] }>(null);
   const isProcessing = useRef(false);
   const cleanupRef = useRef<(() => void) | null>(null);
   const lastRead = useRef<{ value: string; count: number }>({ value: '', count: 0 });
-  const hasDuplicate = useCollectionStore((s) => s.hasDuplicate);
-  const hasWishlistDuplicate = useCollectionStore((s) => s.hasWishlistDuplicate);
-
-  const checkDuplicate = destination === 'wishlist' ? hasWishlistDuplicate : hasDuplicate;
 
   const stopScanner = () => {
     cleanupRef.current?.();
@@ -56,24 +58,19 @@ export default function ScanScreen() {
   const handleBarcodeScanned = async (data: string) => {
     if (isProcessing.current) return;
     isProcessing.current = true;
-    setScanned(true);
-
+    setScan('looking');
     try {
-      const results = await lookupByBarcode(data);
-      const first: DiscogsResult | undefined = results[0];
-      const isDupe = !!(first?.artist && first?.title && checkDuplicate(first.artist, first.title));
-
-      if (isDupe) {
-        setDuplicate({ title: first.title, artist: first.artist, data, results });
-        return;
-      }
-
-      navigateToManual(data, results);
+      setScan({ data, results: await lookupByBarcode(data) });
     } catch {
-      isProcessing.current = false;
-      stopScanner();
-      router.replace({ pathname: '/(tabs)/add/manual' as any, params: { destination, barcode: data } });
+      // Discogs/MusicBrainz unreachable: show "couldn't identify" with search.
+      setScan({ data, results: [] });
     }
+  };
+
+  const scanNext = () => {
+    setScan(null);
+    lastRead.current = { value: '', count: 0 };
+    isProcessing.current = false;
   };
 
   useEffect(() => {
@@ -154,8 +151,8 @@ export default function ScanScreen() {
                 }
                 if (lastRead.current.count >= 3) {
                   lastRead.current = { value: '', count: 0 };
+                  // Keep the loop running: isProcessing pauses decoding until "Scan next".
                   handleBarcodeScanned(text);
-                  return;
                 }
               } catch { /* no barcode in frame */ }
             }
@@ -219,53 +216,44 @@ export default function ScanScreen() {
             <Text style={styles.scanHint}>Point at a barcode</Text>
           </View>
 
-          {duplicate && (
-            <View style={styles.dupeOverlay}>
-              <Text style={styles.dupeTitle}>Already in your {destination === 'wishlist' ? 'Wish List' : 'Collection'}</Text>
-              <Text style={styles.dupeMsg}>"{duplicate.title}" by {duplicate.artist}</Text>
-              <View style={styles.dupeActions}>
-                <TouchableOpacity style={styles.dupeCancel} onPress={() => {
-                  setDuplicate(null);
-                  setScanned(false);
-                  isProcessing.current = false;
-                  lastRead.current = { value: '', count: 0 };
-                }}>
-                  <Text style={styles.dupeCancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.dupeAdd} onPress={() => {
-                  const { data, results } = duplicate;
-                  setDuplicate(null);
-                  isProcessing.current = false;
-                  navigateToManual(data, results);
-                }}>
-                  <Text style={styles.dupeAddText}>Add Anyway</Text>
-                </TouchableOpacity>
+          {scan === 'looking' ? (
+            <View style={styles.sheetWrap}>
+              <View style={styles.lookingCard}>
+                <ActivityIndicator color={colors.accent} />
+                <Text style={styles.lookingText}>Looking it up…</Text>
               </View>
             </View>
-          )}
-
-          <SafeAreaView style={styles.actionsOverlay} edges={SAFE_NONE}>
-            <View style={styles.bottomActions}>
-              {scanned && !duplicate && (
-                <TouchableOpacity
-                  style={styles.actionBtn}
-                  onPress={() => {
-                    setScanned(false);
-                    isProcessing.current = false;
-                    lastRead.current = { value: '', count: 0 };
-                  }}
-                >
-                  <Text style={styles.actionBtnText}>Scan Again</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={styles.manualBtn}
-                onPress={() => { stopScanner(); router.replace({ pathname: '/(tabs)/add/manual' as any, params: { destination } }); }}
-              >
-                <Text style={styles.manualBtnText}>Can't scan? Enter manually</Text>
-              </TouchableOpacity>
+          ) : scan ? (
+            <View style={styles.sheetWrap}>
+              <ScanResultCard
+                key={scan.data}
+                result={scan.results[0] ?? null}
+                barcode={scan.data}
+                destination={destination}
+                onScanNext={scanNext}
+                onSearch={() => navigateToManual(scan.data, scan.results)}
+              />
             </View>
-          </SafeAreaView>
+          ) : (
+            <SafeAreaView style={styles.actionsOverlay} edges={SAFE_NONE}>
+              <View style={styles.bottomActions}>
+                <TouchableOpacity
+                  style={styles.listBtn}
+                  onPress={() => router.push('/shopping')}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="list-outline" size={18} color={colors.text} />
+                  <Text style={styles.listBtnText}>Shopping list</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.manualBtn}
+                  onPress={() => { stopScanner(); router.replace({ pathname: '/(tabs)/add/manual' as any, params: { destination } }); }}
+                >
+                  <Text style={styles.manualBtnText}>No barcode? Search by name</Text>
+                </TouchableOpacity>
+              </View>
+            </SafeAreaView>
+          )}
         </>
       )}
     </View>
@@ -291,20 +279,17 @@ const styles = StyleSheet.create({
   scanHint: { color: '#fff', fontSize: 14, opacity: 0.8 },
   actionsOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0 },
   bottomActions: { padding: 24, gap: 12, alignItems: 'center' },
-  actionBtn: { backgroundColor: colors.accent, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 12 },
-  actionBtnText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
   manualBtn: { padding: 8 },
   manualBtnText: { color: '#fff', fontSize: 15, opacity: 0.8 },
-  dupeOverlay: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center',
-    padding: 32, gap: 12,
+  listBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(20,20,38,0.85)',
+    paddingVertical: 12, paddingHorizontal: 22, borderRadius: 999, ...webHover,
   },
-  dupeTitle: { color: '#fff', fontSize: 18, fontWeight: '700', textAlign: 'center' },
-  dupeMsg: { color: 'rgba(255,255,255,0.8)', fontSize: 15, textAlign: 'center' },
-  dupeActions: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  dupeCancel: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
-  dupeCancelText: { color: '#fff', fontSize: 16 },
-  dupeAdd: { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 10, backgroundColor: colors.accent },
-  dupeAddText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
+  listBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  sheetWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, justifyContent: 'flex-end' },
+  lookingCard: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'center',
+    backgroundColor: colors.bg, borderRadius: 999, paddingVertical: 14, paddingHorizontal: 24, marginBottom: 28,
+  },
+  lookingText: { color: colors.text, fontSize: 15, fontWeight: '600' },
 });

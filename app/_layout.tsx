@@ -123,6 +123,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="c" options={{ headerShown: false }} />
         <Stack.Screen name="stats" options={{ title: 'Collection Stats' }} />
+        <Stack.Screen name="shopping" options={{ title: 'Shopping List' }} />
         <Stack.Screen name="review" options={{ title: 'Review Suggestions' }} />
         <Stack.Screen name="collection/[id]" options={{ title: '' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
