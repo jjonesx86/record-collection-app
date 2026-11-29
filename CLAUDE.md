@@ -49,20 +49,35 @@ collections of the people in their **group** (family and friends).
   `album-covers/<uid>/` and `profile-images/<uid>/`, then the auth user; the
   database cascades records, enrichment rows, profile and membership.
 - **Captcha** (`src/components/Captcha.tsx`, Cloudflare Turnstile) on sign
-  in, sign up and password reset: OFF until `EXPO_PUBLIC_TURNSTILE_SITE_KEY`
-  is in `.env.example` (public). **Rollout order: deploy the site key first,
-  THEN switch on Supabase → Authentication → Attack Protection → captcha
-  (Turnstile + secret key).** Reversed, every sign-in fails. Tokens are
+  in, sign up and password reset. **ON since Nov 29, 2026** (site key in
+  `.env.example`; Supabase → Authentication → Attack Protection → Turnstile
+  with the secret key). Rollout order matters: site key live first, then
+  Supabase — on Nov 29 it was switched on first and every sign-in failed
+  ("no captcha_token found") until it was switched off again. The pages never
+  block a submit themselves (`captchaMessage` turns Supabase's refusal into a
+  friendly message). **Automated tests can't sign in while it's on** unless
+  the cloud environment can reach challenges.cloudflare.com (and a headless
+  browser passes the Managed check) — ask the owner to allow that host, or
+  to switch captcha off briefly for a test run. Tokens are
   single-use (`resetKey` after each attempt). The cloud environment can't
   reach challenges.cloudflare.com: test with Cloudflare's test site key
   `1x00000000000000000000AA` and a Playwright route that stubs
   `window.turnstile`; build with `expo export --clear` after changing env
   values (Metro caches inlined `EXPO_PUBLIC_*`; a stale cache gave a
   pre-render/client mismatch → #418).
-- **Email:** password resets (and confirmation, if switched on) need custom
-  SMTP — Supabase's built-in email only reaches org members. Planned: Resend
-  on vinyly.ai (owner sets it up in Resend + DNS + Supabase → Authentication
-  → Emails → SMTP; the API key is entered only there).
+- **Email: live since Nov 29, 2026** — Resend on vinyly.ai as Supabase's
+  custom SMTP (sender no-reply@vinyly.ai; the API key is entered only in
+  Supabase → Authentication → Emails → SMTP). The owner confirmed a password
+  reset email arrives. "Confirm email" for new sign-ups: the owner is turning
+  it on (Supabase → Authentication → Sign In / Providers → Email → Confirm
+  email → Save; check with `GET /auth/v1/settings` → `mailer_autoconfirm:
+  false`). The confirmation link signs them in at `afterSignUpPath()` (the
+  invite they came from, or the welcome step) via `emailRedirectTo`.
+  Branded templates (confirm signup, reset password, change email) are in
+  `supabase/email-templates/` — pasted into Supabase → Authentication →
+  Emails → Templates by the owner (no API access to auth settings here).
+  If emails stop, check Supabase auth logs and that Resend's DNS records are
+  still verified.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
   (Nov 29, 2026). They mention privacy@ and legal@vinyly.ai.
@@ -595,7 +610,7 @@ supabase/
   Icons in `public/` are made from `assets/icon.png`; phones cache home-screen
   icons, so after changing them remove and re-add the bookmark.
 - Supabase's built-in email only reaches org members and is heavily rate
-  limited; real users need custom SMTP configured.
+  limited; that's why custom SMTP (Resend) is configured — keep it.
 
 ## Working with the owner
 

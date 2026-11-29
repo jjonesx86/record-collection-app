@@ -55,16 +55,19 @@ function db(): any {
 
 /**
  * Create an account. `data.session` is null when Supabase requires email
- * confirmation (the user signs in from the email's link, which returns to
- * the site root). The profile row is created by a database trigger
+ * confirmation (on since Nov 29, 2026): the email's link signs them in at
+ * `nextPath`. The profile row is created by a database trigger
  * (handle_new_user), so it exists even before the first sign-in.
  * `captchaToken`: from the Turnstile widget, when captcha protection is on.
  */
-export async function signUp(email: string, password: string, captchaToken?: string | null) {
+export async function signUp(email: string, password: string, captchaToken?: string | null, nextPath = '/') {
   const { data, error } = await db().auth.signUp({
     email,
     password,
-    options: { captchaToken: captchaToken ?? undefined, emailRedirectTo: `${siteOrigin()}/` },
+    // The confirmation email's link signs them in on this page (the invite
+    // they came from, or the welcome step). Allowed by Supabase's redirect
+    // list (https://vinyly.ai/**).
+    options: { captchaToken: captchaToken ?? undefined, emailRedirectTo: `${siteOrigin()}${nextPath}` },
   });
   if (error) throw error;
   return data;
