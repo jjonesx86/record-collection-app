@@ -54,9 +54,9 @@ const text = async p => (await p.innerText('body')).replace(/\s+/g, ' ');
   await p.goto(BASE + '/social'); await p.waitForTimeout(4000);
   t = await text(p);
   // The collections list (above "Recently Added"; the feed includes your own additions).
-  const list = t.split('Recently Added')[0];
+  const list = t.split('Family Leaderboard')[0].split('Recently Added')[0];
   check('Explore lists shared family collections, not the (private) test account', list.includes('Jones Family Collection') && !list.includes('Vinyly Test Collection'), list.slice(0, 300));
-  check('Explore shows Recently Added', t.includes('Recently Added'));
+  check('Explore shows Recently Added and the Family Leaderboard', t.includes('Recently Added') && t.includes('Family Leaderboard'));
   check('Explore tells the test account its collection is private', t.includes('Your collection is private'));
 
   // 4. Sharing on the test account, against the real unique index
