@@ -407,3 +407,37 @@ language sql volatile security invoker set search_path = '' as $$
   limit least(greatest(max_rows, 1), 60);
 $$;
 grant execute on function public.cover_wall(int) to anon, authenticated;
+
+-- thumbs_todo (Nov 2026): an image needs work when either its .thumb.jpg or
+-- its .sm.jpg (half-size copy) is missing. make-thumbs writes both.
+create or replace function public.thumbs_todo(max_rows int default 10)
+returns table (bucket_id text, name text, thumb_name text)
+language sql stable security definer set search_path = '' as $$
+  with urls as (
+    select album_art_url as u from public.records
+      where album_art_url like '%/storage/v1/object/public/album-covers/%'
+    union
+    select profile_image_url from public.user_profiles
+      where profile_image_url like '%/storage/v1/object/public/profile-images/%'
+  ), parsed as (
+    select split_part(split_part(split_part(u, '?', 1), '/storage/v1/object/public/', 2), '/', 1) as bucket_id,
+           regexp_replace(split_part(split_part(u, '?', 1), '/storage/v1/object/public/', 2), '^[^/]+/', '') as name,
+           coalesce(substring(u from '[?&][vt]=([0-9]+)'), '0') as ver
+    from urls
+  ), named as (
+    select p.*, regexp_replace(p.name, '\.[A-Za-z0-9]+$', '') || '.' || p.ver as base from parsed p
+  )
+  select n.bucket_id, n.name, n.base || '.thumb.jpg'
+  from named n
+  where exists (select 1 from storage.objects o where o.bucket_id = n.bucket_id and o.name = n.name)
+    and (
+      not exists (select 1 from storage.objects t where t.bucket_id = n.bucket_id and t.name = n.base || '.thumb.jpg')
+      or not exists (select 1 from storage.objects t where t.bucket_id = n.bucket_id and t.name = n.base || '.sm.jpg')
+    )
+    and not exists (select 1 from public.thumb_failures f
+                    where f.bucket_id = n.bucket_id and f.name = n.name and f.tries >= 3)
+  order by n.bucket_id desc
+  limit max_rows;
+$$;
+revoke all on function public.thumbs_todo(int) from public, anon, authenticated;
+grant execute on function public.thumbs_todo(int) to service_role;

@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Alert, ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCamera } from '../../../src/hooks/useCamera';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
 import { useCollectionStore } from '../../../src/store/collectionStore';

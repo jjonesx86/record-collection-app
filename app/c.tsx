@@ -27,7 +27,7 @@ import {
 } from 'react-native';
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { cachedPublicCollection, fetchPublicCollection, fetchTracklist, PublicCollection } from '../src/services/supabase';
 import type { Track } from '../src/types';
 import { useSearch } from '../src/hooks/useSearch';
