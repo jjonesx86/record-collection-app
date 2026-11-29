@@ -1,7 +1,8 @@
-import { Tabs } from 'expo-router';
+import { TouchableOpacity } from 'react-native';
+import { Href, router, Tabs } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { colors, headerOptions } from '../../src/theme';
+import { colors, headerOptions, webHover } from '../../src/theme';
 
 const TAB_BAR_BG = colors.bgDeep;
 const ACTIVE = colors.accent;
@@ -43,6 +44,27 @@ export default function TabLayout() {
           tabBarLabel: 'Add',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="add-circle-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="shopping"
+        options={{
+          // Store mode: everyone's wish lists, sorted like the bins.
+          title: 'Shopping List',
+          tabBarLabel: 'Shop',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="storefront-outline" size={size} color={color} />
+          ),
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => router.push('/add/scan' as Href)}
+              style={{ paddingHorizontal: 14, paddingVertical: 6, ...webHover }}
+              accessibilityRole="button"
+              accessibilityLabel="Scan a barcode"
+            >
+              <Ionicons name="barcode-outline" size={24} color={colors.accent} />
+            </TouchableOpacity>
           ),
         }}
       />
