@@ -44,7 +44,7 @@ export default function SignupScreen() {
     setLoading(true);
     setError(null);
     try {
-      const { session } = await signUp(email.trim(), password, captcha);
+      const { session } = await signUp(email.trim(), password, captcha, afterSignUpPath());
       if (session) {
         // Signed in: the invite they came from, else create-or-join a group.
         // (A full page load, so the app starts with the new session.)

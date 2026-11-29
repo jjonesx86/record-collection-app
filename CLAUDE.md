@@ -68,8 +68,14 @@ collections of the people in their **group** (family and friends).
 - **Email: live since Nov 29, 2026** — Resend on vinyly.ai as Supabase's
   custom SMTP (sender no-reply@vinyly.ai; the API key is entered only in
   Supabase → Authentication → Emails → SMTP). The owner confirmed a password
-  reset email arrives. "Confirm email" for new sign-ups is optional (Supabase
-  → Authentication → Sign In / Providers → Email); the app handles both.
+  reset email arrives. "Confirm email" for new sign-ups: the owner is turning
+  it on (Supabase → Authentication → Sign In / Providers → Email → Confirm
+  email → Save; check with `GET /auth/v1/settings` → `mailer_autoconfirm:
+  false`). The confirmation link signs them in at `afterSignUpPath()` (the
+  invite they came from, or the welcome step) via `emailRedirectTo`.
+  Branded templates (confirm signup, reset password, change email) are in
+  `supabase/email-templates/` — pasted into Supabase → Authentication →
+  Emails → Templates by the owner (no API access to auth settings here).
   If emails stop, check Supabase auth logs and that Resend's DNS records are
   still verified.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for

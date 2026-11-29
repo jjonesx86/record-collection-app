@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Confirm your email</title>
+</head>
+<body style="margin:0;padding:0;background:#f2f3f7;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;">Confirm your email to start your Vinyly collection.</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f3f7;">
+  <tr><td align="center" style="padding:32px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+      <tr><td align="center" style="background:#1a1a2e;padding:28px 24px;">
+        <img src="https://vinyly.ai/apple-touch-icon.png" width="56" height="56" alt="" style="display:block;border-radius:14px;margin:0 auto 10px;">
+        <div style="font-size:22px;font-weight:800;letter-spacing:1px;color:#ffffff;">Vinyly</div>
+      </td></tr>
+      <tr><td style="padding:32px 28px 8px;">
+        <h1 style="margin:0 0 16px;font-size:22px;line-height:28px;color:#1a1a2e;">Confirm your email</h1>
+        <p style="margin:0 0 16px;font-size:16px;line-height:24px;color:#33334d;">Welcome to Vinyly! Tap the button to confirm <strong>{{ .Email }}</strong> and sign in.</p>
+<p style="margin:0 0 16px;font-size:16px;line-height:24px;color:#33334d;">Then catalog your records, keep a wish list, and see the collections of family and friends in your group.</p>
+      </td></tr>
+      <tr><td align="center" style="padding:8px 28px 28px;">
+        <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#5BB8FF;color:#0d1b2a;font-size:16px;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:999px;">Confirm my email</a>
+      </td></tr>
+      <tr><td style="padding:0 28px 28px;">
+        <p style="margin:0;font-size:13px;line-height:20px;color:#6b6b80;">If the button doesn't work, copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#2b7fc4;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+      </td></tr>
+      <tr><td style="background:#f7f7fa;padding:18px 28px;">
+        <p style="margin:0;font-size:12px;line-height:18px;color:#8a8a99;">You're getting this because someone signed up for Vinyly with this address. If it wasn't you, ignore this email and no account will be created.<br>Vinyly · <a href="https://vinyly.ai" style="color:#8a8a99;">vinyly.ai</a></p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>
