@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, Image } from 'react-native';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { getCurrentUser, fetchUserProfile } from '../src/services/supabase';
 import { colors } from '../src/theme';
+import { afterSignInPath } from '../src/services/invite';
 
 function webRedirect(path: string) {
   if (typeof window !== 'undefined') {
@@ -24,7 +25,7 @@ async function navigate() {
     } catch {
       // proceed even if profile fetch fails
     }
-    webRedirect('/home');
+    webRedirect(afterSignInPath());
   } catch {
     webRedirect('/auth/login');
   }

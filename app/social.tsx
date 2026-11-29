@@ -1,12 +1,12 @@
 /**
- * Explore: a directory of shared collections (yours first), then "Recent
- * Activity" — the newest albums and milestones across shared collections, one row per person per day.
- * Tapping a collection opens its public page (/c?u=<slug>); tapping a cover
- * opens that album (yours: the album page; others: /c?u=<slug>&a=<id>).
+ * Explore: the collections in your group (yours first), then the Leaderboard
+ * and "Recent Activity" — the newest albums and milestones in your group, one
+ * row per person per day. Tapping a collection opens it (/c?id=<user id>);
+ * tapping a cover opens that album (yours: the album page; others:
+ * /c?id=<user id>&a=<record id>).
  *
- * Sharing is the single visibility switch (Settings → Collection Profile →
- * Share my collection): shared = listed here + public link; not shared =
- * private (the database lets only the owner read it).
+ * Who you see is your group (Settings → Group); collections are private
+ * otherwise. A public link (Settings) is separate, for people without an account.
  */
 import React, { useCallback, useState } from 'react';
 import {
@@ -23,7 +23,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Href, router, useFocusEffect } from 'expo-router';
-import { ActivityItem, cachedSharedCollections, FamilyEvent, fetchFamilyEvents, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { ActivityItem, cachedSharedCollections, collectionHref, FamilyEvent, fetchFamilyEvents, fetchMyGroup, fetchSharedCollections, getCurrentUser, Group, SharedCollection } from '../src/services/supabase';
 import { computeLeaderboard, computeMilestones, Leaderboard, Milestone, Ranked } from '../src/services/leaderboard';
 import { ActivityGroup, groupActivity, groupVerb, timeAgo } from '../src/services/activity';
 import { colors, radius, type, webHover, SAFE_NONE } from '../src/theme';
@@ -42,6 +42,8 @@ export default function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<FamilyEvent[] | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // undefined = not loaded yet; null = not in a group.
+  const [group, setGroup] = useState<Group | null | undefined>(undefined);
   const { width } = useWindowDimensions();
 
   const show = (shared: SharedCollection[], me: string | null) => {
@@ -62,6 +64,7 @@ export default function ExploreScreen() {
       const [shared, user] = await Promise.all([fetchSharedCollections(), getCurrentUser()]);
       show(shared, user?.id ?? null);
       setError(null);
+      fetchMyGroup().then(setGroup).catch(() => {});
       // The feed is extra: if it fails, the collections still show.
       fetchFamilyEvents().then(setEvents).catch(() => setEvents((e) => e ?? []));
     } catch (e) {
@@ -91,7 +94,6 @@ export default function ExploreScreen() {
     );
   }
 
-  const iAmShared = !!myId && collections.some((c) => c.user_id === myId);
   const contentWidth = Math.min(width, MAX_WIDTH);
   const twoColumns = contentWidth >= 640;
   const cardWidth = twoColumns ? (contentWidth - 32 - 12) / 2 : contentWidth - 32;
@@ -102,28 +104,44 @@ export default function ExploreScreen() {
         contentContainerStyle={[styles.scroll, { maxWidth: MAX_WIDTH }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
       >
-        {!iAmShared && myId ? (
+        {group === null ? (
           <TouchableOpacity
             style={styles.banner}
-            onPress={() => router.push('/account' as Href)}
+            onPress={() => router.push('/group' as Href)}
             activeOpacity={0.8}
             accessibilityRole="button"
           >
-            <Ionicons name="eye-off-outline" size={20} color="#5BB8FF" />
+            <Ionicons name="people-outline" size={20} color={colors.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>Your collection is private</Text>
+              <Text style={styles.bannerTitle}>You're not in a group yet</Text>
               <Text style={styles.bannerText}>
-                Turn on Share my collection in Settings to appear here and get a link to send people.
+                Create a group for your family and friends, or join one with an invite link, to see each other's collections.
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.5)" />
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        ) : group ? (
+          <TouchableOpacity
+            style={styles.groupRow}
+            onPress={() => router.push('/group' as Href)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`${group.name}: group members and invite link`}
+          >
+            <Ionicons name="people" size={18} color={colors.accent} />
+            <Text style={styles.groupName} numberOfLines={1}>{group.name}</Text>
+            <Text style={styles.groupCount}>
+              · {group.members.length} {group.members.length === 1 ? 'person' : 'people'}
+            </Text>
+            <View style={styles.flexSpacer} />
+            <Text style={styles.groupInvite}>Invite</Text>
           </TouchableOpacity>
         ) : null}
 
         {error ? (
           <Text style={styles.error}>{error}</Text>
         ) : collections.length === 0 ? (
-          <EmptyState icon="people-outline" title="No shared collections yet" message="When family members turn on sharing, their collections appear here." />
+          <EmptyState icon="people-outline" title="No collections yet" message="Invite people to your group to see their collections here." />
         ) : (
           <View style={styles.grid}>
             {collections.map((c) => (
@@ -220,7 +238,7 @@ function MilestoneRow({ m, mine }: { m: Milestone; mine: boolean }) {
   const open = () => {
     if (m.kind !== 'shared') return;
     if (mine) router.push(`/collection/${m.recordId}` as Href);
-    else if (m.person.slug) router.push(`/c?u=${encodeURIComponent(m.person.slug)}&a=${m.recordId}` as Href);
+    else router.push(collectionHref(m.person.userId, m.recordId) as Href);
   };
   return (
     <TouchableOpacity style={styles.milestone} onPress={open} disabled={m.kind !== 'shared'} activeOpacity={0.8}>
@@ -272,7 +290,7 @@ function ActivityRow({ group: g, mine }: { group: ActivityGroup; mine: boolean }
   const { verb, what } = groupVerb(g);
   const open = (it: ActivityItem) => {
     if (mine) router.push(`/collection/${it.record_id}` as Href);
-    else if (g.slug) router.push(`/c?u=${encodeURIComponent(g.slug)}&a=${it.record_id}` as Href);
+    else router.push(collectionHref(g.userId, it.record_id) as Href);
   };
   const size = 64;
   return (
@@ -316,7 +334,7 @@ function CollectionCard({ collection: c, width }: { collection: SharedCollection
   return (
     <TouchableOpacity
       style={[styles.card, { width }]}
-      onPress={() => router.push(`/c?u=${encodeURIComponent(c.slug)}` as Href)}
+      onPress={() => router.push(collectionHref(c.user_id) as Href)}
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel={`Open ${c.collection_name}`}
@@ -362,6 +380,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(91,184,255,0.3)',
   },
   bannerTitle: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  groupRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14,
+    backgroundColor: colors.card, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, ...webHover,
+  },
+  groupName: { ...type.cardTitle, flexShrink: 1 },
+  groupCount: { ...type.secondary },
+  flexSpacer: { flex: 1 },
+  groupInvite: { color: colors.accent, fontSize: 14, fontWeight: '700' },
   bannerText: { color: 'rgba(255,255,255,0.7)', fontSize: 13, marginTop: 2, lineHeight: 18 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   card: {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { readAsText } from '../src/services/fileSystem';
@@ -45,6 +45,7 @@ import { buildCollectionCsv, exportFileName } from '../src/services/csvExport';
 import { downloadTextFile } from '../src/services/download';
 import { colors, column, radius, type, webHover, SAFE_NONE } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
+import { fetchMyGroup } from '../src/services/supabase';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
 type ArtState = 'idle' | 'running' | 'done';
@@ -107,6 +108,12 @@ export default function SettingsScreen() {
   const [shareLoaded, setShareLoaded] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [shareStatus, setShareStatus] = useState<{ text: string; isError: boolean } | null>(null);
+  // Your group's name (null = none, undefined = not known yet). Refreshed
+  // whenever Settings is shown again (e.g. back from the Group screen).
+  const [groupName, setGroupName] = useState<string | null | undefined>(undefined);
+  useFocusEffect(useCallback(() => {
+    fetchMyGroup().then((g) => setGroupName(g?.name ?? null)).catch(() => {});
+  }, []));
   // What the switch shows. Flips the moment it's tapped; saving happens after
   // (and flips it back if that fails).
   const [sharingOn, setSharingOn] = useState(false);
@@ -155,12 +162,12 @@ export default function SettingsScreen() {
     if (shareBusy) return;
     setSharingOn(enabled);
     if (!enabled) {
-      await saveSlug(null, 'Sharing is off. Your collection is now private.');
+      await saveSlug(null, 'Public link is off. Only your group can see your collection.');
       return;
     }
     const candidate = slugify(slugInput || collectionName) || 'mycollection';
     setSlugInput(candidate);
-    await saveSlug(candidate, 'Sharing is on. Your collection is listed in Explore and anyone with the link can view it.');
+    await saveSlug(candidate, 'Public link is on. Anyone with the link can view your collection.');
   };
 
   const handleSaveSlug = async () => {
@@ -490,6 +497,23 @@ export default function SettingsScreen() {
         keyboardShouldPersistTaps="handled"
       >
 
+        {/* ── Group: who sees your collection ── */}
+        <Text style={styles.sectionLabel}>GROUP</Text>
+        <View style={styles.section}>
+          <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/group' as any)} activeOpacity={0.7} accessibilityRole="button">
+            <Ionicons name="people-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+            <Text style={styles.sectionRowText} numberOfLines={1}>
+              {groupName === undefined ? 'Group' : groupName ?? 'Create or join a group'}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.sectionFooter}>
+          {groupName
+            ? 'Everyone in your group sees your collection and wish list, and you see theirs. Invite people from here.'
+            : 'Your collection is private. Create a group for family and friends, or join one with an invite link.'}
+        </Text>
+
         {/* ── Collection Profile section ── */}
         <Text style={styles.sectionLabel}>COLLECTION PROFILE</Text>
         <View style={styles.section}>
@@ -549,11 +573,11 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.sectionFooter}>Used on the home screen and loading screen.</Text>
 
-        {/* ── Sharing (part of the collection profile): one switch for Explore + public link ── */}
+        {/* ── Public link (for people without an account; separate from your group) ── */}
         <View style={[styles.section, styles.shareSection]}>
           <View style={styles.sectionRow}>
             <Ionicons name="globe-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-            <Text style={styles.sectionRowText}>Share my collection</Text>
+            <Text style={styles.sectionRowText}>Public link</Text>
             {shareBusy || !shareLoaded ? <ActivityIndicator size="small" color={colors.textMuted} style={{ marginRight: 8 }} /> : null}
             {/* Hidden until the real state is known: the pre-rendered page can't know it. */}
             {shareLoaded ? <Switch
@@ -563,7 +587,7 @@ export default function SettingsScreen() {
               trackColor={{ false: '#3a3a55', true: colors.accent }}
               thumbColor="#FFFFFF"
               {...({ activeThumbColor: '#FFFFFF' } as object)}
-              accessibilityLabel="Share my collection"
+              accessibilityLabel="Public link"
             /> : null}
           </View>
 
@@ -620,8 +644,8 @@ export default function SettingsScreen() {
         ) : (
           <Text style={styles.sectionFooter}>
             {savedSlug
-              ? `Listed in Explore, and anyone with ${shareUrl(savedSlug).replace(/^https?:\/\//, '')} can view your collection and wish list, without signing in.`
-              : 'Your collection is private: only you can see it. Turn on to list it in Explore and get a link anyone can view, without signing in.'}
+              ? `Anyone with ${shareUrl(savedSlug).replace(/^https?:\/\//, '')} can view your collection and wish list, without an account.`
+              : 'Off: only your group sees your collection. Turn on to get a link you can send to anyone, even people without an account.'}
           </Text>
         )}
 

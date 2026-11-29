@@ -6,6 +6,7 @@ import { onAuthStateChange, fetchUserProfileById } from '../src/services/supabas
 import { useCollectionStore } from '../src/store/collectionStore';
 import { headerOptions } from '../src/theme';
 import { backTo } from '../src/components/HeaderBack';
+import { afterSignInPath } from '../src/services/invite';
 
 
 function webRedirect(path: string) {
@@ -15,8 +16,9 @@ function webRedirect(path: string) {
 // Password-reset links land here signed in; never bounce users off it.
 const RESET_PATH = '/auth/reset';
 
-// Pages viewable signed out: shared collections (/c?u=<slug>) and the legal pages.
-const PUBLIC_PAGES = ['/privacy', '/terms'];
+// Pages viewable signed out: public links (/c?u=<slug>), group invites
+// (/join?code=), and the legal pages.
+const PUBLIC_PAGES = ['/privacy', '/terms', '/join'];
 function isPublicPath(pathname: string): boolean {
   return pathname === '/c' || pathname.startsWith('/c/') || PUBLIC_PAGES.includes(pathname);
 }
@@ -71,7 +73,7 @@ export default function RootLayout() {
         }
         // Only reroute from the root or auth pages — if already in the app, do nothing
         if (session?.user && (pathname === '/' || pathname.startsWith('/auth'))) {
-          router.replace('/home' as Href);
+          router.replace(afterSignInPath() as Href);
         } else if (!session && !pathname.startsWith('/auth') && !isPublicPath(pathname)) {
           router.replace('/auth/login' as Href);
         }
@@ -95,7 +97,7 @@ export default function RootLayout() {
         }
         const pathname = currentPath();
         if (pathname !== RESET_PATH && (pathname === '/' || pathname.startsWith('/auth'))) {
-          router.replace('/home' as Href);
+          router.replace(afterSignInPath() as Href);
         }
         return;
       }
@@ -125,6 +127,8 @@ export default function RootLayout() {
         <Stack.Screen name="c" options={{ headerShown: false }} />
         <Stack.Screen name="stats" options={{ title: 'Collection Stats', ...backTo('/home') }} />
         <Stack.Screen name="review" options={{ title: 'Review Suggestions', ...backTo('/upload') }} />
+        <Stack.Screen name="group" options={{ title: 'Group', ...backTo('/upload') }} />
+        <Stack.Screen name="join" options={{ title: 'Group invite', ...backTo('/') }} />
         <Stack.Screen name="collection/[id]" options={{ title: '' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy', ...backTo('/') }} />
         <Stack.Screen name="terms" options={{ title: 'Terms of Service', ...backTo('/') }} />
