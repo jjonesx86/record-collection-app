@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { requestPasswordReset } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { errorMessage } from '../../src/services/notify';
 
 export default function ForgotPasswordScreen() {
   const params = useLocalSearchParams<{ email?: string }>();
@@ -33,7 +34,7 @@ export default function ForgotPasswordScreen() {
       await requestPasswordReset(trimmed);
       setSent(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the reset email.');
+      setError(errorMessage(e, 'Could not send the reset email.'));
     } finally {
       setLoading(false);
     }

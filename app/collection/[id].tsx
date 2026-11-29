@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCollectionStore } from '../../src/store/collectionStore';
 import * as ImagePicker from 'expo-image-picker';
-import { deleteRecord, moveToCollection, updateRecord, saveCover, uploadAlbumCoverPhoto } from '../../src/services/supabase';
+import { deleteRecord, fetchSavedTracklist, moveToCollection, updateRecord, saveCover, uploadAlbumCoverPhoto } from '../../src/services/supabase';
 import { findAlbumArt, findTracklist } from '../../src/services/albumLookup';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
 import { BuyLinks } from '../../src/components/BuyLinks';
@@ -24,6 +24,7 @@ import { FlipCover } from '../../src/components/FlipCover';
 import { WhoHasIt } from '../../src/components/WhoHasIt';
 import { colors, column, radius, space, type, webHover, SAFE_BOTTOM } from '../../src/theme';
 import { Track } from '../../src/types';
+import { errorMessage } from '../../src/services/notify';
 
 // Records whose tracklist lookup already ran this session (avoid repeat lookups).
 const tracklistAttempted = new Set<string>();
@@ -53,11 +54,25 @@ export default function RecordDetailScreen() {
 
   const navigation = useNavigation();
 
-  // Fetch the tracklist once, then keep it on the record. [] = looked, none found.
+  // The Collection list doesn't include tracklists (undefined here): load the
+  // saved one. null = never looked up, [] = looked, none found.
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  useEffect(() => {
+    if (!record || record.tracklist !== undefined) return;
+    let cancelled = false;
+    setLoadingSaved(true);
+    fetchSavedTracklist(record.id)
+      .then((tracklist) => { if (!cancelled) updateStoreRecord(record.id, { tracklist }); })
+      .catch(() => { /* offline: the back of the cover just says none yet */ })
+      .finally(() => { if (!cancelled) setLoadingSaved(false); });
+    return () => { cancelled = true; };
+  }, [record?.id, record?.tracklist === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Never looked up: look it up once, then keep it on the record.
   // (The background job also fills these in, and the database clears a saved
   // tracklist when the artist, title or Discogs link changes.)
   useEffect(() => {
-    if (!record || record.tracklist != null || tracklistAttempted.has(record.id)) return;
+    if (!record || record.tracklist !== null || tracklistAttempted.has(record.id)) return;
     tracklistAttempted.add(record.id);
     let cancelled = false;
     setLoadingTracks(true);
@@ -71,7 +86,7 @@ export default function RecordDetailScreen() {
       .catch(() => { /* leave unset; try again next session */ })
       .finally(() => { if (!cancelled) setLoadingTracks(false); });
     return () => { cancelled = true; };
-  }, [record?.id, record?.tracklist == null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [record?.id, record?.tracklist === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "Refresh Tracklist": look it up again now. Without a Discogs link, match
   // MusicBrainz afresh (a saved MusicBrainz id may be the wrong album).
@@ -86,7 +101,7 @@ export default function RecordDetailScreen() {
       });
       if (!tracklist?.length) {
         setTrackMessage({ text: 'No tracklist found on Discogs or MusicBrainz.', isError: true });
-        if (record.tracklist == null) {
+        if (record.tracklist === null) {
           updateStoreRecord(record.id, { tracklist: [] });
           await updateRecord(record.id, { tracklist: [] }).catch(() => {});
         }
@@ -197,7 +212,7 @@ export default function RecordDetailScreen() {
       setTrackMessage(null);
       setEditing(false);
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : 'Failed to save.');
+      setFormError(errorMessage(e, 'Failed to save.'));
     } finally {
       setSaving(false);
     }
@@ -234,7 +249,7 @@ export default function RecordDetailScreen() {
       updateStoreRecord(record.id, { is_wishlist: false });
       setArtMessage({ text: 'Moved to your collection. Enjoy!', isError: false });
     } catch (e) {
-      setArtMessage({ text: e instanceof Error ? e.message : 'Could not move this album.', isError: true });
+      setArtMessage({ text: errorMessage(e, 'Could not move this album.'), isError: true });
     } finally {
       setMovingToCollection(false);
     }
@@ -256,7 +271,7 @@ export default function RecordDetailScreen() {
       updateStoreRecord(record.id, { album_art_url: url });
       setArtMessage({ text: 'Cover updated with your photo.', isError: false });
     } catch (e) {
-      setArtMessage({ text: e instanceof Error ? e.message : 'Could not use that photo.', isError: true });
+      setArtMessage({ text: errorMessage(e, 'Could not use that photo.'), isError: true });
     } finally {
       setUploadingPhoto(false);
     }
@@ -275,7 +290,7 @@ export default function RecordDetailScreen() {
       if (saved) updateStoreRecord(record.id, { album_art_url: saved });
       setArtMessage({ text: 'Album art updated.', isError: false });
     } catch (e) {
-      setArtMessage({ text: e instanceof Error ? e.message : 'Failed to fetch album art.', isError: true });
+      setArtMessage({ text: errorMessage(e, 'Failed to fetch album art.'), isError: true });
     } finally {
       setRefreshingArt(false);
     }
@@ -325,7 +340,7 @@ export default function RecordDetailScreen() {
               uri={record.album_art_url}
               size={coverSize}
               tracks={record.tracklist}
-              loading={loadingTracks}
+              loading={loadingTracks || loadingSaved}
               onFind={handleRefreshTracks}
               message={trackMessage}
             />

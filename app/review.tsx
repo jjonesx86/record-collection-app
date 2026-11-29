@@ -17,6 +17,7 @@ import { AlbumArtImage } from '../src/components/AlbumArtImage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, column, radius, webHover, SAFE_BOTTOM } from '../src/theme';
 import { EmptyState } from '../src/components/EmptyState';
+import { errorMessage } from '../src/services/notify';
 
 const FIELD_LABELS: Record<string, string> = { year: 'Year', label: 'Label', genre: 'Genre' };
 
@@ -30,7 +31,7 @@ export default function ReviewSuggestionsScreen() {
   useEffect(() => {
     fetchDetailSuggestions()
       .then(setItems)
-      .catch((e) => { setItems([]); setError(e instanceof Error ? e.message : 'Could not load suggestions.'); });
+      .catch((e) => { setItems([]); setError(errorMessage(e, 'Could not load suggestions.')); });
   }, []);
 
   const byId = new Map(records.map((r) => [r.id, r]));
@@ -50,7 +51,7 @@ export default function ReviewSuggestionsScreen() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(errorMessage(e, 'Something went wrong.'));
     } finally {
       setBusy(null);
     }

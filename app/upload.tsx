@@ -40,7 +40,7 @@ import {
 } from '../src/services/supabase';
 import { findAlbumArt } from '../src/services/albumLookup';
 import { useCollectionStore } from '../src/store/collectionStore';
-import { notify } from '../src/services/notify';
+import { notify, errorMessage } from '../src/services/notify';
 import { buildCollectionCsv, exportFileName } from '../src/services/csvExport';
 import { downloadTextFile } from '../src/services/download';
 import { colors, column, radius, type, webHover, SAFE_NONE } from '../src/theme';
@@ -144,7 +144,7 @@ export default function SettingsScreen() {
       return true;
     } catch (e) {
       setSharingOn(!!savedSlug); // undo the optimistic flip
-      setShareStatus({ text: e instanceof Error ? e.message : 'Could not update sharing.', isError: true });
+      setShareStatus({ text: errorMessage(e, 'Could not update sharing.'), isError: true });
       return false;
     } finally {
       setShareBusy(false);
@@ -208,7 +208,7 @@ export default function SettingsScreen() {
       await updateUserProfile({ profile_image_url: url });
       setProfileImageUri(url);
     } catch (e) {
-      notify('Error', e instanceof Error ? e.message : 'Failed to upload image.');
+      notify('Error', errorMessage(e, 'Failed to upload image.'));
     }
   };
 
@@ -231,7 +231,7 @@ export default function SettingsScreen() {
       setCollectionName(trimmed);
       notify('Saved', 'Collection name updated.');
     } catch (e) {
-      notify('Error', e instanceof Error ? e.message : 'Failed to save name.');
+      notify('Error', errorMessage(e, 'Failed to save name.'));
     }
   };
 
@@ -246,7 +246,7 @@ export default function SettingsScreen() {
       await updateEmail(trimmed);
       notify('Email Updated', 'Your email address has been updated.');
     } catch (e) {
-      notify('Error', e instanceof Error ? e.message : 'Failed to update email.');
+      notify('Error', errorMessage(e, 'Failed to update email.'));
     }
   };
 
@@ -270,7 +270,7 @@ export default function SettingsScreen() {
       setConfirmPassword('');
       notify('Password Updated', 'Your password has been changed.');
     } catch (e) {
-      notify('Error', e instanceof Error ? e.message : 'Failed to update password.');
+      notify('Error', errorMessage(e, 'Failed to update password.'));
     }
   };
 
@@ -285,7 +285,7 @@ export default function SettingsScreen() {
         useCollectionStore.getState().setRecords([]);
         useCollectionStore.getState().setLastFetched(0);
       })
-      .catch((e) => notify('Error', e instanceof Error ? e.message : 'Failed to delete catalog.'));
+      .catch((e) => notify('Error', errorMessage(e, 'Failed to delete catalog.')));
   };
 
   // ── CSV import ───────────────────────────────────────────────────
@@ -312,7 +312,7 @@ export default function SettingsScreen() {
       setPreview(parsed);
       setImportState('preview');
     } catch (e) {
-      notify('Error', e instanceof Error ? e.message : 'Failed to read file.');
+      notify('Error', errorMessage(e, 'Failed to read file.'));
     }
   };
 
@@ -337,7 +337,7 @@ export default function SettingsScreen() {
         isError: false,
       });
     } catch (e) {
-      setExportStatus({ text: e instanceof Error ? e.message : 'Export failed.', isError: true });
+      setExportStatus({ text: errorMessage(e, 'Export failed.'), isError: true });
     } finally {
       setExporting(false);
     }

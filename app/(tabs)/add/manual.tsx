@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AlbumArtImage } from '../../../src/components/AlbumArtImage';
 import { colors, column, SAFE_NONE } from '../../../src/theme';
-import { confirmThen, notify } from '../../../src/services/notify';
+import { confirmThen, notify, errorMessage } from '../../../src/services/notify';
 import { DiscogsResultsPicker } from '../../../src/components/DiscogsResultsPicker';
 import { useDiscogs } from '../../../src/hooks/useDiscogs';
 import { useCollectionStore } from '../../../src/store/collectionStore';
@@ -165,7 +165,7 @@ export default function ManualEntryScreen() {
         .then(applyArt)
         .catch(() => {});
     } catch (e) {
-      notify('Error', e instanceof Error ? e.message : 'Failed to save record.');
+      notify('Error', errorMessage(e, 'Failed to save record.'));
     } finally {
       setSaving(false);
     }

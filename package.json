@@ -5,7 +5,8 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
-    "deploy:web": "expo export --platform web && node scripts/fix-web-bundle.js && eas deploy --prod --alias vinyly"
+    "check:icons": "node scripts/icons.js check",
+    "deploy:web": "node scripts/icons.js check && expo export --platform web && node scripts/fix-web-bundle.js && eas deploy --prod --alias vinyly"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

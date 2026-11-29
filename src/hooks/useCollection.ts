@@ -3,6 +3,7 @@ import { InteractionManager } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useCollectionStore } from '../store/collectionStore';
 import { fetchAllRecords, getCurrentUser } from '../services/supabase';
+import { errorMessage } from '../services/notify';
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -23,7 +24,7 @@ export function useCollection() {
       useCollectionStore.getState().setRecords(data);
       useCollectionStore.getState().setLastFetched(Date.now());
     } catch (e) {
-      useCollectionStore.getState().setError(e instanceof Error ? e.message : 'Failed to load collection');
+      useCollectionStore.getState().setError(errorMessage(e, 'Failed to load collection'));
     } finally {
       useCollectionStore.getState().setLoading(false);
     }

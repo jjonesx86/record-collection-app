@@ -12,6 +12,7 @@ import { router, Href } from 'expo-router';
 import { signIn } from '../../src/services/supabase';
 import { colors, radius, type } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { errorMessage } from '../../src/services/notify';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -30,7 +31,7 @@ export default function LoginScreen() {
       await signIn(email.trim(), password);
       // Leave loading=true until _layout.tsx SIGNED_IN event navigates (and fetches profile)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign in failed.');
+      setError(errorMessage(e, 'Sign in failed.'));
       setLoading(false);
     }
   };

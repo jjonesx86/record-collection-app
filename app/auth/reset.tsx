@@ -23,6 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getSession, updatePassword } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { errorMessage } from '../../src/services/notify';
 
 const MIN_LENGTH = 6; // Supabase's default minimum
 
@@ -81,7 +82,7 @@ export default function ResetPasswordScreen() {
       await updatePassword(password);
       setStatus('done');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update your password.');
+      setError(errorMessage(e, 'Could not update your password.'));
     } finally {
       setSaving(false);
     }

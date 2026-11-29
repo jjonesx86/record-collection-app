@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { Stack, router, Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { onAuthStateChange, fetchUserProfileById } from '../src/services/supabase';
 import { useCollectionStore } from '../src/store/collectionStore';
 import { headerOptions } from '../src/theme';
@@ -25,13 +24,34 @@ function currentPath(): string {
   return typeof window !== 'undefined' ? window.location.pathname : '/';
 }
 
+/**
+ * Collection name + photo for the header, loaded in the background (never
+ * awaited inside the auth callback). Once per page load per user: Supabase
+ * also sends SIGNED_IN whenever you come back to the tab.
+ */
+let profileLoadedFor: string | null = null;
+function loadProfile(userId: string) {
+  if (profileLoadedFor === userId) return;
+  profileLoadedFor = userId;
+  fetchUserProfileById(userId)
+    .then(profile => {
+      if (profile) {
+        useCollectionStore.getState().setCollectionName(profile.collection_name);
+        useCollectionStore.getState().setProfileImageUri(profile.profile_image_url);
+      }
+    })
+    .catch(() => { profileLoadedFor = null; });
+}
+
 export default function RootLayout() {
   const initialised = useRef(false);
   // Register the icon font before any icon renders. During the static web
   // export this makes icons pre-render with their glyphs (and puts the font in
   // the page <head>); without it the HTML had empty icons that didn't match
   // the browser's first render: React hydration error #418. Not awaited.
-  useFonts(Ionicons.font);
+  // A trimmed copy with only the icons we use (18 KB, not 390 KB); same font
+  // name, so <Ionicons> uses it. scripts/icons.js checks it before deploys.
+  useFonts({ ionicons: require('../assets/fonts/Ionicons-subset.ttf') });
 
   useEffect(() => {
     const { data: { subscription } } = onAuthStateChange((event, session) => {
@@ -46,14 +66,7 @@ export default function RootLayout() {
           // landing on / or a login page): opening e.g. Settings directly used
           // to show the default "My Record Collection". In the background, so
           // this callback never blocks.
-          fetchUserProfileById(session.user.id)
-            .then(profile => {
-              if (profile) {
-                useCollectionStore.getState().setCollectionName(profile.collection_name);
-                useCollectionStore.getState().setProfileImageUri(profile.profile_image_url);
-              }
-            })
-            .catch(() => {});
+          loadProfile(session.user.id);
         }
         // Only reroute from the root or auth pages — if already in the app, do nothing
         if (session?.user && (pathname === '/' || pathname.startsWith('/auth'))) {
@@ -77,14 +90,7 @@ export default function RootLayout() {
       if (event === 'SIGNED_IN') {
         // Fetch profile in the background — never await inside this callback
         if (session?.user) {
-          fetchUserProfileById(session.user.id)
-            .then(profile => {
-              if (profile) {
-                useCollectionStore.getState().setCollectionName(profile.collection_name);
-                useCollectionStore.getState().setProfileImageUri(profile.profile_image_url);
-              }
-            })
-            .catch(() => {});
+          loadProfile(session.user.id);
         }
         const pathname = currentPath();
         if (pathname !== RESET_PATH && (pathname === '/' || pathname.startsWith('/auth'))) {
@@ -94,6 +100,7 @@ export default function RootLayout() {
       }
 
       if (event === 'SIGNED_OUT') {
+        profileLoadedFor = null;
         useCollectionStore.getState().clearAll();
         webRedirect('/auth/login');
       }

@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { signUp } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { errorMessage } from '../../src/services/notify';
 
 export default function SignupScreen() {
   const [email, setEmail] = useState('');
@@ -40,7 +41,7 @@ export default function SignupScreen() {
       await signUp(email.trim(), password);
       router.replace('/' as Href);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign up failed.');
+      setError(errorMessage(e, 'Sign up failed.'));
     } finally {
       setLoading(false);
     }

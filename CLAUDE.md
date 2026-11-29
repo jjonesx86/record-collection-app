@@ -19,7 +19,10 @@ guards — pages are pre-rendered without a window.
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `cache-cover`,
   `sync-covers`, `enrich-records` and `make-thumbs`, and pg_cron jobs
-  `sync-covers`, `enrich-records` and `make-thumbs` (each every minute).
+  `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
+  and calls its function only when there's work: `... where exists (...)`
+  in the cron command; mirror any change to a function's selection there),
+  plus `cleanup-job-log` (daily, keeps 7 days of `cron.job_run_details`).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
 - **Discogs API** for album lookup (`src/services/discogs.ts`), with **MusicBrainz +
@@ -373,6 +376,25 @@ supabase/
   `grep -o '<script[^>]*src="[^"]*"' dist/auth/login.html` after an export.
 - The sign-in cover wall waits for page load + browser idle, shows 24 small
   covers, and falls back to the 400 px copy if a small one is missing.
+- **Icon font is trimmed**: `assets/fonts/Ionicons-subset.ttf` (19 KB, only
+  the icons the code mentions; the full font is 390 KB), registered in
+  `_layout.tsx` as "ionicons". **After using a new icon run
+  `pip install fonttools && node scripts/icons.js build`** and commit both
+  files in `assets/fonts/`. `deploy:web` runs `scripts/icons.js check` first
+  and fails if an icon is missing (it would otherwise render blank).
+- The Collection list (`fetchAllRecords`) leaves out tracklists (~70% of a
+  big collection's data). On a record, `tracklist` undefined = not loaded;
+  the album page loads it with `fetchSavedTracklist` (null = never looked up
+  → it looks one up). `setRecords` keeps already-loaded tracklists for
+  unchanged records (same `updated_at`).
+- The profile (collection name/photo) is fetched once per page load:
+  `fetchUserProfileById` shares one request for 30 s (cleared by
+  `updateUserProfile`), and `_layout.tsx` loads it once per user (Supabase
+  also fires SIGNED_IN whenever the tab regains focus).
+- Every Supabase request has a time limit (`timedFetch` in `supabase.ts`:
+  20 s database/auth, 90 s storage/functions), so a bad connection shows an
+  error instead of an endless spinner. Supabase errors are plain objects, not
+  `Error`s: show them with `errorMessage(e, fallback)` from `notify.ts`.
 
 ## Gotchas
 
@@ -399,8 +421,8 @@ supabase/
 - Static web pages are pre-rendered without the URL, so don't read
   `window.location` during render (hydration error #418) — read it in an
   effect.
-- `_layout.tsx` calls `useFonts(Ionicons.font)` so icons pre-render with their
-  glyphs; without it every page with an icon threw hydration error #418. Use
+- `_layout.tsx` registers the (trimmed) Ionicons font with `useFonts` so icons
+  pre-render with their glyphs; without it every page with an icon threw hydration error #418. Use
   only Ionicons, or register any other icon font there too. (A dev-only
   warning about the header title's maxWidth remains; it's harmless.)
 - `app/+html.tsx` is the HTML shell of every page (Expo's default plus:

@@ -133,15 +133,19 @@ export default function HomeScreen() {
         />
       ) : null}
 
-      {error && (
+      {error && records.length > 0 && (
         <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{error} — showing cached data</Text>
+          <Text style={styles.errorText}>Couldn't refresh ({error}). Showing your saved copy.</Text>
         </View>
       )}
 
       {isLoading && records.length === 0 ? (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color="#5BB8FF" />
+          <ActivityIndicator size="large" color={colors.accent} />
+        </View>
+      ) : error && records.length === 0 ? (
+        <View style={styles.centered}>
+          <EmptyState icon="cloud-offline-outline" title="Couldn't load your collection" message={error} actionLabel="Try again" onAction={refresh} />
         </View>
       ) : isEmpty ? (
         <View style={styles.centered}>

@@ -3,6 +3,7 @@ import { searchDiscogs } from '../services/discogs';
 import * as musicbrainz from '../services/musicbrainz';
 import { lookupBarcode } from '../services/albumLookup';
 import { DiscogsResult } from '../types';
+import { errorMessage } from '../services/notify';
 
 /** Album search for the add screens: Discogs first, MusicBrainz if Discogs finds nothing or fails. */
 export function useDiscogs() {
@@ -55,7 +56,7 @@ export function useDiscogs() {
       setResults(res);
       return res;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Barcode lookup failed';
+      const msg = errorMessage(e, 'Barcode lookup failed');
       setSearchError(msg);
       return [];
     } finally {

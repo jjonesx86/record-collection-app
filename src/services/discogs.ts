@@ -18,6 +18,7 @@
  *   browser doesn't send a CORS preflight before every request.
  */
 import { DiscogsResult, DiscogsSearchResponse, DiscogsRawResult, Track } from '../types';
+import { errorMessage } from './notify';
 
 const BASE_URL = 'https://api.discogs.com';
 const TOKEN = process.env.EXPO_PUBLIC_DISCOGS_TOKEN ?? '';
@@ -245,7 +246,7 @@ export function searchDiscogs(
       if (!controller.signal.aborted) callback(results);
     } catch (e) {
       if (controller.signal.aborted || (e instanceof Error && e.name === 'AbortError')) return;
-      callback([], e instanceof Error ? e.message : 'Search failed');
+      callback([], errorMessage(e, 'Search failed'));
     }
   }, debounceMs);
 }
