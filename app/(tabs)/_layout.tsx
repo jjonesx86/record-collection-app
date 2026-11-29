@@ -58,7 +58,7 @@ export default function TabLayout() {
           ),
           headerRight: () => (
             <TouchableOpacity
-              onPress={() => router.push('/add/scan' as Href)}
+              onPress={() => router.push({ pathname: '/add/scan', params: { from: '/shopping' } } as unknown as Href)}
               style={{ paddingHorizontal: 14, paddingVertical: 6, ...webHover }}
               accessibilityRole="button"
               accessibilityLabel="Scan a barcode"

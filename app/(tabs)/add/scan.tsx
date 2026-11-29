@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { lookupBarcode as lookupByBarcode } from '../../../src/services/albumLookup';
@@ -12,6 +12,8 @@ const CONTAINER_ID = 'barcode-scanner-container';
 
 type Params = {
   destination?: 'collection' | 'wishlist';
+  /** Where the back button returns to when opened from another tab (e.g. /shopping). */
+  from?: string;
 };
 
 /**
@@ -21,7 +23,8 @@ type Params = {
  * then "Scan next" keeps the camera going for a whole stack of records.
  */
 export default function ScanScreen() {
-  const { destination = 'collection' } = useLocalSearchParams<Params>();
+  const { destination = 'collection', from } = useLocalSearchParams<Params>();
+  const keep = from ? { from } : {};
   const [status, setStatus] = useState<'loading' | 'denied' | 'scanning'>('loading');
   // null = nothing scanned; 'looking' = barcode read, looking it up.
   const [scan, setScan] = useState<null | 'looking' | { data: string; results: DiscogsResult[] }>(null);
@@ -44,6 +47,7 @@ export default function ScanScreen() {
       pathname: '/(tabs)/add/manual' as any,
       params: {
         destination,
+        ...keep,
         barcode: data,
         prefillArtist: first?.artist ?? '',
         prefillAlbum: first?.title ?? '',
@@ -73,7 +77,10 @@ export default function ScanScreen() {
     isProcessing.current = false;
   };
 
-  useEffect(() => {
+  // The camera runs only while this screen is showing: switching tabs (or
+  // going to the Shop tab) used to leave it on in the background.
+  useFocusEffect(useCallback(() => {
+    setStatus('loading');
     let cancelled = false;
     let animFrameId: number;
     let stream: MediaStream | null = null;
@@ -182,7 +189,7 @@ export default function ScanScreen() {
       if (stream) stream.getTracks().forEach((t) => t.stop());
       cancelAnimationFrame(animFrameId);
     };
-  }, []);
+  }, []));  // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={styles.container}>
@@ -247,7 +254,7 @@ export default function ScanScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.manualBtn}
-                  onPress={() => { stopScanner(); router.replace({ pathname: '/(tabs)/add/manual' as any, params: { destination } }); }}
+                  onPress={() => { stopScanner(); router.replace({ pathname: '/(tabs)/add/manual' as any, params: { destination, ...keep } }); }}
                 >
                   <Text style={styles.manualBtnText}>No barcode? Search by name</Text>
                 </TouchableOpacity>

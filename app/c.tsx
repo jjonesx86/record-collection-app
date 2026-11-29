@@ -11,7 +11,7 @@
  * always shown in full) → collection with search, sort, filters, grid/list.
  * Tapping an album opens a read-only details sheet.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useRef, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -71,6 +71,10 @@ export default function PublicCollectionScreen() {
   const [browse, setBrowse] = useState<BrowseState>(DEFAULT_BROWSE);
   const [mode, setMode] = useState<ViewMode>('grid');
   const [selected, setSelected] = useState<VinylRecord | null>(null);
+  // The album this page was opened for (?a=, from the Shop tab or Recent
+  // Activity). Closing it goes back to where you came from instead of
+  // leaving you on this collection's page.
+  const openedFromLink = useRef<string | null>(null);
   const { width: windowWidth } = useWindowDimensions();
   // Opened from Explore inside the app → offer a way back. Decided in an effect:
   // the page is pre-rendered, so don't read navigation state during render.
@@ -97,7 +101,7 @@ export default function PublicCollectionScreen() {
     }
     const openAlbum = (c: PublicCollection | null) => {
       const rec = albumId && c ? c.records.find((r) => r.id === albumId) : undefined;
-      if (rec) { setSelected(rec); albumId = ''; }
+      if (rec) { setSelected(rec); openedFromLink.current = rec.id; albumId = ''; }
     };
     // Seen earlier in this tab? Show it now and refresh quietly.
     const cached = cachedPublicCollection(slug);
@@ -259,7 +263,17 @@ export default function PublicCollectionScreen() {
         initialNumToRender={10}
         windowSize={7}
       />
-      <AlbumSheet record={selected} ownerId={collection.ownerId} onClose={() => setSelected(null)} />
+      <AlbumSheet
+        record={selected}
+        ownerId={collection.ownerId}
+        onClose={() => {
+          const fromLink = !!selected && selected.id === openedFromLink.current;
+          openedFromLink.current = null;
+          if (fromLink && router.canGoBack()) router.back();
+          else setSelected(null);
+        }}
+        onNavigate={() => { openedFromLink.current = null; setSelected(null); }}
+      />
     </SafeAreaView>
   );
 }
@@ -316,7 +330,13 @@ function Stat({ value, label, gold }: { value: number; label: string; gold?: boo
 }
 
 /** Read-only details for one album. */
-function AlbumSheet({ record, ownerId, onClose }: { record: VinylRecord | null; ownerId: string; onClose: () => void }) {
+function AlbumSheet({ record, ownerId, onClose, onNavigate }: {
+  record: VinylRecord | null;
+  ownerId: string;
+  onClose: () => void;
+  /** Leaving for another collection via a "who has it" chip (just close, no back). */
+  onNavigate: () => void;
+}) {
   const { width } = useWindowDimensions();
   const art = Math.min(width - 64, 360);
   const meta = record ? [record.year, record.label, record.genre].filter(Boolean).join(' · ') : '';
@@ -351,7 +371,7 @@ function AlbumSheet({ record, ownerId, onClose }: { record: VinylRecord | null; 
               <Text style={styles.sheetArtist}>{record.artist}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
               {/* Chips open another collection; close this sheet first. */}
-              <WhoHasIt artist={record.artist} album={record.album} ownerId={ownerId} onNavigate={onClose} />
+              <WhoHasIt artist={record.artist} album={record.album} ownerId={ownerId} onNavigate={onNavigate} />
               {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
             </ScrollView>
           </TouchableOpacity>

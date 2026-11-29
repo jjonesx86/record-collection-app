@@ -337,6 +337,17 @@ supabase/
   history (the built-in one vanished). It goes back within its own stack,
   else to the fallback (Stats → /home, Review → /upload,
   Scan/Manual → /add, Privacy/Terms → /). Add it to any new stack page.
+  **`?from=/path`**: a screen opened from another tab returns there (the Shop
+  tab's scan button opens `/add/scan?from=/shopping`; the scanner passes
+  `from` on to the manual form) and resets its own stack to its first screen.
+  It's read from the stack's navigation state, not the search-param hooks
+  (they kept a stale `from` in the header after tab switches).
+- The scanner's camera runs only while the scan screen is focused
+  (`useFocusEffect`), so switching tabs turns it off.
+- Public page opened with `&a=<record>` (Shop tab, Recent Activity): closing
+  that album's sheet goes back (`router.back()`) to where you came from;
+  opened directly from a link (no history) it just closes. A "who has it"
+  chip in the sheet navigates on without going back.
   The Add tab's header comes from its own stack (no double header).
 - **Type scale** (`type` in the theme): hero 26 (album page / public page
   name), title 22 (one big in-page title), heading 17 (= header titles;
