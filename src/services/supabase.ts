@@ -566,6 +566,24 @@ export async function moveToCollection(id: string): Promise<VinylRecord> {
   return updateRecord(id, { is_wishlist: false });
 }
 
+/**
+ * "I bought it" for a wish-list album. If you already have it in your
+ * collection, the database's no-duplicates rule (artist + album + list)
+ * refuses the move, so the wish-list copy is just removed instead.
+ * Returns 'moved' (undo with updateRecord(id, { is_wishlist: true })) or
+ * 'removed' (it was a duplicate; nothing to undo).
+ */
+export async function markWishlistBought(id: string): Promise<'moved' | 'removed'> {
+  try {
+    await moveToCollection(id);
+    return 'moved';
+  } catch (e) {
+    if ((e as { code?: string } | null)?.code !== '23505') throw e;
+    await deleteRecord(id);
+    return 'removed';
+  }
+}
+
 export async function deleteRecord(id: string): Promise<void> {
   const { error } = await db()
     .from('records')
