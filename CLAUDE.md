@@ -11,7 +11,8 @@ collections of the people in their **group** (family and friends).
   now (constraint `one_group_per_person` on `group_members`; drop it and add
   group labels to Explore to allow several). The owner's own group is
   **"Jones Family & Friends"** (everyone who had an account on Nov 29; owner =
-  the Jones Family Collection account). The test accounts are in "Vinyly Test
+  the owner's account, renamed "Meg and Jeff's Collection" on Nov 29 with public
+  link `megjeffcollection`). The test accounts are in "Vinyly Test
   Group".
 - Owner's decisions: everything is shared within a group (keep it simple);
   **anyone in a group can invite**; open sign-up, but you can't browse or
@@ -34,11 +35,39 @@ collections of the people in their **group** (family and friends).
   the tables have read policies only. The Supabase security advisor flags
   these (and the public-page helpers) as "definer functions callable by
   anon/authenticated" — intended.
-- **Before opening sign-up widely (step 2, not done yet):** custom SMTP for
-  confirmation/reset emails (Supabase's built-in email only reaches org
-  members), a captcha (Cloudflare Turnstile), "Delete my account", updated
-  Privacy/Terms, and a create-or-join step right after sign-up (today a new
-  user is prompted on Explore and Settings).
+- **Sign-up (step 2, Nov 29):** after creating an account you land on the
+  invite you came from (`afterSignUpPath`), else the welcome step
+  `/group?welcome=1` (create a group / join with a code / "Skip for now").
+  Supabase currently auto-confirms new accounts (`mailer_autoconfirm: true`,
+  check with `GET /auth/v1/settings`); the sign-up page also handles
+  confirmation being on ("Check your email"; the link returns to `/`, and
+  `afterSignInPath` resumes a pending invite). Profiles are created by the DB
+  trigger `on_auth_user_created` → `handle_new_user()`.
+- **Delete my account** (Settings → Danger Zone; confirm + type DELETE): edge
+  function `delete-account` (verify_jwt on) leaves the group
+  (`leave_group_for`, granted to service_role), deletes the user's files in
+  `album-covers/<uid>/` and `profile-images/<uid>/`, then the auth user; the
+  database cascades records, enrichment rows, profile and membership.
+- **Captcha** (`src/components/Captcha.tsx`, Cloudflare Turnstile) on sign
+  in, sign up and password reset: OFF until `EXPO_PUBLIC_TURNSTILE_SITE_KEY`
+  is in `.env.example` (public). **Rollout order: deploy the site key first,
+  THEN switch on Supabase → Authentication → Attack Protection → captcha
+  (Turnstile + secret key).** Reversed, every sign-in fails. Tokens are
+  single-use (`resetKey` after each attempt). The cloud environment can't
+  reach challenges.cloudflare.com: test with Cloudflare's test site key
+  `1x00000000000000000000AA` and a Playwright route that stubs
+  `window.turnstile`; build with `expo export --clear` after changing env
+  values (Metro caches inlined `EXPO_PUBLIC_*`; a stale cache gave a
+  pre-render/client mismatch → #418).
+- **Email:** password resets (and confirmation, if switched on) need custom
+  SMTP — Supabase's built-in email only reaches org members. Planned: Resend
+  on vinyly.ai (owner sets it up in Resend + DNS + Supabase → Authentication
+  → Emails → SMTP; the API key is entered only there).
+- Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
+  groups, public links, self-service deletion, Turnstile and store links
+  (Nov 29, 2026). They mention privacy@ and legal@vinyly.ai.
+- Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
+  in localStorage).
 
 ## Direction (decided Nov 2026)
 
@@ -54,7 +83,7 @@ guards — pages are pre-rendered without a window.
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `cache-cover`,
-  `sync-covers`, `enrich-records` and `make-thumbs`, and pg_cron jobs
+  `sync-covers`, `enrich-records`, `make-thumbs` and `delete-account`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
   and calls its function only when there's work: `... where exists (...)`
   in the cron command; mirror any change to a function's selection there),
@@ -143,6 +172,7 @@ supabase/
   functions/sync-covers/ background job: copies any outside-hosted covers (pg_cron)
   functions/enrich-records/ background job: fills in missing year/label/genre/cover + tracklists (pg_cron)
   functions/make-thumbs/ background job: stores a small JPEG next to every stored image (pg_cron)
+  functions/delete-account/ Settings → Delete My Account (files, group, auth user)
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
 ```
@@ -440,7 +470,9 @@ supabase/
   the card. Covers come from RPC `cover_wall` (anon allowed, security
   definer → only collections with a public link, i.e. opted in; round-robin
   across collections so the big one doesn't fill the wall; thumbnails only).
-- "See an example collection →" opens `/c?u=jonesfamilycollection`
+- "See an example collection →" opens `/c?u=megjeffcollection` (was
+  jonesfamilycollection until the owner renamed it on Nov 29, 2026; if they
+  rename their public link again, update `EXAMPLE_SLUG` and the e2e defaults)
   (`EXAMPLE_SLUG`; the owner chose their own collection as the showcase).
 - `PasswordField` = password box with a show/hide eye.
 

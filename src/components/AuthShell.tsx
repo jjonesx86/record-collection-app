@@ -10,7 +10,9 @@ import { CoverWall } from './CoverWall';
 import { colors, radius } from '../theme';
 
 /** The public collection shown by "See an example collection" (owner's choice). */
-export const EXAMPLE_SLUG = 'jonesfamilycollection';
+// The owner's own public link (renamed from jonesfamilycollection on Nov 29,
+// 2026). If they rename it again, update this too.
+export const EXAMPLE_SLUG = 'megjeffcollection';
 
 /**
  * Layout shared by sign-in, create account, forgot and reset password:

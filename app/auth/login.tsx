@@ -12,6 +12,7 @@ import { router, Href } from 'expo-router';
 import { signIn } from '../../src/services/supabase';
 import { colors, radius, type } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { Captcha, captchaEnabled } from '../../src/components/Captcha';
 import { errorMessage } from '../../src/services/notify';
 
 export default function LoginScreen() {
@@ -19,20 +20,27 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleSignIn = async () => {
     if (!email.trim() || !password) {
       setError('Please enter your email and password.');
       return;
     }
+    if (captchaEnabled && !captcha) {
+      setError('Please wait for the security check below, then try again.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      await signIn(email.trim(), password);
+      await signIn(email.trim(), password, captcha);
       // Leave loading=true until _layout.tsx SIGNED_IN event navigates (and fetches profile)
     } catch (e) {
       setError(errorMessage(e, 'Sign in failed.'));
       setLoading(false);
+      setCaptchaReset((n) => n + 1); // a captcha token works once
     }
   };
 
@@ -76,6 +84,7 @@ export default function LoginScreen() {
           <Text style={styles.forgotText}>Forgot password?</Text>
         </TouchableOpacity>
 
+        <Captcha onToken={setCaptcha} resetKey={captchaReset} />
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
         <TouchableOpacity

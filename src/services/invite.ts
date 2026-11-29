@@ -27,6 +27,12 @@ export function clearPendingInvite() {
   try { window.localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
 }
 
+/** Right after creating an account: the invite they came from, else the welcome step (create or join a group). */
+export function afterSignUpPath(): string {
+  const code = getPendingInvite();
+  return code ? `/join?code=${encodeURIComponent(code)}` : '/group?welcome=1';
+}
+
 /** Where to go right after signing in: a pending invite, else your collection. */
 export function afterSignInPath(): string {
   const code = getPendingInvite();

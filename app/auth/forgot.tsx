@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { requestPasswordReset } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { Captcha, captchaEnabled } from '../../src/components/Captcha';
 import { errorMessage } from '../../src/services/notify';
 
 export default function ForgotPasswordScreen() {
@@ -21,6 +22,8 @@ export default function ForgotPasswordScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleSend = async () => {
     const trimmed = email.trim();
@@ -28,15 +31,20 @@ export default function ForgotPasswordScreen() {
       setError('Please enter the email you signed up with.');
       return;
     }
+    if (captchaEnabled && !captcha) {
+      setError('Please wait for the security check below, then try again.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      await requestPasswordReset(trimmed);
+      await requestPasswordReset(trimmed, captcha);
       setSent(true);
     } catch (e) {
       setError(errorMessage(e, 'Could not send the reset email.'));
     } finally {
       setLoading(false);
+      setCaptchaReset((n) => n + 1); // a captcha token works once
     }
   };
 
@@ -78,6 +86,7 @@ export default function ForgotPasswordScreen() {
                 onSubmitEditing={handleSend}
               />
 
+              <Captcha onToken={setCaptcha} resetKey={captchaReset} />
               {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
               <TouchableOpacity

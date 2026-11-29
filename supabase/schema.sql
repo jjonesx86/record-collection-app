@@ -873,3 +873,21 @@ begin
     insert into public.group_members (group_id, user_id) values (tgid, tester);
   end if;
 end $$;
+
+-- ── Step 2 of groups (Nov 2026, applied live) ────────────────────────────────
+-- The delete-account edge function (service role) leaves the user's group
+-- first, so ownership passes on before the account is deleted.
+grant execute on function public.leave_group_for(uuid) to service_role;
+
+-- Every new account gets its profile row in the database, even when email
+-- confirmation is on (the app can't insert it before the user is signed in).
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.user_profiles (user_id) values (new.id) on conflict (user_id) do nothing;
+  return new;
+end $$;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();

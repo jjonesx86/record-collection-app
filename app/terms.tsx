@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../src/theme';
 
-const LAST_UPDATED = 'March 26, 2025';
+const LAST_UPDATED = 'November 29, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -34,64 +34,71 @@ export default function TermsOfService() {
       <Text style={styles.updated}>Last updated: {LAST_UPDATED}</Text>
 
       <Body>
-        By downloading or using Vinyly, you agree to these terms. Please read them carefully.
+        By using Vinyly, you agree to these terms. Please read them carefully.
       </Body>
 
-      <Section title="Use of the App">
-        <Body>Vinyly is a personal vinyl record collection manager. You may use it to:</Body>
-        <Bullet>Catalog and manage your personal vinyl record collection</Bullet>
-        <Bullet>Maintain a wish list of records you want to acquire</Bullet>
-        <Bullet>Look up album information via the Discogs database</Bullet>
-        <Bullet>Share your collection with other Vinyly users</Bullet>
+      <Section title="Use of Vinyly">
+        <Body>Vinyly is a vinyl record collection app. You may use it to:</Body>
+        <Bullet>Catalog your record collection and keep a wish list</Bullet>
+        <Bullet>Look up album details, covers and tracklists (from Discogs and MusicBrainz)</Bullet>
+        <Bullet>Share your collection with the people in your group</Bullet>
+        <Bullet>Share a public link to your collection, if you choose to</Bullet>
       </Section>
 
       <Section title="Your Account">
         <Body>
-          You are responsible for maintaining the security of your account and password. You must provide a valid email address to register. You may not share your account with others or use someone else's account without permission.
+          You must be at least 13 years old and give a valid email address. You're responsible for keeping your password safe and for what happens in your account. Don't share your account or use someone else's.
         </Body>
+      </Section>
+
+      <Section title="Groups">
+        <Bullet>Everyone in a group can see each other's collections and wish lists.</Bullet>
+        <Bullet>Anyone in a group can invite people with the group's invite link, so only share it with people you'd like in the group. The group's owner can reset the link, remove people, or delete the group.</Bullet>
+        <Bullet>You can be in one group at a time, and you can leave whenever you like.</Bullet>
+        <Bullet>Leaving or being removed from a group never deletes your records.</Bullet>
       </Section>
 
       <Section title="Your Content">
         <Body>
-          You own the collection data you enter into Vinyly. We do not claim ownership over your records, notes, or personal information. You grant us a limited licence to store and display your content solely to provide the Vinyly service to you.
+          You own the collection data and photos you add. You give us a limited licence to store them and show them to you, your group, and anyone with your public link if you turn it on, only to provide Vinyly. Only upload photos you have the right to use.
         </Body>
       </Section>
 
       <Section title="Acceptable Use">
         <Body>You agree not to:</Body>
-        <Bullet>Use Vinyly for any unlawful purpose</Bullet>
-        <Bullet>Attempt to gain unauthorised access to other users' accounts or data</Bullet>
-        <Bullet>Reverse engineer or attempt to extract the source code of the app</Bullet>
-        <Bullet>Use automated tools to scrape or bulk-download data from the service</Bullet>
+        <Bullet>Use Vinyly for anything unlawful, or to harass anyone</Bullet>
+        <Bullet>Use offensive names for your collection or group</Bullet>
+        <Bullet>Try to access other people's accounts or data, or get around the sign-in checks</Bullet>
+        <Bullet>Scrape or bulk-download data, or overload the service with automated requests</Bullet>
       </Section>
 
-      <Section title="Third-Party Services">
+      <Section title="Third-Party Services and Links">
         <Body>
-          Vinyly uses Discogs for album metadata and Supabase for data storage. Your use of these services through Vinyly is subject to their respective terms of service. We are not responsible for the availability or accuracy of third-party data.
+          Vinyly relies on Supabase, Discogs, MusicBrainz, Cover Art Archive and Cloudflare, and their terms apply to those services. Links to Spotify and to stores (such as Easy Street Records, Amazon and Discogs) are for convenience only. We're not affiliated with them, don't earn anything from them, and aren't responsible for their content or purchases you make there. Album data from third parties may be incomplete or wrong.
         </Body>
       </Section>
 
       <Section title="Disclaimer of Warranties">
         <Body>
-          Vinyly is provided "as is" without warranty of any kind. We do not guarantee that the app will be error-free, uninterrupted, or that album data from Discogs will always be accurate or complete.
+          Vinyly is provided "as is", without warranties of any kind. We don't promise it will always be available or error-free. Export a backup (Settings → Export to CSV) if your list matters to you.
         </Body>
       </Section>
 
       <Section title="Limitation of Liability">
         <Body>
-          To the fullest extent permitted by law, Vinyly shall not be liable for any indirect, incidental, or consequential damages arising from your use of the app, including any loss of data.
+          To the fullest extent permitted by law, Vinyly is not liable for any indirect, incidental or consequential damages from using it, including loss of data.
         </Body>
       </Section>
 
-      <Section title="Changes to the Service">
+      <Section title="Changes to the Service and These Terms">
         <Body>
-          We may modify or discontinue features of Vinyly at any time. We will make reasonable efforts to notify users of significant changes.
+          We may change or discontinue features, and update these terms, at any time. We'll change the date at the top when we do. Continuing to use Vinyly means you accept the updated terms.
         </Body>
       </Section>
 
       <Section title="Termination">
         <Body>
-          You may stop using Vinyly and delete your account at any time. We reserve the right to suspend or terminate accounts that violate these terms.
+          You can delete your account at any time (Settings → Delete My Account). We may suspend or delete accounts that break these terms.
         </Body>
       </Section>
 
@@ -102,7 +109,7 @@ export default function TermsOfService() {
       </Section>
 
       <View style={styles.footer}>
-        <Text style={styles.footerText}>© 2025 Vinyly. All rights reserved.</Text>
+        <Text style={styles.footerText}>© 2026 Vinyly. All rights reserved.</Text>
       </View>
     </ScrollView>
   );

@@ -13,6 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { signUp } from '../../src/services/supabase';
 import { colors } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
+import { Captcha, captchaEnabled } from '../../src/components/Captcha';
+import { afterSignUpPath } from '../../src/services/invite';
 import { errorMessage } from '../../src/services/notify';
 
 export default function SignupScreen() {
@@ -21,6 +23,10 @@ export default function SignupScreen() {
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Supabase sent a confirmation email (email confirmation is on): no session yet.
+  const [checkEmail, setCheckEmail] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const handleCreateAccount = async () => {
     if (!email.trim() || !password) {
@@ -35,13 +41,25 @@ export default function SignupScreen() {
       setError('Password must be at least 6 characters.');
       return;
     }
+    if (captchaEnabled && !captcha) {
+      setError('Please wait for the security check below, then try again.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      await signUp(email.trim(), password);
-      router.replace('/' as Href);
+      const { session } = await signUp(email.trim(), password, captcha);
+      if (session) {
+        // Signed in: the invite they came from, else create-or-join a group.
+        // (A full page load, so the app starts with the new session.)
+        if (typeof window !== 'undefined') window.location.href = afterSignUpPath();
+        else router.replace(afterSignUpPath() as Href);
+      } else {
+        setCheckEmail(true);
+      }
     } catch (e) {
       setError(errorMessage(e, 'Sign up failed.'));
+      setCaptchaReset((n) => n + 1); // a captcha token works once
     } finally {
       setLoading(false);
     }
@@ -56,6 +74,18 @@ export default function SignupScreen() {
           <Text style={styles.subtitle}>Start your record collection</Text>
         </View>
 
+        {checkEmail ? (
+          <View style={styles.form}>
+            <Text style={styles.checkTitle}>Check your email</Text>
+            <Text style={styles.checkText}>
+              We sent a link to {email.trim()}. Open it to confirm your address and sign in. (Check your spam folder if
+              it's not there in a minute.)
+            </Text>
+            <TouchableOpacity style={styles.primaryBtn} onPress={() => router.replace('/auth/login' as Href)} activeOpacity={0.8}>
+              <Text style={styles.primaryBtnText}>Back to Sign In</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
         <View style={styles.form}>
           <TextInput
             style={styles.input}
@@ -85,6 +115,7 @@ export default function SignupScreen() {
             textContentType="newPassword"
           />
 
+          <Captcha onToken={setCaptcha} resetKey={captchaReset} />
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
           <TouchableOpacity
@@ -100,6 +131,7 @@ export default function SignupScreen() {
             )}
           </TouchableOpacity>
         </View>
+        )}
 
         <TouchableOpacity
           style={styles.linkBtn}
@@ -135,6 +167,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   errorText: { fontSize: 14, color: colors.danger, textAlign: 'center' },
+  checkTitle: { fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  checkText: { fontSize: 15, lineHeight: 21, color: colors.textSecondary, textAlign: 'center' },
 
   primaryBtn: {
     backgroundColor: colors.accent,

@@ -28,6 +28,8 @@ import {
   updateEmail,
   updatePassword,
   deleteAllUserRecords,
+  deleteMyAccount,
+  signOutLocal,
   fetchMyShareSlug,
   fetchUserProfile,
   updateShareSlug,
@@ -293,6 +295,29 @@ export default function SettingsScreen() {
         useCollectionStore.getState().setLastFetched(0);
       })
       .catch((e) => notify('Error', errorMessage(e, 'Failed to delete catalog.')));
+  };
+
+  // ── Delete my account ────────────────────────────────────────────
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const handleDeleteAccount = async () => {
+    if (deletingAccount) return;
+    if (!window.confirm(
+      'Delete your Vinyly account?\n\nThis permanently deletes your collection, wish list, photos and album covers, '
+      + 'and removes you from your group. It can\'t be undone.\n\nTip: use Export to CSV (backup) first if you might want your list later.',
+    )) return;
+    const typed = window.prompt('To confirm, type DELETE');
+    if ((typed ?? '').trim().toUpperCase() !== 'DELETE') return;
+    setDeletingAccount(true);
+    try {
+      await deleteMyAccount();
+      useCollectionStore.getState().clearAll();
+      window.alert('Your account has been deleted. Thanks for using Vinyly.');
+      await signOutLocal(); // the sign-out listener takes you to the sign-in page
+    } catch (e) {
+      notify('Error', errorMessage(e, 'Could not delete your account. Nothing was deleted, or only part of it; please try again.'));
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   // ── CSV import ───────────────────────────────────────────────────
@@ -852,8 +877,16 @@ export default function SettingsScreen() {
             <Ionicons name="trash-outline" size={20} color={colors.danger} style={styles.rowIcon} />
             <Text style={[styles.sectionRowText, styles.destructiveText]}>Delete Entire Catalog</Text>
           </TouchableOpacity>
+          <View style={styles.sectionDivider} />
+          <TouchableOpacity style={styles.sectionRow} onPress={handleDeleteAccount} disabled={deletingAccount} activeOpacity={0.7}>
+            <Ionicons name="person-remove-outline" size={20} color={colors.danger} style={styles.rowIcon} />
+            <Text style={[styles.sectionRowText, styles.destructiveText]}>{deletingAccount ? 'Deleting your account…' : 'Delete My Account'}</Text>
+          </TouchableOpacity>
         </View>
-        <Text style={styles.sectionFooter}>Permanently deletes every album in your collection and wish list. This can't be undone.</Text>
+        <Text style={styles.sectionFooter}>
+          Delete Entire Catalog removes every album but keeps your account. Delete My Account removes everything: your
+          account, albums, wish list, photos and group membership. Neither can be undone.
+        </Text>
 
         <View style={[styles.section, { marginTop: 32 }]}>
           <TouchableOpacity style={styles.sectionRow} onPress={handleSignOut} activeOpacity={0.7}>
