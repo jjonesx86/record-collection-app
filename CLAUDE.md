@@ -712,3 +712,6 @@ supabase/
 The owner isn't a full-time developer and may come back after long gaps.
 Explain dashboard steps (Supabase, Expo) click by click, give SQL ready to
 paste, and keep this file up to date when decisions or setup change.
+After opening a PR, ask "Merge PR #N?" with the question tool (options
+"Merge it" / "Not yet") so the owner can tap instead of typing "merge it";
+merge only on their answer.
