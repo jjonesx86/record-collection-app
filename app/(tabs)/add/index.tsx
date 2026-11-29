@@ -65,7 +65,7 @@ export default function AddChoiceScreen() {
             />
           </View>
           <Text style={styles.optionTitle}>Scan Barcode</Text>
-          <Text style={styles.optionSub}>Point at the UPC/EAN barcode on the sleeve</Text>
+          <Text style={styles.optionSub}>See if you or the family already have it, then add it</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -82,6 +82,22 @@ export default function AddChoiceScreen() {
           </View>
           <Text style={styles.optionTitle}>Search Manually</Text>
           <Text style={styles.optionSub}>Type artist and album to search Discogs</Text>
+        </TouchableOpacity>
+
+        {/* Store mode: scanning shows what a record means for you; the list
+            gathers everyone's wish lists for a trip to the record store. */}
+        <TouchableOpacity
+          style={styles.storeRow}
+          onPress={() => router.push('/shopping')}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+        >
+          <Ionicons name="storefront-outline" size={22} color={colors.gold} />
+          <View style={styles.storeText}>
+            <Text style={styles.storeTitle}>Going record shopping?</Text>
+            <Text style={styles.storeSub}>Everyone's wish lists, sorted like the bins</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -111,4 +127,11 @@ const styles = StyleSheet.create({
   iconCircleWish: { backgroundColor: colors.goldSoft },
   optionTitle: { ...type.heading },
   optionSub: { fontSize: 14, color: colors.textSecondary, textAlign: 'center' },
+  storeRow: {
+    width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.goldSoft,
+    borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 16, ...webHover,
+  },
+  storeText: { flex: 1, gap: 2 },
+  storeTitle: { ...type.cardTitle },
+  storeSub: { fontSize: 14, color: colors.textSecondary },
 });
