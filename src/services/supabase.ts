@@ -66,7 +66,7 @@ export async function signUp(email: string, password: string, captchaToken?: str
   const { data, error } = await db().functions.invoke('sign-up', {
     method: 'POST',
     // The confirmation email's link signs them in on this page (the invite
-    // they came from, or the welcome step). Allowed by Supabase's redirect
+    // they came from, or their Collection). Allowed by Supabase's redirect
     // list (https://vinyly.ai/**).
     body: { email, password, captchaToken: captchaToken ?? '', redirectTo: `${siteOrigin()}${nextPath}` },
   });

@@ -46,7 +46,7 @@ export default function SignupScreen() {
     try {
       const { session } = await signUp(email.trim(), password, captcha, afterSignUpPath());
       if (session) {
-        // Signed in: the invite they came from, else create-or-join a group.
+        // Signed in: the invite they came from, else their (empty) Collection.
         // (A full page load, so the app starts with the new session.)
         if (typeof window !== 'undefined') window.location.href = afterSignUpPath();
         else router.replace(afterSignUpPath() as Href);
