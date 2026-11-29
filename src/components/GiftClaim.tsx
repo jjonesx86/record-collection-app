@@ -26,31 +26,35 @@ export function GiftClaimBox({ recordId, ownerName, claim, myId, onChanged }: {
   };
 
   const mine = claim?.claimer_id === myId;
+  // Same shape as "I bought this!" on your own album page: one full-width
+  // button, a short line of plain text under it.
   return (
-    <View style={styles.box}>
+    <View style={styles.wrap}>
       {mine ? (
         <>
-          <View style={styles.line}>
-            <Ionicons name="gift" size={18} color={colors.gold} />
-            <Text style={styles.title}>You’re getting this for {ownerName}</Text>
+          <View style={[styles.btn, styles.btnMine]}>
+            <Ionicons name="checkmark-circle" size={19} color={colors.gold} />
+            <Text style={[styles.btnText, { color: colors.gold }]}>You’re getting this</Text>
           </View>
-          <Text style={styles.sub}>Others in your group see it’s taken. {ownerName} doesn’t.</Text>
-          <TouchableOpacity onPress={() => run(() => unclaimGift(recordId))} disabled={busy} accessibilityRole="button" style={webHover}>
-            <Text style={styles.link}>{busy ? 'Saving…' : 'Not getting it after all'}</Text>
-          </TouchableOpacity>
+          <Text style={styles.sub}>
+            Your group sees it’s taken. {ownerName} doesn’t.{' '}
+            <Text style={styles.link} onPress={busy ? undefined : () => run(() => unclaimGift(recordId))} accessibilityRole="button">
+              {busy ? 'Saving…' : 'Not getting it after all'}
+            </Text>
+          </Text>
         </>
       ) : claim ? (
-        <View style={styles.line}>
-          <Ionicons name="gift-outline" size={18} color={colors.textSecondary} />
-          <Text style={styles.taken}>{claim.claimer_name} is getting this</Text>
+        <View style={[styles.btn, styles.btnTaken]}>
+          <Ionicons name="gift" size={18} color={colors.textSecondary} />
+          <Text style={[styles.btnText, { color: colors.textSecondary }]}>{claim.claimer_name} is getting this</Text>
         </View>
       ) : (
         <>
-          <TouchableOpacity style={styles.btn} onPress={() => run(() => claimGift(recordId))} disabled={busy} accessibilityRole="button">
+          <TouchableOpacity style={[styles.btn, styles.btnGold, busy && { opacity: 0.6 }]} onPress={() => run(() => claimGift(recordId))} disabled={busy} accessibilityRole="button" activeOpacity={0.85}>
             {busy ? <ActivityIndicator color={colors.onGold} /> : (
               <>
-                <Ionicons name="gift" size={18} color={colors.onGold} />
-                <Text style={styles.btnText}>I’m getting this</Text>
+                <Ionicons name="gift" size={19} color={colors.onGold} />
+                <Text style={[styles.btnText, { color: colors.onGold }]}>I’m getting this</Text>
               </>
             )}
           </TouchableOpacity>
@@ -63,16 +67,16 @@ export function GiftClaimBox({ recordId, ownerName, claim, myId, onChanged }: {
 }
 
 const styles = StyleSheet.create({
-  box: { alignSelf: 'stretch', backgroundColor: colors.goldSoft, borderRadius: radius.md, padding: 14, gap: 8, marginTop: 14 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { ...type.cardTitle, color: colors.gold, flexShrink: 1 },
-  taken: { ...type.body, color: colors.textSecondary, flexShrink: 1 },
-  sub: { ...type.caption, color: colors.textSecondary, lineHeight: 17 },
-  link: { color: colors.accent, fontSize: 14, fontWeight: '700' },
+  wrap: { alignSelf: 'stretch', marginTop: 20, gap: 10 },
   btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: colors.gold,
-    borderRadius: radius.pill, paddingVertical: 11, minHeight: 44, ...webHover,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.md, minHeight: 50,
   },
-  btnText: { color: colors.onGold, fontSize: 15, fontWeight: '800' },
-  error: { color: colors.danger, fontSize: 13 },
+  btnGold: { backgroundColor: colors.gold, ...webHover },
+  btnMine: { borderWidth: 1.5, borderColor: colors.gold },
+  btnTaken: { backgroundColor: colors.card },
+  btnText: { fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  sub: { ...type.caption, color: colors.textSecondary, lineHeight: 18, textAlign: 'center' },
+  link: { color: colors.accent, fontWeight: '700' },
+  error: { color: colors.danger, fontSize: 13, textAlign: 'center' },
 });

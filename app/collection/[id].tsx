@@ -349,12 +349,6 @@ export default function RecordDetailScreen() {
         </View>
 
         <View style={styles.body}>
-          {record.is_wishlist ? (
-            <View style={styles.wishBadge}>
-              <Ionicons name="gift" size={13} color={colors.onGold} />
-              <Text style={styles.wishBadgeText}>On your wish list</Text>
-            </View>
-          ) : null}
           <Text style={styles.album}>{record.album}</Text>
           <Text style={styles.artist}>{record.artist}</Text>
           {meta ? <Text style={styles.meta}>{meta}</Text> : (

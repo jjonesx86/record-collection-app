@@ -28,7 +28,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { cachedMemberCollection, cachedPublicCollection, fetchGiftClaims, fetchMemberCollection, fetchPublicCollection, fetchTracklist, getCurrentUser, GiftClaim, PublicCollection } from '../src/services/supabase';
 import { GiftClaimBox } from '../src/components/GiftClaim';
@@ -54,6 +54,7 @@ import { VinylRecord } from '../src/types';
 import { Thumb } from '../src/components/Thumb';
 import { BuyLinks } from '../src/components/BuyLinks';
 import { FlipCover } from '../src/components/FlipCover';
+import { HeroGlow } from '../src/components/HeroGlow';
 import { WhoHasIt } from '../src/components/WhoHasIt';
 import { colors, type, SAFE_TOP } from '../src/theme';
 
@@ -350,7 +351,13 @@ function Stat({ value, label, gold }: { value: number; label: string; gold?: boo
   );
 }
 
-/** Read-only details for one album. */
+/**
+ * One album from someone's collection, full screen and laid out like your own
+ * album page (owner's request, Nov 2026: the old pop-up card was cramped):
+ * cover over a soft glow, title, details, who else has it, then the one
+ * action — "I'm getting this" for wish-list albums (people in their group)
+ * — and the buy links.
+ */
 function AlbumSheet({ record, ownerId, gift, onClose, onNavigate }: {
   record: VinylRecord | null;
   ownerId: string;
@@ -361,7 +368,8 @@ function AlbumSheet({ record, ownerId, gift, onClose, onNavigate }: {
   onNavigate: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const art = Math.min(width - 64, 360);
+  const insets = useSafeAreaInsets(); // read here: the modal renders outside the safe-area provider
+  const art = Math.min(width - 64, 340);
   const meta = record ? [record.year, record.label, record.genre].filter(Boolean).join(' · ') : '';
   // Tracklists aren't in the page data (they'd triple its size): load on open.
   const [tracks, setTracks] = useState<Track[] | null>(null);
@@ -375,34 +383,35 @@ function AlbumSheet({ record, ownerId, gift, onClose, onNavigate }: {
     return () => { cancelled = true; };
   }, [record?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Modal visible={!!record} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose}>
-        {record ? (
-          <TouchableOpacity activeOpacity={1} style={styles.sheet} onPress={() => {}}>
-            <ScrollView contentContainerStyle={styles.sheetContent}>
-              <TouchableOpacity style={styles.close} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
-                <Ionicons name="close" size={22} color="#fff" />
-              </TouchableOpacity>
-              <FlipCover uri={record.album_art_url} size={art} style={styles.sheetArt} tracks={tracks} loading={tracks === null} />
-              {record.is_wishlist ? (
-                <View style={styles.wishBadge}>
-                  <Ionicons name="gift" size={13} color="#1a1a2e" />
-                  <Text style={styles.wishBadgeText}>On the wish list</Text>
-                </View>
-              ) : null}
+    <Modal visible={!!record} animationType="fade" onRequestClose={onClose}>
+      {record ? (
+        <View style={[styles.albumPage, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <View style={styles.albumTop}>
+            <TouchableOpacity style={styles.albumBack} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close">
+              <Ionicons name="chevron-back" size={26} color={colors.text} />
+            </TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={styles.albumScroll}>
+            <View style={styles.albumHero}>
+              <HeroGlow uri={record.album_art_url} />
+              <View style={[styles.albumShadow, { width: art, height: art }]}>
+                <FlipCover uri={record.album_art_url} size={art} tracks={tracks} loading={tracks === null} />
+              </View>
+            </View>
+            <View style={styles.albumBody}>
               <Text style={styles.sheetAlbum}>{record.album}</Text>
               <Text style={styles.sheetArtist}>{record.artist}</Text>
               {meta ? <Text style={styles.sheetMeta}>{meta}</Text> : null}
-              {/* Chips open another collection; close this sheet first. */}
+              {/* Chips open another collection; close this view first. */}
               <WhoHasIt artist={record.artist} album={record.album} ownerId={ownerId} onNavigate={onNavigate} />
               {record.is_wishlist && gift ? (
                 <GiftClaimBox recordId={record.id} ownerName={gift.ownerName} claim={gift.claims.get(record.id)} myId={gift.myId} onChanged={gift.onChanged} />
               ) : null}
               {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
-            </ScrollView>
-          </TouchableOpacity>
-        ) : null}
-      </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </View>
+      ) : null}
     </Modal>
   );
 }
@@ -474,16 +483,18 @@ const styles = StyleSheet.create({
   footerText: { fontSize: 13, color: 'rgba(255,255,255,0.45)', textAlign: 'center' },
   footerBrand: { color: '#5BB8FF', fontWeight: '600' },
 
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  sheet: { width: '100%', maxWidth: 440, maxHeight: '90%', backgroundColor: '#23233a', borderRadius: 18, overflow: 'hidden' },
-  sheetContent: { alignItems: 'center', padding: 24, paddingTop: 44 },
-  close: { position: 'absolute', top: 10, right: 10, padding: 6, zIndex: 1 },
-  sheetArt: { borderRadius: 10 },
-  wishBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 14, backgroundColor: GOLD, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
-  wishBadgeText: { fontSize: 12, fontWeight: '700', color: '#1a1a2e' },
-  sheetAlbum: { marginTop: 14, fontSize: 20, fontWeight: '800', color: '#fff', textAlign: 'center' },
-  sheetArtist: { marginTop: 4, fontSize: 16, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
-  sheetMeta: { marginTop: 8, fontSize: 13, color: 'rgba(255,255,255,0.5)', textAlign: 'center' },
+  albumPage: { flex: 1, backgroundColor: colors.bg },
+  albumTop: { height: 48, justifyContent: 'center', paddingHorizontal: 8, zIndex: 2 },
+  albumBack: { padding: 6, alignSelf: 'flex-start' },
+  albumScroll: { paddingBottom: 40 },
+  albumHero: { alignItems: 'center', paddingTop: 8, paddingBottom: 28, overflow: 'hidden' },
+  albumShadow: {
+    borderRadius: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.45, shadowRadius: 24, elevation: 10,
+  },
+  albumBody: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16, alignItems: 'center' },
+  sheetAlbum: { ...type.hero, textAlign: 'center' },
+  sheetArtist: { marginTop: 4, fontSize: 18, color: colors.textSecondary, textAlign: 'center' },
+  sheetMeta: { marginTop: 8, fontSize: 14, color: colors.textMuted, textAlign: 'center' },
   tracks: { alignSelf: 'stretch', marginTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.15)', paddingTop: 8 },
   track: { flexDirection: 'row', gap: 10, paddingVertical: 5 },
   trackPos: { width: 34, fontSize: 13, color: 'rgba(255,255,255,0.45)' },
