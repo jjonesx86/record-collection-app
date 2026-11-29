@@ -270,8 +270,15 @@ supabase/
   the scanner's "Shopping list" button; its header has a scan button): RPC
   `family_events` wish-list rows merged per album with who wants it (you
   first), sorted and lettered like record bins ("The Beatles" under B,
-  Discogs " (3)" suffixes hidden), filter chips per person, tick-offs. The
-  list, ticks and filter are saved in localStorage, so it opens offline
+  Discogs " (3)" suffixes hidden), filter chips per person. **Checkboxes
+  only on albums on YOUR wish list** (others' rows show a gift icon — you
+  can't change other people's lists): a basket; when anything is ticked a
+  bottom bar offers **I bought these!** (`markWishlistBought` per record:
+  moves it to the collection, or, if you already own it — the unique index
+  refuses the move — deletes the wish-list copy; then an **Undo** for 8 s
+  that moves them back) and **Remove from wish list** (confirm, deletes, no
+  undo). The owner chose this over a "found it" tick that did nothing. The
+  list, basket and filter are saved in localStorage, so it opens offline
   ("Offline? Showing the list saved …"). No prices or purchase tracking (owner
   doesn't want them). The owner mostly buys new records, so barcode scanning
   is the main path and search is a secondary link.
