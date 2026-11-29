@@ -1,6 +1,8 @@
 /**
- * Explore: a directory of shared collections. Tapping one opens its public
- * page (/c?u=<slug>), the same page people see from a shared link.
+ * Explore: a directory of shared collections (yours first), then "Recently
+ * added" — the newest albums across the family, one row per person per day.
+ * Tapping a collection opens its public page (/c?u=<slug>); tapping a cover
+ * opens that album (yours: the album page; others: /c?u=<slug>&a=<id>).
  *
  * Sharing is the single visibility switch (Settings → Collection Profile →
  * Share my collection): shared = listed here + public link; not shared =
@@ -21,9 +23,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Href, router, useFocusEffect } from 'expo-router';
-import { cachedSharedCollections, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { ActivityItem, cachedSharedCollections, fetchRecentActivity, fetchSharedCollections, getCurrentUser, SharedCollection } from '../src/services/supabase';
+import { ActivityGroup, groupActivity, groupVerb, timeAgo } from '../src/services/activity';
+import { colors, radius, type, webHover } from '../src/theme';
 import { Thumb } from '../src/components/Thumb';
 import { EmptyState } from '../src/components/EmptyState';
+import { AlbumArtImage } from '../src/components/AlbumArtImage';
 
 const MAX_WIDTH = 900;
 
@@ -33,6 +38,8 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activity, setActivity] = useState<ActivityItem[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const { width } = useWindowDimensions();
 
   const show = (shared: SharedCollection[], me: string | null) => {
@@ -53,6 +60,8 @@ export default function ExploreScreen() {
       const [shared, user] = await Promise.all([fetchSharedCollections(), getCurrentUser()]);
       show(shared, user?.id ?? null);
       setError(null);
+      // The feed is extra: if it fails, the collections still show.
+      fetchRecentActivity(40).then(setActivity).catch(() => setActivity((a) => a ?? []));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load collections.');
     }
@@ -116,16 +125,84 @@ export default function ExploreScreen() {
         ) : (
           <View style={styles.grid}>
             {collections.map((c) => (
-              <CollectionCard key={c.user_id} collection={c} mine={c.user_id === myId} width={cardWidth} />
+              <CollectionCard key={c.user_id} collection={c} width={cardWidth} />
             ))}
           </View>
         )}
+
+        {activity && activity.length ? (
+          <RecentlyAdded groups={groupActivity(activity)} myId={myId} showAll={showAll} onShowAll={() => setShowAll(true)} />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function CollectionCard({ collection: c, mine, width }: { collection: SharedCollection; mine: boolean; width: number }) {
+const FIRST_GROUPS = 5;
+
+function RecentlyAdded({ groups, myId, showAll, onShowAll }: {
+  groups: ActivityGroup[]; myId: string | null; showAll: boolean; onShowAll: () => void;
+}) {
+  const shown = showAll ? groups : groups.slice(0, FIRST_GROUPS);
+  return (
+    <View style={styles.feed}>
+      <Text style={styles.feedTitle}>Recently Added</Text>
+      {shown.map((g) => (
+        <ActivityRow key={g.key} group={g} mine={g.userId === myId} />
+      ))}
+      {!showAll && groups.length > FIRST_GROUPS ? (
+        <TouchableOpacity style={styles.more} onPress={onShowAll} accessibilityRole="button">
+          <Text style={styles.moreText}>Show more</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+function ActivityRow({ group: g, mine }: { group: ActivityGroup; mine: boolean }) {
+  const { verb, what } = groupVerb(g);
+  const open = (it: ActivityItem) => {
+    if (mine) router.push(`/collection/${it.record_id}` as Href);
+    else if (g.slug) router.push(`/c?u=${encodeURIComponent(g.slug)}&a=${it.record_id}` as Href);
+  };
+  const size = 64;
+  return (
+    <View style={styles.activity}>
+      <View style={styles.activityHead}>
+        {g.profileImageUrl ? (
+          <Thumb uri={g.profileImageUrl} size={28} style={styles.activityAvatar} />
+        ) : (
+          <View style={[styles.activityAvatar, styles.avatarPlaceholder]}>
+            <Ionicons name="disc" size={14} color={colors.textSecondary} />
+          </View>
+        )}
+        <Text style={styles.activityText} numberOfLines={2}>
+          <Text style={styles.activityName}>{g.collectionName}</Text>
+          {` ${verb} `}
+          <Text style={[styles.activityWhat, g.wishlist && { color: colors.gold }]}>{what}</Text>
+          <Text style={styles.activityWhen}>{`  ·  ${timeAgo(g.newest)}`}</Text>
+        </Text>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+        {g.items.map((it) => (
+          <TouchableOpacity
+            key={it.record_id}
+            onPress={() => open(it)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`${it.album} by ${it.artist}`}
+            style={[styles.stripItem, { width: size }]}
+          >
+            <AlbumArtImage uri={it.album_art_url ?? undefined} size={size} style={[styles.stripCover, g.wishlist && styles.stripCoverWish]} />
+            <Text style={styles.stripTitle} numberOfLines={1}>{it.album}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function CollectionCard({ collection: c, width }: { collection: SharedCollection; width: number }) {
   const tile = 36;
   return (
     <TouchableOpacity
@@ -143,10 +220,7 @@ function CollectionCard({ collection: c, mine, width }: { collection: SharedColl
         </View>
       )}
       <View style={styles.cardBody}>
-        <View style={styles.nameRow}>
-          <Text style={styles.name} numberOfLines={1}>{c.collection_name}</Text>
-          {mine ? <Text style={styles.youBadge}>You</Text> : null}
-        </View>
+        <Text style={styles.name} numberOfLines={1}>{c.collection_name}</Text>
         <Text style={styles.counts}>
           {c.albums} album{c.albums === 1 ? '' : 's'}
           {c.wishlist ? <Text style={styles.wish}>{`  ·  ${c.wishlist} on wish list`}</Text> : null}
@@ -192,21 +266,28 @@ const styles = StyleSheet.create({
   avatar: { width: 56, height: 56, borderRadius: 28 },
   avatarPlaceholder: { backgroundColor: '#2f2f4a', alignItems: 'center', justifyContent: 'center' },
   cardBody: { flex: 1, minWidth: 0 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { color: '#fff', fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  youBadge: {
-    color: '#1a1a2e',
-    backgroundColor: '#5BB8FF',
-    fontSize: 11,
-    fontWeight: '800',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
+  name: { color: colors.text, fontSize: 17, fontWeight: '700' },
   counts: { color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 3 },
   wish: { color: '#F5A623' },
   covers: { flexDirection: 'row', gap: 4, marginTop: 10 },
   empty: { color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginTop: 40, fontSize: 15 },
-  error: { color: '#FF6B6B', textAlign: 'center', marginTop: 40, fontSize: 15 },
+  error: { color: colors.danger, textAlign: 'center', marginTop: 40, fontSize: 15 },
+
+  // Recently added
+  feed: { marginTop: 12, gap: 14 },
+  feedTitle: { fontSize: 20, fontWeight: '800', color: colors.text, marginBottom: 2 },
+  activity: { backgroundColor: colors.card, borderRadius: radius.lg, paddingVertical: 12, gap: 10 },
+  activityHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+  activityAvatar: { width: 28, height: 28, borderRadius: 14 },
+  activityText: { flex: 1, color: colors.textSecondary, fontSize: 14, lineHeight: 19 },
+  activityName: { color: colors.text, fontWeight: '700' },
+  activityWhat: { color: colors.text, fontWeight: '600' },
+  activityWhen: { color: colors.textMuted },
+  strip: { paddingHorizontal: 14, gap: 10 },
+  stripItem: { ...webHover },
+  stripCover: { borderRadius: 6 },
+  stripCoverWish: { borderWidth: 2, borderColor: colors.gold },
+  stripTitle: { marginTop: 5, color: colors.textSecondary, fontSize: 11 },
+  more: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.card, ...webHover },
+  moreText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
 });

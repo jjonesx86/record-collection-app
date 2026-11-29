@@ -25,6 +25,7 @@ import { AlbumArtImage } from '../../src/components/AlbumArtImage';
 import { BuyLinks } from '../../src/components/BuyLinks';
 import { HeroGlow } from '../../src/components/HeroGlow';
 import { FlipCover } from '../../src/components/FlipCover';
+import { WhoHasIt } from '../../src/components/WhoHasIt';
 import { colors, column, radius, space, type, webHover } from '../../src/theme';
 import { Track } from '../../src/types';
 
@@ -352,6 +353,8 @@ export default function RecordDetailScreen() {
           {meta ? <Text style={styles.meta}>{meta}</Text> : (
             <TouchableOpacity onPress={openEdit}><Text style={styles.link}>Add year, label and genre</Text></TouchableOpacity>
           )}
+
+          {record.user_id ? <WhoHasIt artist={record.artist} album={record.album} ownerId={record.user_id} /> : null}
 
           {artMessage ? (
             <Text style={[styles.message, artMessage.isError && styles.messageError]}>{artMessage.text}</Text>

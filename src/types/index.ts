@@ -1,4 +1,6 @@
 export interface VinylRecord {
+  /** Owner (present on rows read from the database). */
+  user_id?: string;
   id: string;
   artist: string;
   album: string;
