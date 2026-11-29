@@ -374,21 +374,11 @@ export default function RecordDetailScreen() {
             </>
           ) : null}
 
-          <View style={styles.tracksCard}>
-            <Text style={styles.sectionTitle}>Tracklist</Text>
-            {loadingTracks ? (
-              <Text style={styles.tracksEmpty}>Looking up tracklist…</Text>
-            ) : record.tracklist && record.tracklist.length > 0 ? (
-              <Tracklist tracks={record.tracklist} />
-            ) : (
-              <TouchableOpacity onPress={handleRefreshTracks}>
-                <Text style={styles.tracksEmpty}>No tracklist yet. <Text style={styles.link}>Find tracklist</Text></Text>
-              </TouchableOpacity>
-            )}
-            {trackMessage ? (
-              <Text style={[styles.message, trackMessage.isError && styles.messageError, { marginTop: 8 }]}>{trackMessage.text}</Text>
-            ) : null}
-          </View>
+          {/* The tracklist lives on the back of the cover (tap to flip). This line
+              reports a Find/Refresh started from the ⋯ menu while the cover is up. */}
+          {trackMessage ? (
+            <Text style={[styles.message, trackMessage.isError && styles.messageError]}>{trackMessage.text}</Text>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -442,34 +432,6 @@ function EditField({
         autoCapitalize="words"
         autoCorrect={false}
       />
-    </View>
-  );
-}
-
-/** Groups vinyl positions ("A1", "B2") under "Side A" / "Side B" headings. */
-function Tracklist({ tracks }: { tracks: Track[] }) {
-  const sides: { side: string | null; tracks: Track[] }[] = [];
-  for (const t of tracks) {
-    const side = /^[A-Z]\d+$/i.test(t.position) ? t.position[0].toUpperCase() : null;
-    const last = sides[sides.length - 1];
-    if (last && last.side === side) last.tracks.push(t);
-    else sides.push({ side, tracks: [t] });
-  }
-  const showSides = sides.some((s) => s.side);
-  return (
-    <View>
-      {sides.map((group, gi) => (
-        <View key={`${group.side}-${gi}`}>
-          {showSides && group.side ? <Text style={styles.sideLabel}>Side {group.side}</Text> : null}
-          {group.tracks.map((t, i) => (
-            <View key={`${t.position}-${i}`} style={styles.trackRow}>
-              <Text style={styles.trackPos}>{t.position}</Text>
-              <Text style={styles.trackTitle} numberOfLines={2}>{t.title}</Text>
-              {t.duration ? <Text style={styles.trackDuration}>{t.duration}</Text> : null}
-            </View>
-          ))}
-        </View>
-      ))}
     </View>
   );
 }
@@ -572,17 +534,6 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.5 },
 
-  tracksCard: {
-    alignSelf: 'stretch', marginTop: 24, backgroundColor: colors.card,
-    borderRadius: radius.lg, paddingHorizontal: space.lg, paddingTop: 14, paddingBottom: 10,
-  },
-  sectionTitle: { ...type.section, marginBottom: 6 },
-  tracksEmpty: { color: colors.textMuted, fontSize: 14, paddingVertical: 8 },
-  sideLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginTop: 12, marginBottom: 2 },
-  trackRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  trackPos: { width: 32, fontSize: 14, color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  trackTitle: { flex: 1, fontSize: 15, color: colors.text },
-  trackDuration: { fontSize: 14, color: colors.textMuted, fontVariant: ['tabular-nums'] },
 
   // Edit
   editContent: { ...column(560), padding: space.lg, gap: space.md, paddingBottom: 40 },
