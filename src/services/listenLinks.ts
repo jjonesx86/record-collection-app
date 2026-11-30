@@ -28,8 +28,9 @@ export function appleMusicUrl(artist: string, album: string): string {
 }
 
 export function listenLinks(artist: string, album: string): ListenLink[] {
+  // Apple Music first, then Spotify (owner's choice, Nov 30 2026).
   return [
-    { service: 'Spotify', url: spotifyUrl(artist, album) },
     { service: 'Apple Music', url: appleMusicUrl(artist, album) },
+    { service: 'Spotify', url: spotifyUrl(artist, album) },
   ];
 }

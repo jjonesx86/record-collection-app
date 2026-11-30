@@ -446,7 +446,8 @@ supabase/
   `apple_music_links` (null re-tried after 7 days). Its search link
   (`music.apple.com/us/search?term=…`) is only the fallback — on iPhones it
   opens the Music app WITHOUT the search. ~60% of a random family sample
-  matched an album, most misses are compilations/"Various". Clear bad
+  matched an album, most misses are compilations/"Various". Order: **Apple
+  Music first, then Spotify**, always (owner's choice). Clear bad
   entries with `delete from apple_music_links where key = …`. Plus a compact **"Buy:"** row (`src/components/BuyLinks.tsx`
   exports `BuyLinks` and `ListenLinks`; buy links built in
   `src/services/buyLinks.ts`) on the album page, the collection page's album
