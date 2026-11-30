@@ -16,6 +16,7 @@ import { AuthShell, PasswordField } from '../../src/components/AuthShell';
 import { Captcha, captchaMessage } from '../../src/components/Captcha';
 import { afterSignUpPath } from '../../src/services/invite';
 import { errorMessage } from '../../src/services/notify';
+import { Seo } from '../../src/components/Seo';
 
 export default function SignupScreen() {
   const [email, setEmail] = useState('');
@@ -63,6 +64,7 @@ export default function SignupScreen() {
 
   return (
     <AuthShell>
+      <Seo title="Create your free account · Vinyly" description="Sign up for Vinyly: catalog your vinyl records by scanning barcodes, keep a wish list and share your collection with family and friends." path="/auth/signup" />
       <View style={styles.inner}>
         <View style={styles.header}>
           <Image source={require('../../assets/logo-web.jpg')} style={styles.logo} resizeMode="contain" />

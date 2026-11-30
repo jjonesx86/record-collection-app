@@ -18,7 +18,8 @@ const RESET_PATH = '/auth/reset';
 
 // Pages viewable signed out: public links (/c?u=<slug>), group invites
 // (/join?code=), and the legal pages.
-const PUBLIC_PAGES = ['/privacy', '/terms', '/join'];
+// '/' is the landing page (signed-in visitors are sent on into the app).
+const PUBLIC_PAGES = ['/', '/privacy', '/terms', '/join'];
 function isPublicPath(pathname: string): boolean {
   return pathname === '/c' || pathname.startsWith('/c/') || PUBLIC_PAGES.includes(pathname);
 }

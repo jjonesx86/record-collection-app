@@ -1,0 +1,21 @@
+# vinyly.ai — the landing page, sign-up and legal pages are for everyone;
+# the app itself is behind sign-in. Collections (/c) carry noindex.
+User-agent: *
+Allow: /
+Disallow: /home
+Disallow: /add
+Disallow: /shopping
+Disallow: /explore
+Disallow: /account
+Disallow: /account-security
+Disallow: /admin
+Disallow: /collection
+Disallow: /group
+Disallow: /review
+Disallow: /stats
+Disallow: /upload
+Disallow: /social
+Disallow: /auth/reset
+Disallow: /auth/forgot
+
+Sitemap: https://vinyly.ai/sitemap.xml

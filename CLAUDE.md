@@ -232,7 +232,7 @@ The Supabase service-role key must never be used in app code.
 ```
 app/
   _layout.tsx           root stack; Supabase auth listener + web redirects (fragile — see below)
-  index.tsx             entry; routes to /home or /auth/login
+  index.tsx             landing page (/) for visitors; signed-in → into the app
   auth/login.tsx, auth/signup.tsx
   (tabs)/home.tsx       the user's collection
   (tabs)/explore.tsx    Explore: your group's collections; a card opens /c?id=<user id>
@@ -614,6 +614,29 @@ supabase/
   rename their public link again, update `EXAMPLE_SLUG` and the e2e defaults)
   (`EXAMPLE_SLUG`; the owner chose their own collection as the showcase).
 - `PasswordField` = password box with a show/hide eye.
+
+## Landing page + SEO (Nov 30, 2026)
+
+- `/` (`app/index.tsx`) is a pre-rendered landing page: hero over the cover
+  wall, How it works, four example flows with drawn mock screens
+  (`src/components/landing/Mocks.tsx`: theme colours, made-up people, no
+  screenshots to maintain), features, Private by default, FAQ, final CTA,
+  footer. Rows wrap with flexBasis, so no width checks (no #418). A browser
+  with a saved Supabase session gets the splash and goes into the app
+  (`afterSignInPath()`); the recovery-hash hand-off to /auth/reset stays.
+  `/` is in `PUBLIC_PAGES`. The manifest's `start_url` is `/home`.
+- Claims to keep true: "free", "no ads", "no affiliate links". The FAQ
+  text is also the FAQPage JSON-LD (one array), so edit it in one place.
+- `src/components/Seo.tsx` (`expo-router/head`): title, description,
+  canonical, Open Graph/Twitter tags, optional JSON-LD and noindex, written
+  into the static HTML. Used on /, sign in, sign up, privacy, terms; `/c`
+  and `/join` are noindex (/c sets the tab title to the collection name once
+  loaded). Add `<Seo>` to any new public page and to `public/sitemap.xml`.
+- `public/robots.txt` (app paths disallowed), `sitemap.xml`, `llms.txt`
+  (plain-text summary for AI assistants; keep it in step with features),
+  `og-image.png` (share picture, made by `python3 scripts/og-image.py`).
+- After launch: add the site to Google Search Console / Bing Webmaster Tools
+  and submit the sitemap (owner, needs DNS or HTML-file verification).
 
 ## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 

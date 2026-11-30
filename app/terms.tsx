@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../src/theme';
+import { Seo } from '../src/components/Seo';
 
 const LAST_UPDATED = 'November 29, 2026';
 
@@ -29,6 +30,7 @@ function Bullet({ children }: { children: string }) {
 export default function TermsOfService() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Seo title="Terms of Service · Vinyly" description="The terms for using Vinyly, the vinyl record collection app." path="/terms" />
       <Text style={styles.appName}>Vinyly</Text>
       <Text style={styles.title}>Terms of Service</Text>
       <Text style={styles.updated}>Last updated: {LAST_UPDATED}</Text>

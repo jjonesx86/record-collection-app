@@ -57,6 +57,8 @@ import { FlipCover } from '../src/components/FlipCover';
 import { HeroGlow } from '../src/components/HeroGlow';
 import { WhoHasIt } from '../src/components/WhoHasIt';
 import { colors, type, SAFE_TOP } from '../src/theme';
+import { Seo } from '../src/components/Seo';
+import Head from 'expo-router/head';
 
 type Status = 'loading' | 'ready' | 'not-found' | 'error';
 type PageRow =
@@ -69,7 +71,20 @@ type PageRow =
 const MAX_WIDTH = 1100;
 const GOLD = '#F5A623';
 
-export default function PublicCollectionScreen() {
+/**
+ * Collections aren't for search engines (people share them on purpose, by
+ * link); the share preview still gets a title and picture.
+ */
+export default function CollectionPage() {
+  return (
+    <>
+      <Seo title="A record collection on Vinyly" description="Browse this vinyl record collection and wish list on Vinyly." path="/c" noindex />
+      <PublicCollectionScreen />
+    </>
+  );
+}
+
+function PublicCollectionScreen() {
   const params = useLocalSearchParams<{ u?: string; id?: string; a?: string }>();
   const [status, setStatus] = useState<Status>('loading');
   const [collection, setCollection] = useState<PublicCollection | null>(null);
@@ -273,6 +288,8 @@ export default function PublicCollectionScreen() {
   return (
     <SafeAreaView style={styles.container} edges={SAFE_TOP}>
       <Stack.Screen options={{ title }} />
+      {/* The browser tab shows the collection's name once loaded (deeper Head wins). */}
+      <Head><title>{title}</title></Head>
       <FlatList
         key={`${mode}-${columns}`}
         data={rows}
