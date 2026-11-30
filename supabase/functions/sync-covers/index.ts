@@ -9,6 +9,7 @@
 //
 // Covers that fail 3 times for the same source URL are skipped (table
 // cover_sync_failures); 404/unsupported images count as 3 at once.
+// Order: each person's oldest first, taking turns (RPC covers_todo).
 //
 // Optional body { "user_id": "<uuid>" } limits a run to one user (for testing).
 import { adminClient, allowedSource, CoverError, storeCover } from '../_shared/covers.ts';
@@ -39,22 +40,11 @@ Deno.serve(async (req) => {
   const { data: failures } = await admin.from('cover_sync_failures').select('record_id, source_url, tries');
   const failed = new Map((failures ?? []).map((f) => [f.record_id as string, f]));
 
-  // Outside-hosted covers. Fetch extra so skipped failures don't starve the batch.
-  let query = admin
-    .from('records')
-    .select('id, user_id, album_art_url')
-    .like('album_art_url', 'https://%')
-    .not('album_art_url', 'like', '%/storage/v1/object/public/album-covers/%');
-  if (onlyUser) query = query.eq('user_id', onlyUser);
-  const { data: rows, error } = await query.order('created_at').limit(BATCH + failed.size);
+  // Outside-hosted covers, minus given-up ones, taking turns across people
+  // (RPC covers_todo), so one big import doesn't hold up everyone else.
+  const { data: rows, error } = await admin.rpc('covers_todo', { max_rows: BATCH, only_user: onlyUser ?? null });
   if (error) return json({ error: error.message }, 500);
-
-  const todo = (rows ?? [])
-    .filter((r) => {
-      const f = failed.get(r.id);
-      return !(f && f.source_url === r.album_art_url && f.tries >= MAX_TRIES);
-    })
-    .slice(0, BATCH);
+  const todo = (rows ?? []) as { id: string; user_id: string; album_art_url: string }[];
 
   let copied = 0;
   const errors: string[] = [];
