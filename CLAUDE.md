@@ -656,6 +656,10 @@ supabase/
   back to `auth.getUser()`, which costs a round trip on every screen.
 - Settings' share switch caches the last known link name in the persisted
   store (`shareSlug`) and flips optimistically; it's hidden until known.
+  Turning it on picks a FREE link name: slugified collection name, then
+  "-2", "-3"… (new accounts are all "My Record Collection", so
+  `myrecordcollection` is taken — the switch used to fail and flip back off
+  with no way to pick another name; fixed Nov 30 2026).
 - **Bundle size** (sign-in page JS ~675 → ~413 KB gzip, Nov 2026):
   import icons as `import Ionicons from '@expo/vector-icons/Ionicons'` (the
   package root bundles every icon set's glyph map); the web barcode scanner
