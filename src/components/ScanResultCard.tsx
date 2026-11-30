@@ -7,7 +7,8 @@ import { WhoHasIt } from './WhoHasIt';
 import { useCollectionStore } from '../store/collectionStore';
 import { findAlbumArt, findTracklist } from '../services/albumLookup';
 import { getCurrentUser, insertRecord, moveToCollection, saveCover } from '../services/supabase';
-import { matchOwn, spotifyUrl } from '../services/storeMode';
+import { matchOwn } from '../services/storeMode';
+import { ListenLinks } from './BuyLinks';
 import { errorMessage } from '../services/notify';
 import type { DiscogsResult, Track, VinylRecord } from '../types';
 import { colors, radius, type, webHover } from '../theme';
@@ -16,7 +17,6 @@ type Destination = 'collection' | 'wishlist';
 type Done = { kind: 'added' | 'bought'; record: VinylRecord; wishlist: boolean };
 
 // A real <a target="_blank"> (React Native Web renders a View with href as a link).
-const newTab = (url: string) => ({ href: url, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }) as object;
 
 /**
  * Store mode: what a scanned record means for you, before anything is added.
@@ -135,15 +135,7 @@ export function ScanResultCard({ result, barcode, destination, onScanNext, onSea
             <Text style={styles.title} numberOfLines={3}>{result.title}</Text>
             <Text style={styles.artist} numberOfLines={2}>{result.artist}</Text>
             {meta ? <Text style={styles.meta} numberOfLines={2}>{meta}</Text> : null}
-            <View
-              style={styles.listen}
-              accessibilityRole="link"
-              accessibilityLabel={`Listen to ${result.title} on Spotify (opens in a new tab)`}
-              {...newTab(spotifyUrl(result.artist, result.title))}
-            >
-              <Ionicons name="play-circle-outline" size={18} color={colors.success} />
-              <Text style={styles.listenText}>Listen on Spotify</Text>
-            </View>
+            <ListenLinks artist={result.artist} album={result.title} align="left" />
           </View>
         </View>
 
@@ -237,8 +229,6 @@ const styles = StyleSheet.create({
   title: { ...type.heading },
   artist: { ...type.secondary, color: colors.text },
   meta: { ...type.caption },
-  listen: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, alignSelf: 'flex-start', textDecorationLine: 'none', ...webHover } as object,
-  listenText: { color: colors.success, fontSize: 14, fontWeight: '700' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12 },
   bannerGold: { backgroundColor: colors.goldSoft },
   bannerOwn: { backgroundColor: colors.accentSoft, ...webHover },

@@ -52,7 +52,7 @@ import {
 } from '../src/services/browse';
 import { VinylRecord } from '../src/types';
 import { Thumb } from '../src/components/Thumb';
-import { BuyLinks } from '../src/components/BuyLinks';
+import { BuyLinks, ListenLinks } from '../src/components/BuyLinks';
 import { FlipCover } from '../src/components/FlipCover';
 import { HeroGlow } from '../src/components/HeroGlow';
 import { WhoHasIt } from '../src/components/WhoHasIt';
@@ -407,7 +407,8 @@ function AlbumSheet({ record, ownerId, gift, onClose, onNavigate }: {
               {record.is_wishlist && gift ? (
                 <GiftClaimBox recordId={record.id} ownerName={gift.ownerName} claim={gift.claims.get(record.id)} myId={gift.myId} onChanged={gift.onChanged} />
               ) : null}
-              {record.is_wishlist ? <BuyLinks record={record} theme="dark" /> : null}
+              <ListenLinks artist={record.artist} album={record.album} />
+              <BuyLinks record={record} theme="dark" />
             </View>
           </ScrollView>
         </View>
