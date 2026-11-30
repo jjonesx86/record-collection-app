@@ -161,9 +161,32 @@ export default function SettingsScreen() {
       await saveSlug(null, 'Public link is off. Only your group can see your collection.');
       return;
     }
-    const candidate = slugify(slugInput || collectionName) || 'mycollection';
-    setSlugInput(candidate);
-    await saveSlug(candidate, 'Public link is on. Anyone with the link can view your collection.');
+    // Pick a free link name: new accounts are all "My Record Collection", so
+    // "myrecordcollection" is usually taken — try "-2", "-3"… (bug found by
+    // the owner, Nov 30 2026: the switch failed and flipped back off, with no
+    // way to choose another name).
+    const base = (slugify(slugInput || collectionName) || 'mycollection').slice(0, 36).replace(/-$/, '');
+    setShareBusy(true);
+    setShareStatus(null);
+    try {
+      for (let n = 1; n <= 30; n++) {
+        const candidate = n === 1 ? base : `${base}-${n}`;
+        try {
+          await updateShareSlug(candidate);
+          applySlug(candidate);
+          setShareStatus({ text: 'Public link is on. Anyone with the link can view your collection.', isError: false });
+          return;
+        } catch (e) {
+          if (!/already taken/i.test(errorMessage(e, ''))) throw e;
+        }
+      }
+      throw new Error('Couldn’t find a free link name. Change your collection name and try again.');
+    } catch (e) {
+      setSharingOn(!!savedSlug);
+      setShareStatus({ text: errorMessage(e, 'Could not turn on the public link.'), isError: true });
+    } finally {
+      setShareBusy(false);
+    }
   };
 
   const handleSaveSlug = async () => {
