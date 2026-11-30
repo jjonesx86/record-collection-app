@@ -1679,3 +1679,87 @@ revoke all on function public.covers_todo(integer, uuid), public.enrich_todo(int
   public.tracklist_todo(integer, uuid), public.thumbs_todo(integer) from public, anon, authenticated;
 grant execute on function public.covers_todo(integer, uuid), public.enrich_todo(integer, uuid),
   public.tracklist_todo(integer, uuid), public.thumbs_todo(integer) to service_role;
+
+-- Admin Overview + "Needs a look" warnings (Dec 2026): anyone near a limit
+-- (80%, or half the hourly one), and sign-up spikes.
+create or replace function public.admin_alerts()
+returns json language sql stable security definer set search_path = '' as $$
+  with counts as (
+    select r.user_id,
+           count(*) filter (where not r.is_wishlist) as coll,
+           count(*) filter (where r.is_wishlist) as wish,
+           count(*) filter (where r.created_at > now() - interval '1 hour') as last_hour
+    from public.records r group by r.user_id
+  ), people as (
+    select c.*, u.email, coalesce(l.max_collection, 2500) as max_coll, coalesce(l.max_wishlist, 500) as max_wish
+    from counts c join auth.users u on u.id = c.user_id
+    left join public.user_limits l on l.user_id = c.user_id
+  ), a as (
+    select 1 as ord, 'user' as kind, p.user_id::text as id,
+           format('%s has %s of %s albums in their collection', p.email, to_char(p.coll, 'FM9,999,999'), to_char(p.max_coll, 'FM9,999,999')) as text
+      from people p where p.coll >= p.max_coll * 0.8
+    union all
+    select 2, 'user', p.user_id::text,
+           format('%s has %s of %s albums on their wish list', p.email, p.wish, p.max_wish)
+      from people p where p.wish >= p.max_wish * 0.8
+    union all
+    select 3, 'user', p.user_id::text,
+           format('%s added %s albums in the last hour (limit 600)', p.email, p.last_hour)
+      from people p where p.last_hour >= 300
+    union all
+    select 4, 'group', g.id::text,
+           format('Group “%s” has %s of 50 people', g.name, count(m.user_id))
+      from public.groups g join public.group_members m on m.group_id = g.id
+      group by g.id, g.name having count(m.user_id) >= 40
+    union all
+    select 5, 'user', u.id::text,
+           format('%s is getting %s gifts (limit 50)', u.email, count(*))
+      from public.gift_claims c join auth.users u on u.id = c.claimer_id
+      group by u.id, u.email having count(*) >= 40
+    union all
+    select 6, 'user', u.id::text,
+           format('%s created %s groups in the last day (limit 5)', u.email, count(*))
+      from public.rate_events e join auth.users u on u.id = e.user_id
+      where e.kind = 'group_create' and e.at > now() - interval '1 day'
+      group by u.id, u.email having count(*) >= 4
+    union all
+    select 7, 'signups', null,
+           format('%s new accounts in the last 24 hours — more than usual', count(*))
+      from auth.users where created_at > now() - interval '1 day'
+      having count(*) > 5
+  )
+  select coalesce(json_agg(json_build_object('kind', a.kind, 'id', a.id, 'text', a.text) order by a.ord, a.text), '[]'::json)
+  from a;
+$$;
+revoke all on function public.admin_alerts() from public, anon, authenticated;
+
+create or replace function public.admin_overview()
+ returns json
+ language plpgsql
+ stable security definer
+ set search_path to ''
+as $function$
+begin
+  perform public.require_admin();
+  return json_build_object(
+    'users', (select count(*) from auth.users),
+    'confirmed', (select count(*) from auth.users where email_confirmed_at is not null),
+    'unconfirmed', (select count(*) from auth.users where email_confirmed_at is null),
+    'unconfirmed_old', (select count(*) from auth.users where email_confirmed_at is null and created_at < now() - interval '2 days'),
+    'blocked', (select count(*) from auth.users where banned_until > now()),
+    'signups_7d', (select count(*) from auth.users where created_at > now() - interval '7 days'),
+    'signups_30d', (select count(*) from auth.users where created_at > now() - interval '30 days'),
+    'active_7d', (select count(*) from auth.users where last_sign_in_at > now() - interval '7 days'),
+    'groups', (select count(*) from public.groups),
+    'no_group', (select count(*) from auth.users u where not exists (select 1 from public.group_members m where m.user_id = u.id)),
+    'albums', (select count(*) from public.records where not is_wishlist),
+    'wishlist', (select count(*) from public.records where is_wishlist),
+    'public_links', (select count(*) from public.user_profiles where url_slug is not null),
+    'alerts', public.admin_alerts(),
+    'signups_by_week', (
+      select coalesce(json_agg(json_build_object('week', w, 'n', n) order by w), '[]'::json) from (
+        select gs::date w, (select count(*) from auth.users u where u.created_at >= gs and u.created_at < gs + interval '7 days') n
+        from generate_series(date_trunc('week', now()) - interval '7 weeks', date_trunc('week', now()), interval '1 week') gs
+      ) x)
+  );
+end $function$;
