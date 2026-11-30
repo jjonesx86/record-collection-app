@@ -25,8 +25,6 @@ import {
   updateUserProfile,
   uploadProfileImage,
   getCurrentUser,
-  updateEmail,
-  updatePassword,
   deleteAllUserRecords,
   deleteMyAccount,
   signOutLocal,
@@ -35,12 +33,9 @@ import {
   updateShareSlug,
   slugify,
   shareUrl,
-  saveCover,
-  isUsableCoverUrl,
   fetchEnrichmentSummary,
   EnrichmentSummary,
 } from '../../src/services/supabase';
-import { findAlbumArt } from '../../src/services/albumLookup';
 import { useCollectionStore } from '../../src/store/collectionStore';
 import { notify, errorMessage } from '../../src/services/notify';
 import { buildCollectionCsv, exportFileName } from '../../src/services/csvExport';
@@ -50,7 +45,6 @@ import { Thumb } from '../../src/components/Thumb';
 import { fetchAdminStatus, fetchMyGroup } from '../../src/services/supabase';
 
 type ImportState = 'idle' | 'preview' | 'importing' | 'done';
-type ArtState = 'idle' | 'running' | 'done';
 
 
 export default function SettingsScreen() {
@@ -58,13 +52,10 @@ export default function SettingsScreen() {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importedCount, setImportedCount] = useState(0);
   const [skippedCount, setSkippedCount] = useState(0);
-  const [artState, setArtState] = useState<ArtState>('idle');
-  const [artProgress, setArtProgress] = useState({ done: 0, total: 0, found: 0 });
 
   const records = useCollectionStore((s) => s.records);
   const setRecords = useCollectionStore((s) => s.setRecords);
   const setLastFetched = useCollectionStore((s) => s.setLastFetched);
-  const updateStoreRecord = useCollectionStore((s) => s.updateRecord);
   const collectionName = useCollectionStore((s) => s.collectionName);
   const setCollectionName = useCollectionStore((s) => s.setCollectionName);
   const profileImageUri = useCollectionStore((s) => s.profileImageUri);
@@ -78,14 +69,13 @@ export default function SettingsScreen() {
   const [nameInput, setNameInput] = useState('');
   const [nameLoaded, setNameLoaded] = useState(false);
   const nameEdited = useRef(false);
-  const [emailInput, setEmailInput] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const [editingName, setEditingName] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     getCurrentUser()
-      .then((user) => { if (user?.email) setEmailInput(user.email); })
+      .then((user) => { if (user?.email) setEmail(user.email); })
       .catch(() => {});
     fetchUserProfile()
       .then((profile) => {
@@ -113,8 +103,9 @@ export default function SettingsScreen() {
   // Your group's name (null = none, undefined = not known yet). Refreshed
   // whenever Settings is shown again (e.g. back from the Group screen).
   const [groupName, setGroupName] = useState<string | null | undefined>(undefined);
+  const [groupSize, setGroupSize] = useState(0);
   useFocusEffect(useCallback(() => {
-    fetchMyGroup().then((g) => setGroupName(g?.name ?? null)).catch(() => {});
+    fetchMyGroup().then((g) => { setGroupName(g?.name ?? null); setGroupSize(g?.members?.length ?? 0); }).catch(() => {});
   }, []));
   // Admin row: only for the site's admin (the database decides).
   const [isAdmin, setIsAdmin] = useState(false);
@@ -241,48 +232,9 @@ export default function SettingsScreen() {
     try {
       await updateUserProfile({ collection_name: trimmed });
       setCollectionName(trimmed);
-      notify('Saved', 'Collection name updated.');
+      setEditingName(false);
     } catch (e) {
       notify('Error', errorMessage(e, 'Failed to save name.'));
-    }
-  };
-
-  // ── Email update ─────────────────────────────────────────────────
-  const handleUpdateEmail = async () => {
-    const trimmed = emailInput.trim();
-    if (!trimmed) {
-      notify('Invalid Email', 'Please enter a valid email address.');
-      return;
-    }
-    try {
-      await updateEmail(trimmed);
-      notify('Email Updated', 'Your email address has been updated.');
-    } catch (e) {
-      notify('Error', errorMessage(e, 'Failed to update email.'));
-    }
-  };
-
-  // ── Password update ───────────────────────────────────────────────
-  const handleUpdatePassword = async () => {
-    if (!newPassword) {
-      notify('Enter Password', 'Please enter a new password.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      notify('Too Short', 'Password must be at least 6 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      notify('Mismatch', 'Passwords do not match.');
-      return;
-    }
-    try {
-      await updatePassword(newPassword);
-      setNewPassword('');
-      setConfirmPassword('');
-      notify('Password Updated', 'Your password has been changed.');
-    } catch (e) {
-      notify('Error', errorMessage(e, 'Failed to update password.'));
     }
   };
 
@@ -413,35 +365,6 @@ export default function SettingsScreen() {
     setSkippedCount(0);
   };
 
-  // ── Album art ────────────────────────────────────────────────────
-  const runArtRefresh = async (replaceAll: boolean) => {
-    const targets = replaceAll ? records : records.filter((r) => !isUsableCoverUrl(r.album_art_url));
-    if (targets.length === 0) {
-      notify('All Good', 'No records to update.');
-      return;
-    }
-    setArtState('running');
-    setArtProgress({ done: 0, total: targets.length, found: 0 });
-    let found = 0;
-
-    for (let i = 0; i < targets.length; i++) {
-      const record = targets[i];
-      try {
-        const artUrl = await findAlbumArt({ artist: record.artist, album: record.album });
-        if (artUrl) {
-          const saved = await saveCover(record.id, artUrl);
-          if (saved) updateStoreRecord(record.id, { album_art_url: saved });
-          found++;
-        }
-      } catch {
-        // skip on error, continue
-      }
-      // No sleep needed: the Discogs client queues and paces every request.
-      setArtProgress({ done: i + 1, total: targets.length, found });
-    }
-    setArtState('done');
-  };
-
   // ── Album details (background enrich-records job) ─────────────────
   const [details, setDetails] = useState<EnrichmentSummary | null>(null);
   useEffect(() => {
@@ -449,8 +372,6 @@ export default function SettingsScreen() {
     fetchEnrichmentSummary(records).then(setDetails).catch(() => {});
   }, [records]);
 
-  const missingArtCount = records.filter((r) => !isUsableCoverUrl(r.album_art_url)).length;
-  const isRefreshing = artState === 'running';
 
   // ── Preview / importing state ────────────────────────────────────
   if (importState === 'preview' || importState === 'importing') {
@@ -517,6 +438,9 @@ export default function SettingsScreen() {
   }
 
   // ── Main settings view ───────────────────────────────────────────
+  // Order (Nov 30 2026 clean-up): profile, group, sharing, your collection,
+  // account (email & password, sign out), admin, about, Danger Zone last.
+  const chevron = <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />;
   return (
     <SafeAreaView style={styles.container} edges={SAFE_NONE}>
       <View style={styles.kav}>
@@ -524,6 +448,66 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
+
+        {/* ── Profile card: photo, collection name, email ── */}
+        <View style={[styles.section, styles.profileCard]}>
+          <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Change collection photo">
+            {profileImageUri ? (
+              <Thumb uri={profileImageUri} size={72} style={styles.profileImage} />
+            ) : (
+              <View style={styles.profilePlaceholder}>
+                <Ionicons name="person-outline" size={34} color={colors.textMuted} />
+              </View>
+            )}
+            <View style={styles.profileEditBadge}>
+              <Ionicons name="camera" size={12} color={colors.text} />
+            </View>
+          </TouchableOpacity>
+          <View style={styles.profileInfo}>
+            {editingName ? (
+              <>
+                <TextInput
+                  style={styles.nameInput}
+                  value={nameInput}
+                  onChangeText={(t) => { nameEdited.current = true; setNameInput(t); }}
+                  autoFocus
+                  autoCorrect={false}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSaveName}
+                  placeholder="Collection name"
+                  placeholderTextColor={colors.textMuted}
+                  accessibilityLabel="Collection name"
+                />
+                <View style={styles.nameActions}>
+                  <TouchableOpacity onPress={handleSaveName} accessibilityRole="button" style={webHover}>
+                    <Text style={styles.linkStrong}>Save</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => { setEditingName(false); setNameInput(collectionName); nameEdited.current = false; }} accessibilityRole="button" style={webHover}>
+                    <Text style={styles.linkMuted}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : (
+              <TouchableOpacity
+                onPress={() => { if (nameLoaded) setEditingName(true); }}
+                disabled={!nameLoaded}
+                style={[styles.nameRow, webHover]}
+                accessibilityRole="button"
+                accessibilityLabel="Edit collection name"
+              >
+                <Text style={styles.profileName} numberOfLines={2}>{nameLoaded ? (nameInput || collectionName) : '…'}</Text>
+                <Ionicons name="pencil" size={14} color={colors.textMuted} />
+              </TouchableOpacity>
+            )}
+            {email ? <Text style={styles.profileEmail} numberOfLines={1}>{email}</Text> : null}
+            {profileImageUri && !editingName ? (
+              <TouchableOpacity onPress={handleRemoveImage} accessibilityRole="button" style={webHover}>
+                <Text style={styles.linkMuted}>Remove photo</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+        <Text style={styles.sectionFooter}>Your photo and name show on your Collection and in Explore.</Text>
 
         {/* ── Group: who sees your collection ── */}
         <Text style={styles.sectionLabel}>GROUP</Text>
@@ -533,90 +517,17 @@ export default function SettingsScreen() {
             <Text style={styles.sectionRowText} numberOfLines={1}>
               {groupName === undefined ? 'Group' : groupName ?? 'Create or join a group'}
             </Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            {groupName ? <Text style={styles.rowValue}>{groupSize} {groupSize === 1 ? 'person' : 'people'}</Text> : null}
+            {chevron}
           </TouchableOpacity>
         </View>
         <Text style={styles.sectionFooter}>
-          {groupName
-            ? 'Everyone in your group sees your collection and wish list, and you see theirs. Invite people from here.'
-            : 'Your collection is private. Create a group for family and friends, or join one with an invite link.'}
+          {groupName ? 'You and your group see each other’s collections and wish lists.' : 'Your collection is private until you join a group.'}
         </Text>
 
-        {isAdmin ? (
-          <>
-            <Text style={styles.sectionLabel}>ADMIN</Text>
-            <View style={styles.section}>
-              <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/admin' as any)} activeOpacity={0.7} accessibilityRole="button">
-                <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-                <Text style={styles.sectionRowText} numberOfLines={1}>Admin tools</Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.sectionFooter}>Users, groups and background jobs. Asks for the code from your authenticator app.</Text>
-          </>
-        ) : null}
-
-        {/* ── Collection Profile section ── */}
-        <Text style={styles.sectionLabel}>COLLECTION PROFILE</Text>
+        {/* ── Sharing: public link for people without an account ── */}
+        <Text style={styles.sectionLabel}>SHARING</Text>
         <View style={styles.section}>
-          <View style={styles.profileRow}>
-            <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8}>
-              {profileImageUri ? (
-                <Thumb uri={profileImageUri} size={72} style={styles.profileImage} />
-              ) : (
-                <View style={styles.profilePlaceholder}>
-                  <Ionicons name="person-outline" size={36} color={colors.textMuted} />
-                </View>
-              )}
-              <View style={styles.profileEditBadge}>
-                <Ionicons name="camera" size={12} color="#fff" />
-              </View>
-            </TouchableOpacity>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileLabel}>Collection Photo</Text>
-              <Text style={styles.profileSub}>Shown on the loading screen</Text>
-              {profileImageUri ? (
-                <TouchableOpacity onPress={handleRemoveImage}>
-                  <Text style={styles.removeText}>Remove photo</Text>
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity onPress={handlePickImage}>
-                  <Text style={styles.chooseText}>Choose from library</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-
-          <View style={styles.sectionDivider} />
-
-          <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>Collection Name</Text>
-            <TextInput
-              style={styles.fieldInput}
-              value={nameInput}
-              onChangeText={(t) => { nameEdited.current = true; setNameInput(t); }}
-              editable={nameLoaded}
-              placeholder={nameLoaded ? 'e.g. Jones Record Collection' : 'Loading…'}
-              placeholderTextColor={colors.textMuted}
-              autoCorrect={false}
-              returnKeyType="done"
-              onSubmitEditing={handleSaveName}
-            />
-          </View>
-          <View style={styles.sectionDivider} />
-          <TouchableOpacity
-            style={[styles.actionRow, !nameLoaded && { opacity: 0.4 }]}
-            onPress={handleSaveName}
-            disabled={!nameLoaded}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.actionText}>Save Name</Text>
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.sectionFooter}>Used on the home screen and loading screen.</Text>
-
-        {/* ── Public link (for people without an account; separate from your group) ── */}
-        <View style={[styles.section, styles.shareSection]}>
           <View style={styles.sectionRow}>
             <Ionicons name="globe-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Public link</Text>
@@ -626,9 +537,9 @@ export default function SettingsScreen() {
               value={sharingOn}
               onValueChange={handleToggleSharing}
               disabled={!shareLoaded}
-              trackColor={{ false: '#3a3a55', true: colors.accent }}
-              thumbColor="#FFFFFF"
-              {...({ activeThumbColor: '#FFFFFF' } as object)}
+              trackColor={{ false: colors.cardRaised, true: colors.accent }}
+              thumbColor={colors.text}
+              {...({ activeThumbColor: colors.text } as object)}
               accessibilityLabel="Public link"
             /> : null}
           </View>
@@ -637,63 +548,61 @@ export default function SettingsScreen() {
             <>
               <View style={styles.sectionDivider} />
               <View style={styles.fieldRow}>
-                <Text style={styles.fieldLabel}>Link Name</Text>
-                <TextInput
-                    style={styles.fieldInput}
+                <View style={styles.slugRow}>
+                  <Text style={styles.slugPrefix}>vinyly.ai/c?u=</Text>
+                  <TextInput
+                    style={[styles.fieldInput, styles.slugInput]}
                     value={slugInput}
                     onChangeText={(t) => setSlugInput(t.toLowerCase())}
-                    placeholder="jonesfamily"
+                    placeholder="yourname"
                     placeholderTextColor={colors.textMuted}
                     autoCapitalize="none"
                     autoCorrect={false}
                     returnKeyType="done"
                     onSubmitEditing={handleSaveSlug}
+                    accessibilityLabel="Link name"
                   />
-                <Text style={styles.slugPreview} numberOfLines={1}>
-                  {shareUrl(slugify(slugInput) || savedSlug).replace(/^https?:\/\//, '')}
-                </Text>
+                  {slugify(slugInput) !== savedSlug ? (
+                    <TouchableOpacity onPress={handleSaveSlug} disabled={shareBusy} accessibilityRole="button" style={webHover}>
+                      <Text style={styles.linkStrong}>Save</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               </View>
-              {slugify(slugInput) !== savedSlug ? (
-                <>
-                  <View style={styles.sectionDivider} />
-                  <TouchableOpacity
-                    style={styles.actionRow}
-                    onPress={handleSaveSlug}
-                    disabled={shareBusy}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.actionText}>Save Link Name</Text>
-                  </TouchableOpacity>
-                </>
-              ) : null}
               <View style={styles.sectionDivider} />
               <TouchableOpacity style={styles.sectionRow} onPress={handleCopyLink} activeOpacity={0.7}>
                 <Ionicons name="copy-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-                <Text style={styles.sectionRowText}>Copy Link</Text>
+                <Text style={styles.sectionRowText}>Copy link</Text>
               </TouchableOpacity>
               <View style={styles.sectionDivider} />
               <TouchableOpacity style={styles.sectionRow} onPress={handleOpenLink} activeOpacity={0.7}>
                 <Ionicons name="open-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-                <Text style={styles.sectionRowText}>View Public Page</Text>
+                <Text style={styles.sectionRowText}>View public page</Text>
               </TouchableOpacity>
             </>
           ) : null}
         </View>
-        {shareStatus ? (
-          <Text style={[styles.sectionFooter, shareStatus.isError && styles.shareError]}>
-            {shareStatus.text}
-          </Text>
-        ) : (
-          <Text style={styles.sectionFooter}>
-            {savedSlug
-              ? `Anyone with ${shareUrl(savedSlug).replace(/^https?:\/\//, '')} can view your collection and wish list, without an account.`
-              : 'Off: only your group sees your collection. Turn on to get a link you can send to anyone, even people without an account.'}
-          </Text>
-        )}
+        <Text style={[styles.sectionFooter, shareStatus?.isError && styles.shareError]}>
+          {shareStatus?.text ?? (savedSlug
+            ? 'Anyone with the link can view your collection and wish list, no account needed.'
+            : 'Turn on for a link you can send to people without an account.')}
+        </Text>
 
-        {/* ── Collection Data section ── */}
-        <Text style={styles.sectionLabel}>COLLECTION DATA</Text>
+        {/* ── Your collection: backup, import, suggestions to review ── */}
+        <Text style={styles.sectionLabel}>YOUR COLLECTION</Text>
         <View style={styles.section}>
+          {details && details.suggested > 0 ? (
+            <>
+              <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/review' as never)} activeOpacity={0.7} accessibilityRole="button">
+                <Ionicons name="sparkles-outline" size={20} color={colors.gold} style={styles.rowIcon} />
+                <Text style={styles.sectionRowText}>
+                  Review {details.suggested} suggested album {details.suggested === 1 ? 'detail' : 'details'}
+                </Text>
+                {chevron}
+              </TouchableOpacity>
+              <View style={styles.sectionDivider} />
+            </>
+          ) : null}
           <TouchableOpacity
             style={[styles.sectionRow, exporting && styles.rowDisabled]}
             onPress={handleExport}
@@ -707,187 +616,57 @@ export default function SettingsScreen() {
           <TouchableOpacity style={styles.sectionRow} onPress={pickFile} activeOpacity={0.7}>
             <Ionicons name="document-text-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Import from CSV</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            {chevron}
           </TouchableOpacity>
         </View>
-        {exportStatus ? (
-          <Text style={[styles.sectionFooter, exportStatus.isError && styles.shareError]}>{exportStatus.text}</Text>
-        ) : null}
-        <Text style={styles.sectionFooter}>
-          Export saves every album and wish-list album (with year, label, Discogs link and cover) as a
-          spreadsheet you can open in Excel, Numbers or Google Sheets, and import again later.{'\n'}
-          Import needs at least <Text style={styles.mono}>Artist, Album</Text> columns; it also reads
-          the export's other columns and skips albums you already have.
+        <Text style={[styles.sectionFooter, exportStatus?.isError && styles.shareError]}>
+          {exportStatus?.text ?? 'A spreadsheet backup of everything, which you can import again later.'}
         </Text>
 
-        {/* ── Album art section ── */}
-        <Text style={styles.sectionLabel}>ALBUM ART</Text>
+        {/* ── Account ── */}
+        <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.section}>
-          {artState === 'running' && (
-            <View style={styles.progressBox}>
-              <ActivityIndicator color={colors.accent} size="small" />
-              <Text style={styles.progressText}>
-                {artProgress.done} / {artProgress.total} checked — {artProgress.found} found
-              </Text>
-            </View>
-          )}
-          {artState === 'done' && (
-            <View style={styles.progressBox}>
-              <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
-              <Text style={styles.progressText}>
-                Done — found art for {artProgress.found} of {artProgress.total} records
-              </Text>
-            </View>
-          )}
-          <TouchableOpacity
-            style={[styles.sectionRow, isRefreshing && styles.rowDisabled]}
-            onPress={() => runArtRefresh(false)}
-            disabled={isRefreshing}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="image-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-            <Text style={styles.sectionRowText}>
-              {isRefreshing ? 'Fetching…' : `Fetch Missing Art (${missingArtCount})`}
-            </Text>
+          <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/account-security' as any)} activeOpacity={0.7} accessibilityRole="button">
+            <Ionicons name="key-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+            <Text style={styles.sectionRowText}>Email & password</Text>
+            {chevron}
           </TouchableOpacity>
           <View style={styles.sectionDivider} />
-          <TouchableOpacity
-            style={[styles.sectionRow, isRefreshing && styles.rowDisabled]}
-            onPress={() => runArtRefresh(true)}
-            disabled={isRefreshing}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="refresh-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-            <Text style={styles.sectionRowText}>
-              Refresh All Art ({records.length})
-            </Text>
+          <TouchableOpacity style={styles.sectionRow} onPress={handleSignOut} activeOpacity={0.7} accessibilityRole="button">
+            <Ionicons name="log-out-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+            <Text style={styles.sectionRowText}>Sign out</Text>
           </TouchableOpacity>
         </View>
-        <Text style={styles.sectionFooter}>
-          Fetches artwork from Discogs for records missing art, or replaces all existing art. Lookups are paced to stay within Discogs' limits, about one album every 1–3 seconds. Covers are saved to Vinyly's own storage automatically.
-        </Text>
 
-        {/* ── Album details section ── */}
-        {details ? (
+        {isAdmin ? (
           <>
-            <Text style={styles.sectionLabel}>ALBUM DETAILS</Text>
+            <Text style={styles.sectionLabel}>ADMIN</Text>
             <View style={styles.section}>
-              <View style={styles.sectionRow}>
-                <Ionicons name="sparkles-outline" size={20} color={colors.success} style={styles.rowIcon} />
-                <Text style={styles.sectionRowText}>
-                  {details.filled} {details.filled === 1 ? 'album' : 'albums'} filled in automatically
-                </Text>
-              </View>
-              {details.suggested > 0 ? (
-                <>
-                  <View style={styles.sectionDivider} />
-                  <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/review' as never)} activeOpacity={0.7}>
-                    <Ionicons name="help-circle-outline" size={20} color={colors.accent} style={styles.rowIcon} />
-                    <Text style={styles.sectionRowText}>
-                      Review {details.suggested} {details.suggested === 1 ? 'suggestion' : 'suggestions'}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                  </TouchableOpacity>
-                </>
-              ) : null}
-              {details.pending > 0 ? (
-                <>
-                  <View style={styles.sectionDivider} />
-                  <View style={styles.sectionRow}>
-                    <Ionicons name="time-outline" size={20} color={colors.textMuted} style={styles.rowIcon} />
-                    <Text style={styles.sectionRowText}>Still checking {details.pending} {details.pending === 1 ? 'album' : 'albums'}</Text>
-                  </View>
-                </>
-              ) : null}
-              {details.noMatch > 0 ? (
-                <>
-                  <View style={styles.sectionDivider} />
-                  <View style={styles.sectionRow}>
-                    <Ionicons name="remove-circle-outline" size={20} color={colors.textMuted} style={styles.rowIcon} />
-                    <Text style={styles.sectionRowText}>{details.noMatch} couldn't be matched</Text>
-                  </View>
-                </>
-              ) : null}
+              <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/admin' as any)} activeOpacity={0.7} accessibilityRole="button">
+                <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+                <Text style={styles.sectionRowText} numberOfLines={1}>Admin tools</Text>
+                {chevron}
+              </TouchableOpacity>
             </View>
-            <Text style={styles.sectionFooter}>
-              Vinyly fills in missing years, labels, genres and covers in the background from Discogs and
-              MusicBrainz, a few albums a minute. It only fills empty details — nothing you've entered is changed.
-            </Text>
           </>
         ) : null}
-
-        {/* ── Account section ── */}
-        <Text style={styles.sectionLabel}>ACCOUNT USERNAME</Text>
-        <View style={styles.section}>
-          <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>Email Address</Text>
-            <TextInput
-              style={styles.fieldInput}
-              value={emailInput}
-              onChangeText={setEmailInput}
-              placeholder="Email address"
-              placeholderTextColor={colors.textMuted}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              autoCorrect={false}
-            />
-          </View>
-          <View style={styles.sectionDivider} />
-          <TouchableOpacity style={styles.actionRow} onPress={handleUpdateEmail} activeOpacity={0.7}>
-            <Text style={styles.actionText}>Update Email</Text>
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.sectionFooter}>Changing your email may require confirmation.</Text>
-
-        <Text style={[styles.sectionLabel, { marginTop: 16 }]}>ACCOUNT PASSWORD</Text>
-        <View style={styles.section}>
-          <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>New Password</Text>
-            <TextInput
-              style={styles.fieldInput}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder="Enter new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              textContentType="newPassword"
-            />
-          </View>
-          <View style={styles.sectionDivider} />
-          <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>Confirm Password</Text>
-            <TextInput
-              style={styles.fieldInput}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Re-enter new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              textContentType="newPassword"
-            />
-          </View>
-          <View style={styles.sectionDivider} />
-          <TouchableOpacity style={styles.actionRow} onPress={handleUpdatePassword} activeOpacity={0.7}>
-            <Text style={styles.actionText}>Update Password</Text>
-          </TouchableOpacity>
-        </View>
 
         <Text style={styles.sectionLabel}>ABOUT VINYLY</Text>
         <View style={styles.section}>
           <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/privacy' as any)} activeOpacity={0.7}>
-            <Ionicons name="shield-checkmark-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+            <Ionicons name="lock-closed-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Privacy Policy</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            {chevron}
           </TouchableOpacity>
           <View style={styles.sectionDivider} />
           <TouchableOpacity style={styles.sectionRow} onPress={() => router.push('/terms' as any)} activeOpacity={0.7}>
             <Ionicons name="document-text-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Terms of Service</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            {chevron}
           </TouchableOpacity>
         </View>
 
-        {/* Destructive actions live apart from everyday ones. */}
+        {/* Destructive actions last, apart from everything else. */}
         <Text style={[styles.sectionLabel, styles.dangerLabel]}>DANGER ZONE</Text>
         <View style={[styles.section, styles.dangerSection]}>
           <TouchableOpacity style={styles.sectionRow} onPress={handleDeleteCatalog} activeOpacity={0.7}>
@@ -901,16 +680,8 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
         <Text style={styles.sectionFooter}>
-          Delete Entire Catalog removes every album but keeps your account. Delete My Account removes everything: your
-          account, albums, wish list, photos and group membership. Neither can be undone.
+          Delete Entire Catalog removes your albums but keeps your account. Delete My Account removes everything. Neither can be undone.
         </Text>
-
-        <View style={[styles.section, { marginTop: 32 }]}>
-          <TouchableOpacity style={styles.sectionRow} onPress={handleSignOut} activeOpacity={0.7}>
-            <Ionicons name="log-out-outline" size={20} color={colors.danger} style={styles.rowIcon} />
-            <Text style={[styles.sectionRowText, styles.signOutText]}>Sign Out</Text>
-          </TouchableOpacity>
-        </View>
 
       </ScrollView>
       </View>
@@ -953,15 +724,27 @@ const styles = StyleSheet.create({
   rowIcon: { marginRight: 12 },
   rowDisabled: { opacity: 0.4 },
   dangerLabel: { color: colors.danger, marginTop: 40 },
-  dangerSection: { borderWidth: 1, borderColor: 'rgba(255,107,107,0.3)', backgroundColor: colors.dangerSoft },
+  dangerSection: { borderWidth: 1, borderColor: colors.dangerSoft, backgroundColor: colors.dangerSoft },
 
   // Sharing
-  shareSection: { marginTop: 12 },
-  slugPreview: { fontSize: 13, color: colors.accent, marginTop: 8 },
   shareError: { color: colors.danger },
 
   // Profile
-  profileRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16 },
+  profileCard: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 16, marginTop: 8 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
+  profileName: { ...type.heading, flexShrink: 1 },
+  profileEmail: { ...type.secondary },
+  nameInput: {
+    fontSize: 17, fontWeight: '700', color: colors.text, backgroundColor: colors.bg, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 8,
+  },
+  nameActions: { flexDirection: 'row', gap: 18, marginTop: 4 },
+  linkStrong: { color: colors.accent, fontSize: 15, fontWeight: '700' },
+  linkMuted: { color: colors.textSecondary, fontSize: 14, marginTop: 2 },
+  rowValue: { ...type.secondary, marginRight: 6 },
+  slugRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  slugPrefix: { ...type.secondary },
+  slugInput: { flex: 1, paddingVertical: 8 },
   profileImage: { width: 72, height: 72, borderRadius: 36 },
   profilePlaceholder: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.placeholder, alignItems: 'center', justifyContent: 'center' },
   profileEditBadge: {
@@ -969,29 +752,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.card,
   },
   profileInfo: { flex: 1, gap: 2 },
-  profileLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
-  profileSub: { fontSize: 13, color: colors.textMuted },
-  chooseText: { fontSize: 14, color: colors.accent, marginTop: 6, fontWeight: '600' },
-  removeText: { fontSize: 14, color: colors.danger, marginTop: 6 },
 
   // Field rows (label + input)
   fieldRow: { paddingHorizontal: 16, paddingVertical: 12 },
-  fieldLabel: { ...type.section, fontSize: 11, marginBottom: 8 },
   fieldInput: {
     fontSize: 16, color: colors.text, backgroundColor: colors.bg, borderRadius: 10,
     borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 11,
   },
-
-  // Action button rows
-  actionRow: { paddingVertical: 14, alignItems: 'center', ...webHover },
-  actionText: { fontSize: 16, color: colors.accent, fontWeight: '600' },
-
-  // Progress
-  progressBox: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
-  },
-  progressText: { fontSize: 14, color: colors.textSecondary, flex: 1 },
 
   // Buttons
   primaryBtn: {
@@ -1020,8 +787,6 @@ const styles = StyleSheet.create({
   doneHeading: { ...type.title },
   doneSub: { fontSize: 15, color: colors.textSecondary, textAlign: 'center' },
 
-  mono: { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12, color: colors.textSecondary },
-  signOutText: { color: colors.danger },
 
   confirmOverlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
