@@ -1,20 +1,18 @@
 /**
  * Small pictures of the app for the landing page (app/index.tsx), drawn
  * with the app's own colours and shapes (no screenshots to keep up to date).
- * They pre-render with colour swatches and sample titles; once the page has
- * loaded, real covers (and titles) from the site owner's public collection
- * (RPC example_collection, via <ExampleAlbums.Provider>) fade in. Cover
- * number n = that collection's nth album. The people are made up.
+ * Covers and titles are a fixed set from the owner's collection, built into
+ * the site by scripts/landing/build.py (covers.ts + public/landing/), so they
+ * are in the pre-rendered HTML and the page makes no database calls. Cover
+ * number n = LANDING_ALBUMS[n]. The people are made up.
  */
-import React, { useContext, useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, radius, type } from '../../theme';
-import type { ExampleAlbum } from '../../services/supabase';
-import { thumbUrl } from '../../services/images';
+import { LANDING_ALBUMS } from './covers';
 
-export const ExampleAlbums = React.createContext<ExampleAlbum[]>([]);
-const useAlbum = (n: number): ExampleAlbum | undefined => useContext(ExampleAlbums)[n];
+const albumAt = (n: number) => LANDING_ALBUMS[n % LANDING_ALBUMS.length];
 
 /** Cover stand-ins: a gradient between two theme colours, with a disc. */
 const TINTS: [string, string][] = [
@@ -28,35 +26,29 @@ const TINTS: [string, string][] = [
   [colors.danger, colors.gold],
 ];
 
-export function MockCover({ size, n, badge }: { size: number; n: number; badge?: { text: string; gold?: boolean } }) {
+export function MockCover({ size, n, badge, priority }: { size: number; n: number; badge?: { text: string; gold?: boolean }; priority?: boolean }) {
   const [a, b] = TINTS[n % TINTS.length];
-  const album = useAlbum(n);
-  const [src, setSrc] = useState<string | null>(null);
-  const [shown, setShown] = useState(false);
-  const url = src ?? (album ? thumbUrl(album.art, size) ?? album.art : null);
+  const album = albumAt(n);
   return (
     <div
       aria-hidden
       style={{
         width: size, height: size, borderRadius: size > 80 ? 12 : 6, flexShrink: 0, position: 'relative', overflow: 'hidden',
-        background: `linear-gradient(135deg, ${a}, ${b})`, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: `linear-gradient(135deg, ${a}, ${b})`,
         boxShadow: '0 6px 18px rgba(0,0,0,0.35)',
       }}
     >
-      <div style={{ width: size * 0.42, height: size * 0.42, borderRadius: '50%', background: 'rgba(0,0,0,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ width: size * 0.1, height: size * 0.1, borderRadius: '50%', background: 'rgba(255,255,255,0.35)' }} />
-      </div>
-      {url ? (
-        <img
-          src={url}
-          alt=""
-          loading="lazy"
-          onLoad={() => setShown(true)}
-          // No thumbnail yet → the original.
-          onError={() => { if (album && url !== album.art) setSrc(album.art); }}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: shown ? 1 : 0, transition: 'opacity 500ms ease' }}
-        />
-      ) : null}
+      <img
+        // 128 px copies up to 64 px on screen (sharp on 2x screens), else 320 px.
+        src={size > 64 ? album.md : album.sm}
+        alt=""
+        width={size}
+        height={size}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        {...(priority ? { fetchPriority: 'high' } : {})}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+      />
       {badge ? (
         <div style={{
           position: 'absolute', left: 6, bottom: 6, padding: '2px 7px', borderRadius: 999, fontSize: 11, fontWeight: 700,
@@ -87,9 +79,9 @@ function Chip({ text, gold }: { text: string; gold?: boolean }) {
 
 /** Store mode: the card a barcode scan shows. */
 export function ScanMock() {
-  const al = useAlbum(0);
-  const title = al?.album ?? 'Rumours';
-  const line = al ? [al.artist.replace(/\s+\(\d+\)$/, ''), al.year, al.label].filter(Boolean).join(' · ') : 'Fleetwood Mac · 1977 · Warner Bros.';
+  const al = albumAt(0);
+  const title = al.album;
+  const line = [al.artist, al.year, al.label].join(' · ');
   return (
     <MockFrame label="A barcode scan in Vinyly: the album is on your wish list, with an I bought it button">
       <View style={styles.scanTop}>
@@ -97,7 +89,7 @@ export function ScanMock() {
         <Text style={styles.small}>Barcode scanned</Text>
       </View>
       <View style={{ alignItems: 'center', marginTop: 10 }}>
-        <MockCover size={150} n={0} />
+        <MockCover size={150} n={0} priority />
         <Text style={[type.cardTitle, { marginTop: 12, textAlign: 'center' }]} numberOfLines={2}>{title}</Text>
         <Text style={[styles.small, { textAlign: 'center' }]} numberOfLines={1}>{line}</Text>
       </View>
@@ -173,17 +165,9 @@ export function GroupMock() {
 
 /** Shop tab: everyone's wish lists, lettered like record bins. */
 export function ShopMock() {
-  const sample: { album: string; artist: string; n: number }[] = [
-    { album: 'Blue', artist: 'Joni Mitchell', n: 1 },
-    { album: 'Bon Iver, Bon Iver', artist: 'Bon Iver', n: 2 },
-    { album: 'Rumours', artist: 'Fleetwood Mac', n: 3 },
-    { album: 'Songs in the Key of Life', artist: 'Stevie Wonder', n: 4 },
-  ];
-  const all = useContext(ExampleAlbums);
-  const clean = (a: string) => a.replace(/\s+\(\d+\)$/, '');
-  const bin = (a: string) => (clean(a).replace(/^the\s+/i, '')[0] ?? '#').toUpperCase();
-  // Real albums when loaded, sorted and lettered like the Shop tab's bins.
-  const list = (all.length > 4 ? [1, 2, 3, 4].map((n) => ({ album: all[n].album, artist: clean(all[n].artist), n })) : sample)
+  const bin = (a: string) => (a.replace(/^the\s+/i, '')[0] ?? '#').toUpperCase();
+  // Sorted and lettered like the Shop tab's record bins.
+  const list = [1, 2, 3, 4].map((n) => ({ album: albumAt(n).album, artist: albumAt(n).artist, n }))
     .sort((x, y) => bin(x.artist).localeCompare(bin(y.artist)) || x.artist.localeCompare(y.artist));
   const who = ['You, Maya', 'Grandpa Joe', 'You', 'Maya (you’re getting it)'];
   const rows = list.map((r, i) => ({

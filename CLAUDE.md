@@ -626,11 +626,23 @@ supabase/
   with a saved Supabase session gets the splash and goes into the app
   (`afterSignInPath()`); the recovery-hash hand-off to /auth/reset stays.
   `/` is in `PUBLIC_PAGES`. The manifest's `start_url` is `/home`.
-- Real covers: the mock pictures pre-render with colour swatches, then
-  (after load + idle) `example_collection(40)` fills them with random
-  covers and titles from the owner's public collection (thumbnails). The
-  owner asked for real art (Nov 30): album art in a catalog is normal; the
-  risk is only a takedown request, answered by removing that record.
+- **Covers are built in, not live** (owner's choice, Nov 30 2026: the
+  marketing page must not depend on any collection or the database). 40
+  albums the owner owns (mostly 2000s+, some classics) are listed in
+  `scripts/landing/albums.json`; `python3 scripts/landing/build.py` (run by
+  hand only when the owner asks for a new set) downloads them once and writes
+  optimized WebP copies (128 px ~2.5 KB, 320 px ~11 KB, content-hashed names)
+  to `public/landing/` plus `src/components/landing/covers.ts`. The mocks
+  (`LANDING_ALBUMS[n]`) and the hero's cover wall (`CoverWall staticCovers`)
+  use them, so they're in the pre-rendered HTML; the scan card's cover loads
+  with high priority. The only network calls on `/` are the saved-session
+  check (signed-in visitors) — none for visitors. The sign-in pages' cover
+  wall is still live (`cover_wall`).
+- **Data credits** (`src/components/DataCredits.tsx`): linked Discogs /
+  MusicBrainz / Cover Art Archive credit + Discogs' not-affiliated notice
+  (from memory of their API terms; not yet checked against the live terms —
+  discogs.com isn't reachable from the cloud environment) in the landing
+  footer and Settings → About; Terms has "Album Information and Cover Art".
 - Claims to keep true: "free" (the owner removed "no ads" to keep ads
   possible; don't promise no ads or no affiliate links). The FAQ
   text is also the FAQPage JSON-LD (one array), so edit it in one place.

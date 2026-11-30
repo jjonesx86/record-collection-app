@@ -1378,38 +1378,23 @@ create table if not exists public.apple_music_links (
 alter table public.apple_music_links enable row level security;
 revoke all on public.apple_music_links from anon, authenticated, public;
 
--- ── Example collection (landing page, Nov 30 2026) ─────────────────────────
--- The site owner's collection (app_admins) while its public link is on: its
--- current link name (so /c?u=example never breaks when renamed) and up to 60
--- random albums with stored covers for the landing page's pictures.
-create or replace function public.example_collection(max_albums integer default 40)
+-- ── Example collection link (Nov 30 2026) ───────────────────────────────────
+-- The site owner's (app_admins) current public link name, so /c?u=example
+-- ("See an example collection") never breaks when the link is renamed. The
+-- landing page's covers are NOT from here: they're built into the site
+-- (scripts/landing/build.py).
+create or replace function public.example_collection()
 returns json
 language sql
 security definer
 set search_path to ''
 as $$
-  with owner as (
-    select p.user_id, p.url_slug, p.collection_name
-    from public.app_admins a
-    join public.user_profiles p on p.user_id = a.user_id
-    where p.url_slug is not null and not p.hidden
-    order by p.created_at
-    limit 1
-  )
-  select json_build_object(
-    'slug', o.url_slug,
-    'name', o.collection_name,
-    'albums', coalesce((
-      select json_agg(x) from (
-        select r.artist, r.album, r.year, r.label, r.album_art_url as art, r.is_wishlist as wish
-        from public.records r
-        where r.user_id = o.user_id
-          and r.album_art_url like '%/storage/v1/object/public/album-covers/%'
-        order by random()
-        limit least(greatest(max_albums, 1), 60)
-      ) x), '[]'::json)
-  )
-  from owner o;
+  select json_build_object('slug', p.url_slug, 'name', p.collection_name)
+  from public.app_admins a
+  join public.user_profiles p on p.user_id = a.user_id
+  where p.url_slug is not null and not p.hidden
+  order by p.created_at
+  limit 1;
 $$;
-revoke all on function public.example_collection(integer) from public;
-grant execute on function public.example_collection(integer) to anon, authenticated;
+revoke all on function public.example_collection() from public;
+grant execute on function public.example_collection() to anon, authenticated;

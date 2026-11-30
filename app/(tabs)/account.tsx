@@ -17,6 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { readAsText } from '../../src/services/fileSystem';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { DataCredits } from '../../src/components/DataCredits';
 import { parseCsv, ImportPreview } from '../../src/services/csvImport';
 import {
   upsertRecords,
@@ -688,6 +689,7 @@ export default function SettingsScreen() {
             {chevron}
           </TouchableOpacity>
         </View>
+        <View style={styles.credits}><DataCredits /></View>
 
         {/* Destructive actions last, apart from everything else. */}
         <Text style={[styles.sectionLabel, styles.dangerLabel]}>DANGER ZONE</Text>
@@ -733,6 +735,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  credits: { marginTop: 8, marginHorizontal: 4 },
   container: { flex: 1, backgroundColor: colors.bg },
   kav: { flex: 1 },
   scroll: { ...column(), padding: 16, paddingBottom: 48 },

@@ -14,14 +14,18 @@ const ROWS = 5;
  * Loads after the page is up and fades in; with "reduce motion" it stands
  * still. Plain DOM + CSS animation (smooth, no React re-renders).
  */
-export function CoverWall() {
-  const [covers, setCovers] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+export function CoverWall({ staticCovers }: { staticCovers?: string[] } = {}) {
+  // staticCovers: the landing page's own optimized covers, in the
+  // pre-rendered HTML from the start (no database call, no fade-in wait).
+  const [fetched, setFetched] = useState<string[]>([]);
+  const covers = staticCovers ?? fetched;
+  const [ready, setReady] = useState(!!staticCovers);
   useEffect(() => {
+    if (staticCovers) return;
     // Start only once the page has loaded and the browser is idle, so the
     // covers never compete with the app code the sign-in form needs.
     let cancelled = false;
-    const go = () => fetchCoverWall(COUNT).then((c) => { if (!cancelled) setCovers(c); }).catch(() => {});
+    const go = () => fetchCoverWall(COUNT).then((c) => { if (!cancelled) setFetched(c); }).catch(() => {});
     const idle = (cb: () => void) =>
       ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (f: () => void, o?: object) => number }).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
     if (document.readyState === 'complete') idle(go);
@@ -29,14 +33,14 @@ export function CoverWall() {
     return () => { cancelled = true; };
   }, []);
   useEffect(() => {
-    if (!covers.length) return;
+    if (!covers.length || ready) return;
     const t = setTimeout(() => setReady(true), 60);
     return () => clearTimeout(t);
   }, [covers.length]);
 
   const rows = Array.from({ length: ROWS }, (_, r) =>
     // Small (200 px) copies: the wall is dimmed, so they look the same at a quarter of the bytes.
-    covers.filter((_, i) => i % ROWS === r).map((u) => ({ small: thumbUrl(u, 100) ?? u, fallback: thumbUrl(u, TILE) ?? u }))
+    covers.filter((_, i) => i % ROWS === r).map((u) => (staticCovers ? { small: u, fallback: u } : { small: thumbUrl(u, 100) ?? u, fallback: thumbUrl(u, TILE) ?? u }))
   ).filter((r) => r.length);
 
   return (
