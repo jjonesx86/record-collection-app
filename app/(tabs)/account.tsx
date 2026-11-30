@@ -18,7 +18,7 @@ import { readAsText } from '../../src/services/fileSystem';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DataCredits } from '../../src/components/DataCredits';
-import { parseCsv, ImportPreview } from '../../src/services/csvImport';
+import { parseCsv, ImportPreview, MAX_IMPORT } from '../../src/services/csvImport';
 import {
   upsertRecords,
   fetchAllRecords,
@@ -366,6 +366,13 @@ export default function SettingsScreen() {
       const newRecords = preview.records.filter((r) => !existing.has(key(r)));
       const skipped = preview.records.length - newRecords.length;
       setSkippedCount(skipped);
+      // Imports add at most 500 albums at a time (also protects against
+      // runaway files; the database separately allows 600 additions an hour).
+      if (newRecords.length > MAX_IMPORT) {
+        notify('Too many albums', `Imports can add up to ${MAX_IMPORT} albums at a time, and this file has ${newRecords.length.toLocaleString('en-US')} new ones. Split it into files of ${MAX_IMPORT} rows or fewer and import them one at a time, about an hour apart.`);
+        setImportState('preview');
+        return;
+      }
 
       const count = newRecords.length > 0 ? await upsertRecords(newRecords) : 0;
       setImportedCount(count);
@@ -500,6 +507,7 @@ export default function SettingsScreen() {
                   onSubmitEditing={handleSaveName}
                   placeholder="Collection name"
                   placeholderTextColor={colors.textMuted}
+                  maxLength={60}
                   accessibilityLabel="Collection name"
                 />
                 <View style={styles.nameActions}>
@@ -580,6 +588,7 @@ export default function SettingsScreen() {
                     onChangeText={(t) => setSlugInput(t.toLowerCase())}
                     placeholder="yourname"
                     placeholderTextColor={colors.textMuted}
+                    maxLength={60}
                     autoCapitalize="none"
                     autoCorrect={false}
                     returnKeyType="done"

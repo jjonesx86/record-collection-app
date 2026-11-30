@@ -308,9 +308,9 @@ export default function RecordDetailScreen() {
             <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
               <EditField label="Artist" required value={artist} onChangeText={setArtist} placeholder="e.g. The Beatles" />
               <EditField label="Album" required value={album} onChangeText={setAlbum} placeholder="e.g. Abbey Road" />
-              <EditField label="Genre" value={genre} onChangeText={setGenre} placeholder="e.g. Rock" />
+              <EditField label="Genre" value={genre} onChangeText={setGenre} placeholder="e.g. Rock" maxLength={100} />
               <EditField label="Year" value={year} onChangeText={setYear} placeholder="e.g. 1969" keyboardType="number-pad" />
-              <EditField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Apple Records" />
+              <EditField label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Apple Records" maxLength={200} />
               {formError ? <Text style={styles.errorText}>{formError}</Text> : null}
               <TouchableOpacity style={[styles.primaryButton, saving && styles.disabled]} onPress={handleSave} disabled={saving} activeOpacity={0.85}>
                 <Text style={styles.primaryButtonText}>{saving ? 'Saving…' : 'Save Changes'}</Text>
@@ -407,6 +407,7 @@ export default function RecordDetailScreen() {
 
 function EditField({
   label, required, value, onChangeText, placeholder, keyboardType,
+  maxLength = 300,
 }: {
   label: string;
   required?: boolean;
@@ -414,6 +415,8 @@ function EditField({
   onChangeText: (t: string) => void;
   placeholder?: string;
   keyboardType?: 'default' | 'number-pad';
+  /** The database allows artist/album 300, label 200, genre 100 characters. */
+  maxLength?: number;
 }) {
   return (
     <View style={styles.field}>
@@ -425,6 +428,7 @@ function EditField({
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         keyboardType={keyboardType ?? 'default'}
+        maxLength={maxLength}
         autoCapitalize="words"
         autoCorrect={false}
       />

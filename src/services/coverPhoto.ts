@@ -2,6 +2,7 @@
  * Turn a photo the user picked (or took) into an album cover: centre square
  * crop, at most 1000×1000, JPEG. Phone photos are often 3–5 MB at 12 MP; the
  * result is typically 100–250 KB. Runs in the browser with a canvas.
+ * Profile photos use it too, at 512 px (the photo bucket's limit is 2 MB).
  */
 const MAX_SIZE = 1000;
 
@@ -14,11 +15,11 @@ function loadImage(uri: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function prepareCoverPhoto(uri: string): Promise<Blob> {
+export async function prepareCoverPhoto(uri: string, maxSize = MAX_SIZE): Promise<Blob> {
   const img = await loadImage(uri);
   const side = Math.min(img.naturalWidth, img.naturalHeight);
   if (!side) throw new Error("Couldn't read that image.");
-  const size = Math.min(side, MAX_SIZE);
+  const size = Math.min(side, maxSize);
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;

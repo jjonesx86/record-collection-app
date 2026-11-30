@@ -229,9 +229,9 @@ export default function ManualEntryScreen() {
 
           <Field label="Artist *" value={artist} onChangeText={setArtist} placeholder="e.g. The Beatles" />
           <Field label="Album *" value={album} onChangeText={setAlbum} placeholder="e.g. Abbey Road" />
-          <Field label="Genre" value={genre} onChangeText={setGenre} placeholder="e.g. Rock" />
+          <Field label="Genre" value={genre} onChangeText={setGenre} placeholder="e.g. Rock" maxLength={100} />
           <Field label="Year" value={year} onChangeText={setYear} placeholder="e.g. 1969" keyboardType="number-pad" />
-          <Field label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Apple Records" />
+          <Field label="Label" value={label} onChangeText={setLabel} placeholder="e.g. Apple Records" maxLength={200} />
 
           <TouchableOpacity
             style={[styles.searchBtn, { borderColor: accentColor }]}
@@ -280,12 +280,15 @@ function Field({
   onChangeText,
   placeholder,
   keyboardType,
+  maxLength = 300,
 }: {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   keyboardType?: 'default' | 'number-pad';
+  /** The database allows artist/album 300, label 200, genre 100 characters. */
+  maxLength?: number;
 }) {
   return (
     <View style={styles.field}>
@@ -297,6 +300,7 @@ function Field({
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         keyboardType={keyboardType ?? 'default'}
+        maxLength={maxLength}
         autoCapitalize="words"
         autoCorrect={false}
       />
