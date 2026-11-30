@@ -686,8 +686,7 @@ supabase/
   wall is still live (`cover_wall`).
 - **Data credits** (`src/components/DataCredits.tsx`): linked Discogs /
   MusicBrainz / Cover Art Archive credit + Discogs' not-affiliated notice
-  (from memory of their API terms; not yet checked against the live terms —
-  discogs.com isn't reachable from the cloud environment) in the landing
+  (checked against Discogs' API terms by the owner, Nov 30 2026) in the landing
   footer and Settings → About; Terms has "Album Information and Cover Art".
 - Claims to keep true: "free" (the owner removed "no ads" to keep ads
   possible; don't promise no ads or no affiliate links). The FAQ
