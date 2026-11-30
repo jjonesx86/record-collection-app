@@ -7,8 +7,10 @@
  *
  * - Spotify: open.spotify.com/search/… opens the Spotify app on phones that
  *   have it, the web player otherwise.
- * - Apple Music: music.apple.com/us/search?term=… opens the Music app on
- *   iPhones and Macs, Apple's web player otherwise.
+ * - Apple Music: the search link below is only the fallback. On iPhones it
+ *   opens the Music app WITHOUT the search (owner, Nov 30 2026), so
+ *   ListenLinks swaps in the album's own page from edge function apple-music
+ *   (fetchAppleMusicUrl), or the artist's page when Apple lacks the album.
  */
 export interface ListenLink {
   service: 'Spotify' | 'Apple Music';
@@ -26,8 +28,9 @@ export function appleMusicUrl(artist: string, album: string): string {
 }
 
 export function listenLinks(artist: string, album: string): ListenLink[] {
+  // Apple Music first, then Spotify (owner's choice, Nov 30 2026).
   return [
-    { service: 'Spotify', url: spotifyUrl(artist, album) },
     { service: 'Apple Music', url: appleMusicUrl(artist, album) },
+    { service: 'Spotify', url: spotifyUrl(artist, album) },
   ];
 }

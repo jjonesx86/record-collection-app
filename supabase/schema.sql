@@ -1365,3 +1365,15 @@ revoke execute on function public.unclaim_gift(uuid) from public, anon;
 grant execute on function public.group_gift_claims() to authenticated;
 grant execute on function public.claim_gift(uuid) to authenticated;
 grant execute on function public.unclaim_gift(uuid) to authenticated;
+
+-- ── Apple Music album links (Nov 30, 2026) ────────────────────────────────
+-- Found by edge function apple-music (iTunes Search API; album, else the
+-- artist's page) and remembered per normalised "artist|album". url null = no
+-- match, re-tried after 7 days. Only the function (service role) uses it.
+create table if not exists public.apple_music_links (
+  key text primary key,
+  url text,
+  checked_at timestamptz not null default now()
+);
+alter table public.apple_music_links enable row level security;
+revoke all on public.apple_music_links from anon, authenticated, public;

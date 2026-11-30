@@ -430,6 +430,24 @@ export async function fetchFamilyEvents(): Promise<FamilyEvent[]> {
   return (data ?? []) as FamilyEvent[];
 }
 
+// ── Apple Music album links ─────────────────────────────────────────────────
+// Edge function apple-music finds the album on Apple Music (iTunes Search API;
+// remembered server-side). Apple's search links open the iPhone Music app
+// without the search, so the "Listen:" row links to the album instead.
+const appleCache = new Map<string, Promise<string | null>>();
+
+/** The album's Apple Music page (or the artist's), or null when Apple doesn't have it. */
+export function fetchAppleMusicUrl(artist: string, album: string): Promise<string | null> {
+  const key = `${artist.trim().toLowerCase()}|${album.trim().toLowerCase()}`;
+  const cached = appleCache.get(key);
+  if (cached) return cached;
+  const p: Promise<string | null> = db().functions.invoke('apple-music', { method: 'POST', body: { artist, album } })
+    .then(({ data, error }: { data: { url?: string | null } | null; error: unknown }) => (error ? null : data?.url ?? null))
+    .catch(() => null);
+  appleCache.set(key, p);
+  return p;
+}
+
 // ── Gift claiming ("I'm getting this") ──────────────────────────────────────
 // Claims on the wish lists of the other people in your group. The database
 // never returns claims on your own wish list, so the surprise stays a surprise.

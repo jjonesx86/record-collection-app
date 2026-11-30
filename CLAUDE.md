@@ -177,7 +177,7 @@ guards — pages are pre-rendered without a window.
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `cache-cover`,
-  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account`, `sign-up` and `admin`, and pg_cron jobs
+  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account`, `sign-up`, `admin` and `apple-music`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
   and calls its function only when there's work: `... where exists (...)`
   in the cron command; mirror any change to a function's selection there),
@@ -281,6 +281,7 @@ supabase/
   functions/delete-account/ Settings → Delete My Account (files, group, auth user)
   functions/sign-up/    sign-up with the Turnstile check (Supabase's captcha is off)
   functions/admin/      admin tools' account actions (delete, block, emails)
+  functions/apple-music/ Apple Music album link for the "Listen:" row (iTunes Search API)
   functions/_shared/accounts.ts  account deletion shared by delete-account + admin
                         Deploy with the Supabase connector's deploy_edge_function,
                         entrypoint "<name>/index.ts" plus "_shared/covers.ts".
@@ -433,11 +434,21 @@ supabase/
 ## Listen + where to buy (every album)
 
 - **Every album** (wish list or not, since Nov 30, 2026 — the owner wanted
-  public-page visitors to be able to buy) shows a **"Listen:"** row (Spotify,
-  Apple Music: search links from `src/services/listenLinks.ts` —
-  `open.spotify.com/search/…` and `music.apple.com/us/search?term=…`, which
-  open the apps on phones; no API keys, so they land on search results, not
-  the exact album) and a compact **"Buy:"** row (`src/components/BuyLinks.tsx`
+  public-page visitors to be able to buy) shows a **"Listen:"** row:
+  **Spotify** = a search link (`open.spotify.com/search/…`, opens the app on
+  the search results — confirmed by the owner); **Apple Music** = the
+  album's own page from edge function **`apple-music`** (verify_jwt off,
+  public pages use it): iTunes Search API "<artist> <album>", strict match
+  (same artist, same title ignoring "(Deluxe…)"/" - EP"), else the artist's
+  full album list (`lookup?id=…&entity=album`; Apple's combined search
+  misses some, e.g. Bon Iver – For Emma, Forever Ago, and finds nothing when
+  the term has commas), else the artist's page; remembered in table
+  `apple_music_links` (null re-tried after 7 days). Its search link
+  (`music.apple.com/us/search?term=…`) is only the fallback — on iPhones it
+  opens the Music app WITHOUT the search. ~60% of a random family sample
+  matched an album, most misses are compilations/"Various". Order: **Apple
+  Music first, then Spotify**, always (owner's choice). Clear bad
+  entries with `delete from apple_music_links where key = …`. Plus a compact **"Buy:"** row (`src/components/BuyLinks.tsx`
   exports `BuyLinks` and `ListenLinks`; buy links built in
   `src/services/buyLinks.ts`) on the album page, the collection page's album
   view and (Listen only) the scan card, in this order: **Easy Street** (Easy Street

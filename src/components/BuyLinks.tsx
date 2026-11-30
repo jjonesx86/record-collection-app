@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { buyLinks } from '../services/buyLinks';
 import { listenLinks } from '../services/listenLinks';
+import { fetchAppleMusicUrl } from '../services/supabase';
 import type { VinylRecord } from '../types';
 
 // Each button is a real <a target="_blank"> link (React Native Web
@@ -51,17 +52,30 @@ export function BuyLinks({ record, theme = 'dark', align }: {
   );
 }
 
-/** "Listen:" Spotify, Apple Music (search links; see listenLinks.ts). */
+/**
+ * "Listen:" Spotify (a search link) and Apple Music (the album's own page,
+ * looked up when shown; until then, or if Apple doesn't have it, a search
+ * link — see listenLinks.ts).
+ */
 export function ListenLinks({ artist, album, theme = 'dark', align }: {
   artist: string;
   album: string;
   theme?: Theme;
   align?: 'center' | 'left';
 }) {
-  return (
-    <LinkPills label="Listen:" theme={theme} align={align}
-      links={listenLinks(artist, album).map((l) => ({ name: l.service, url: l.url, a11y: `Listen to ${album} on ${l.service} (opens in a new tab)` }))} />
-  );
+  const [appleUrl, setAppleUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setAppleUrl(null);
+    fetchAppleMusicUrl(artist, album).then((u) => { if (!cancelled) setAppleUrl(u); });
+    return () => { cancelled = true; };
+  }, [artist, album]);
+  const links = listenLinks(artist, album).map((l) => ({
+    name: l.service,
+    url: l.service === 'Apple Music' && appleUrl ? appleUrl : l.url,
+    a11y: `Listen to ${album} on ${l.service} (opens in a new tab)`,
+  }));
+  return <LinkPills label="Listen:" theme={theme} align={align} links={links} />;
 }
 
 const styles = StyleSheet.create({
