@@ -220,8 +220,12 @@ guards — pages are pre-rendered without a window.
   `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account`, `sign-up`, `admin`, `apple-music` and `notify-signup`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
   and calls its function only when there's work: `... where exists (...)`
-  in the cron command; mirror any change to a function's selection there),
-  plus `cleanup-job-log` (daily, keeps 7 days of `cron.job_run_details`).
+  in the cron command; mirror any change to a function's selection there;
+  each job picks its batch with a fair-queue RPC — `covers_todo`,
+  `enrich_todo`, `tracklist_todo`, `thumbs_todo` — each person's oldest album
+  first, taking turns across people, so one big import doesn't hold up
+  everyone else), plus `cleanup-job-log` (daily, keeps 7 days of
+  `cron.job_run_details`) and `signup-digest` (daily sign-up summary email).
   Pro = no project pausing, daily backups, 100 GB storage — storage cost is a non-issue.
 - **Zustand** for client state (`src/store/collectionStore.ts`)
 - **Discogs API** for album lookup (`src/services/discogs.ts`), with **MusicBrainz +
