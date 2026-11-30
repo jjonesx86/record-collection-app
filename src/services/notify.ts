@@ -17,5 +17,10 @@ export function confirmThen(title: string, message: string, _okLabel: string, on
  */
 export function errorMessage(e: unknown, fallback: string): string {
   const m = (e as { message?: unknown } | null)?.message;
-  return typeof m === 'string' && m ? m : fallback;
+  if (typeof m !== 'string' || !m) return fallback;
+  // The database's length limits (artist/album 300, names 60): say it plainly.
+  if (/violates check constraint "(records_text_lengths|user_profiles_text_lengths|groups_name_length)"/.test(m)) {
+    return 'That’s too long. Please shorten it and try again.';
+  }
+  return m;
 }

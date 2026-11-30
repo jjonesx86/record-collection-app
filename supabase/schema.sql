@@ -1398,3 +1398,167 @@ as $$
 $$;
 revoke all on function public.example_collection() from public;
 grant execute on function public.example_collection() to anon, authenticated;
+-- ── Limits (Dec 2026) ───────────────────────────────────────────────────────
+-- Protect against bad actors and runaway scripts. Enforced in the database,
+-- so calling Supabase directly can't skip them. Signed-in users only:
+-- background jobs, the SQL editor and service-role code (auth.uid() is null)
+-- are exempt. Messages are written for people: the app shows them as-is.
+--   collection 2,500 / wish list 500 per person (user_limits overrides)
+--   600 albums added per person per hour
+--   50 people per group, 5 new groups per person per day
+--   50 open gift claims per person
+--   text lengths: artist/album 300, label 200, genre 100, names 60
+
+-- Per-person exceptions, set by SQL: insert into user_limits (user_id, max_collection) values ('<id>', 5000);
+create table if not exists public.user_limits (
+  user_id uuid primary key references auth.users on delete cascade,
+  max_collection integer,
+  max_wishlist integer,
+  note text,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_limits enable row level security;  -- no policies: not readable from the app
+
+-- Things that are deleted again (groups) still count towards a daily limit.
+create table if not exists public.rate_events (
+  user_id uuid not null references auth.users on delete cascade,
+  kind text not null,
+  at timestamptz not null default now()
+);
+create index if not exists rate_events_lookup on public.rate_events (user_id, kind, at);
+alter table public.rate_events enable row level security;
+
+create or replace function public.enforce_record_limits() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  lim integer;
+  n integer;
+begin
+  if auth.uid() is null then return new; end if;
+  if tg_op = 'UPDATE' and new.is_wishlist = old.is_wishlist and new.user_id = old.user_id then return new; end if;
+  select case when new.is_wishlist then l.max_wishlist else l.max_collection end into lim
+    from public.user_limits l where l.user_id = new.user_id;
+  lim := coalesce(lim, case when new.is_wishlist then 500 else 2500 end);
+  select count(*) into n from public.records r where r.user_id = new.user_id and r.is_wishlist = new.is_wishlist;
+  if n >= lim then
+    raise exception using errcode = 'P0001', message = case when new.is_wishlist
+      then format('Wish lists can have up to %s albums.', to_char(lim, 'FM9,999,999'))
+      else format('Collections can have up to %s albums.', to_char(lim, 'FM9,999,999')) end;
+  end if;
+  if tg_op = 'INSERT' then
+    select count(*) into n from public.records r where r.user_id = new.user_id and r.created_at > now() - interval '1 hour';
+    if n >= 600 then
+      raise exception using errcode = 'P0001',
+        message = 'You’ve added 600 albums in the last hour, the most allowed. Please try again in a little while.';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists enforce_record_limits on public.records;
+create trigger enforce_record_limits before insert or update of is_wishlist, user_id on public.records
+  for each row execute function public.enforce_record_limits();
+
+create or replace function public.enforce_group_size() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then return new; end if;
+  if (select count(*) from public.group_members m where m.group_id = new.group_id) >= 50 then
+    raise exception using errcode = 'P0001', message = 'Groups can have up to 50 people.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists enforce_group_size on public.group_members;
+create trigger enforce_group_size before insert on public.group_members
+  for each row execute function public.enforce_group_size();
+
+create or replace function public.enforce_group_creation() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then return new; end if;
+  if (select count(*) from public.rate_events e where e.user_id = auth.uid() and e.kind = 'group_create'
+      and e.at > now() - interval '1 day') >= 5 then
+    raise exception using errcode = 'P0001', message = 'You can create up to 5 groups a day. Please try again tomorrow.';
+  end if;
+  insert into public.rate_events (user_id, kind) values (auth.uid(), 'group_create');
+  return new;
+end $$;
+drop trigger if exists enforce_group_creation on public.groups;
+create trigger enforce_group_creation before insert on public.groups
+  for each row execute function public.enforce_group_creation();
+
+create or replace function public.enforce_gift_claims() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then return new; end if;
+  if (select count(*) from public.gift_claims c where c.claimer_id = new.claimer_id) >= 50 then
+    raise exception using errcode = 'P0001', message = 'You can be getting up to 50 gifts at once.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists enforce_gift_claims on public.gift_claims;
+create trigger enforce_gift_claims before insert on public.gift_claims
+  for each row execute function public.enforce_gift_claims();
+
+revoke all on function public.enforce_record_limits(), public.enforce_group_size(),
+  public.enforce_group_creation(), public.enforce_gift_claims() from public, anon, authenticated;
+
+-- Text lengths (the app's boxes have the same maxLength).
+alter table public.records drop constraint if exists records_text_lengths;
+alter table public.records add constraint records_text_lengths check (
+  length(artist) <= 300 and length(album) <= 300 and coalesce(length(label), 0) <= 200 and coalesce(length(genre), 0) <= 100);
+alter table public.user_profiles drop constraint if exists user_profiles_text_lengths;
+alter table public.user_profiles add constraint user_profiles_text_lengths check (
+  coalesce(length(collection_name), 0) <= 60 and coalesce(length(url_slug), 0) <= 60);
+alter table public.groups drop constraint if exists groups_name_length;
+alter table public.groups add constraint groups_name_length check (length(name) <= 60);
+
+-- Uploads: profile photos max 2 MB, images only (album covers already 5 MB + images only).
+update storage.buckets set file_size_limit = 2097152, allowed_mime_types = array['image/jpeg','image/png','image/webp']
+  where id = 'profile-images';
+
+-- ── New sign-up emails to the admin (Dec 2026) ─────────────────────────────
+-- Every new auth user → a row here + edge function notify-signup, which
+-- emails everyone in app_admins through Resend (function secret
+-- RESEND_API_KEY). At most 10 single emails a day; the rest wait here for the
+-- daily pg_cron job signup-digest (16:07 UTC ≈ 8 am Pacific).
+create table if not exists public.signup_notices (
+  user_id uuid primary key references auth.users on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now(),
+  emailed_at timestamptz,
+  how text check (how in ('single', 'digest'))
+);
+alter table public.signup_notices enable row level security;  -- no policies: server only
+
+create or replace function public.notify_new_signup() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- Never let this get in the way of creating the account.
+  begin
+    insert into public.signup_notices (user_id, email, created_at)
+      values (new.id, coalesce(new.email, '(no email)'), coalesce(new.created_at, now()))
+      on conflict (user_id) do nothing;
+    perform net.http_post(
+      url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/notify-signup',
+      headers := jsonb_build_object('Content-Type', 'application/json',
+        'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+      body := jsonb_build_object('user_id', new.id),
+      timeout_milliseconds := 30000);
+  exception when others then
+    raise warning 'notify_new_signup: %', sqlerrm;
+  end;
+  return new;
+end $$;
+revoke all on function public.notify_new_signup() from public, anon, authenticated;
+drop trigger if exists notify_new_signup on auth.users;
+create trigger notify_new_signup after insert on auth.users
+  for each row execute function public.notify_new_signup();
+
+select cron.schedule('signup-digest', '7 16 * * *', $cron$
+  select net.http_post(
+    url := 'https://ppbwntqurqzibrbtmvvb.supabase.co/functions/v1/notify-signup',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cover_sync_secret')),
+    body := '{"digest": true}'::jsonb, timeout_milliseconds := 60000)
+  where exists (select 1 from public.signup_notices where emailed_at is null);
+$cron$);

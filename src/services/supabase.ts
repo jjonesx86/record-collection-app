@@ -1,5 +1,4 @@
 import { createClient, AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { readAsBase64 } from './fileSystem';
 import { prepareCoverPhoto } from './coverPhoto';
 import { Track, VinylRecord } from '../types';
 
@@ -594,15 +593,9 @@ export async function uploadProfileImage(uri: string): Promise<string> {
   const user = await getCurrentUser();
   if (!user) throw new Error('Not authenticated');
 
-  const base64 = await readAsBase64(uri);
-
-  // Decode base64 to ArrayBuffer
-  const binary = atob(base64);
-  const buffer = new ArrayBuffer(binary.length);
-  const view = new Uint8Array(buffer);
-  for (let i = 0; i < binary.length; i++) {
-    view[i] = binary.charCodeAt(i);
-  }
+  // Square, ≤ 512 px JPEG (~50 KB): a phone photo straight from the camera is
+  // several MB, over the profile-images bucket's 2 MB limit.
+  const buffer = await prepareCoverPhoto(uri, 512);
 
   const path = `${user.id}/profile.jpg`;
   const { error } = await db()

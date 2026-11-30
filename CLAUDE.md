@@ -94,6 +94,38 @@ collections of the people in their **group** (family and friends).
 - Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
   in localStorage).
 
+## Limits and sign-up alerts (Dec 2026)
+
+- **Limits** (owner's choice; enforced by database triggers/constraints, so
+  direct API calls can't skip them; signed-in users only — background jobs,
+  the SQL editor and service-role code are exempt). Messages are plain
+  English and the app shows them as-is (`errorMessage`):
+  - collection **2,500**, wish list **500** per person (trigger
+    `enforce_record_limits`, also on moves between them); per-person
+    exceptions in table `user_limits`
+    (`insert into user_limits (user_id, max_collection) values ('<id>', 5000);`)
+  - **600 albums added per hour** per person (same trigger)
+  - **CSV import: 500 new albums per import** (`MAX_IMPORT` in
+    `csvImport.ts`; counts only albums not already there, refused before
+    saving anything; cells cut to the length limits)
+  - **50 people per group** (`enforce_group_size`), **5 new groups per
+    person per day** (`enforce_group_creation`, counted in `rate_events` so
+    deleting doesn't reset it), **50 open gift claims** (`enforce_gift_claims`)
+  - text: artist/album 300, label 200, genre 100, collection name / link /
+    group name 60 (check constraints; the app's boxes have `maxLength`)
+  - photo uploads: profile photos are resized to ≤ 512 px before upload
+    (`prepareCoverPhoto(uri, 512)`); bucket `profile-images` max 2 MB, images
+    only; `album-covers` 5 MB (background jobs store 1000 px covers there).
+- **New sign-up emails**: trigger `notify_new_signup` on `auth.users` →
+  table `signup_notices` + edge function **`notify-signup`** (verify_jwt
+  off, `x-sync-secret`) → Resend API → everyone in `app_admins` (the family
+  login). At most 10 single emails per UTC day; the rest arrive in one daily
+  summary (pg_cron `signup-digest`, 16:07 UTC). Needs function secret
+  **`RESEND_API_KEY`** (a Resend API key with "Sending access" for
+  vinyly.ai, entered by the owner in Supabase → Edge Functions → Secrets).
+  Without it nothing is sent and sign-ups wait for the digest. The trigger
+  never blocks account creation (errors become warnings).
+
 ## Admin tools (Dec 2026)
 
 - **Settings → Admin tools** (`/admin`, shown only to admins) for the site
@@ -177,7 +209,7 @@ guards — pages are pre-rendered without a window.
 - **Expo SDK 54**, React 19, React Native Web, **Expo Router** (file-based routes in `app/`, typed routes on)
 - **Supabase (Pro plan)**: auth, Postgres, storage (`profile-images` and
   `album-covers` buckets), edge functions `cache-cover`,
-  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account`, `sign-up`, `admin` and `apple-music`, and pg_cron jobs
+  `sync-covers`, `enrich-records`, `make-thumbs`, `delete-account`, `sign-up`, `admin`, `apple-music` and `notify-signup`, and pg_cron jobs
   `sync-covers`, `enrich-records` and `make-thumbs` (each checks every minute
   and calls its function only when there's work: `... where exists (...)`
   in the cron command; mirror any change to a function's selection there),

@@ -13,6 +13,9 @@ function col(row: CsvRow, ...names: string[]): string {
 }
 const yes = (v: string) => /^(y|yes|true|1|x|✓)$/i.test(v);
 
+/** Most new albums one import may add (owner's choice, Dec 2026). */
+export const MAX_IMPORT = 500;
+
 export interface ImportPreview {
   records: Omit<VinylRecord, 'id' | 'created_at' | 'updated_at'>[];
   total: number;
@@ -45,12 +48,13 @@ export function parseCsv(csvText: string): ImportPreview {
     const year = parseInt(col(row, 'Year'), 10);
     const cover = col(row, 'Cover URL', 'Album Art URL');
     const discogs = col(row, 'Discogs ID');
+    // Cut to the database's limits, so one odd cell can't fail the import.
     records.push({
-      artist,
-      album,
-      genre: col(row, 'Genre') || undefined,
+      artist: artist.slice(0, 300),
+      album: album.slice(0, 300),
+      genre: col(row, 'Genre').slice(0, 100) || undefined,
       year: year > 1800 && year < 2200 ? year : undefined,
-      label: col(row, 'Label') || undefined,
+      label: col(row, 'Label').slice(0, 200) || undefined,
       is_wishlist: yes(col(row, 'Wish List', 'Wishlist')),
       discogs_id: /^\d+$/.test(discogs) ? discogs : undefined,
       album_art_url: cover.startsWith('https://') ? cover : undefined,
