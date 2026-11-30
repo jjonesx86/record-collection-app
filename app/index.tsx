@@ -5,7 +5,8 @@
  * session exists we show the splash and send them into the app (Collection,
  * or the invite they came from), as this page always did.
  *
- * Layout needs no screen-width checks: rows wrap (flexWrap + flexBasis), so
+ * Covers are built in (scripts/landing/build.py): no database calls for
+ * visitors. Layout needs no screen-width checks: rows wrap (flexWrap + flexBasis), so
  * the pre-rendered HTML is already right on phones and desktops.
  * FAQ answers are in FAQ below and also go into the FAQPage data (JSON-LD),
  * so the visible text and the structured data never disagree.
@@ -15,13 +16,14 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Href, Link } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCollectionStore } from '../src/store/collectionStore';
-import { getCurrentUser, fetchExampleCollection, fetchUserProfile, ExampleAlbum } from '../src/services/supabase';
+import { getCurrentUser, fetchUserProfile } from '../src/services/supabase';
+import { LANDING_ALBUMS } from '../src/components/landing/covers';
 import { colors, radius, type, webHover, MAX_WIDTH_WIDE } from '../src/theme';
 import { afterSignInPath } from '../src/services/invite';
 import { Seo, SITE_URL } from '../src/components/Seo';
 import { CoverWall } from '../src/components/CoverWall';
 import { EXAMPLE_HREF as EXAMPLE } from '../src/components/AuthShell';
-import { ExampleAlbums, GiftMock, GroupMock, ScanMock, ShareMock, ShopMock } from '../src/components/landing/Mocks';
+import { GiftMock, GroupMock, ScanMock, ShareMock, ShopMock } from '../src/components/landing/Mocks';
 
 const TITLE = 'Vinyly — catalog your vinyl records and share them with family & friends';
 const DESCRIPTION =
@@ -195,33 +197,15 @@ function Splash() {
   );
 }
 
-/**
- * Real covers for the pictures: the site owner's public collection, fetched
- * after the page has loaded and the browser is idle (like the cover wall),
- * so they never slow down the first paint. Pre-rendered with swatches.
- */
-function useExampleAlbums(): ExampleAlbum[] {
-  const [albums, setAlbums] = useState<ExampleAlbum[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    const go = () => fetchExampleCollection().then((c) => { if (!cancelled && c) setAlbums(c.albums); }).catch(() => {});
-    const idle = (cb: () => void) =>
-      ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (f: () => void, o?: object) => number }).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
-    if (document.readyState === 'complete') idle(go);
-    else window.addEventListener('load', () => idle(go), { once: true });
-    return () => { cancelled = true; };
-  }, []);
-  return albums;
-}
+/** The hero's drifting wall: the landing page's own covers (built in, no database). */
+const WALL = LANDING_ALBUMS.map((a) => a.sm);
 
 function Landing() {
-  const albums = useExampleAlbums();
   return (
-    <ExampleAlbums.Provider value={albums}>
     <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: 24 }}>
       {/* Hero, over the drifting wall of real covers from shared collections */}
       <View style={styles.hero}>
-        <CoverWall />
+        <CoverWall staticCovers={WALL} />
         <div aria-hidden style={{ position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(26,26,46,0.72) 0%, rgba(26,26,46,0.86) 60%, ${colors.bg} 100%)` }} />
         <View style={styles.inner}>
           <Nav />
@@ -363,7 +347,6 @@ function Landing() {
         <Text style={styles.fine}>Album data from Discogs and MusicBrainz.</Text>
       </View>
     </ScrollView>
-    </ExampleAlbums.Provider>
   );
 }
 

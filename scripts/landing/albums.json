@@ -1,0 +1,285 @@
+{
+ "_note": "Albums shown on the landing page (from the owner's collection, chosen Nov 30 2026). Edit, then run: python3 scripts/landing/build.py",
+ "albums": [
+  {
+   "artist": "Chappell Roan",
+   "album": "The Rise and Fall of a Midwest Princess",
+   "year": 2024,
+   "label": "Island Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/89a8a3eb-5291-456f-9703-65676fa33b03.jpg?v=1795880906681"
+  },
+  {
+   "artist": "Beyoncé",
+   "album": "Cowboy Carter",
+   "year": 2024,
+   "label": "Parkwood Entertainment",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/c0520ef2-00f9-4b3e-8656-17ee99e88f63.jpg?v=1795884900944"
+  },
+  {
+   "artist": "boygenius",
+   "album": "The Record",
+   "year": 2023,
+   "label": "Interscope Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/1450880a-5bfd-4dbc-b558-215d003ae675.jpg?v=1795886358427"
+  },
+  {
+   "artist": "Laufey",
+   "album": "A Matter Of Time",
+   "year": 2025,
+   "label": "Vingolf Recordings",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/a63d5674-b15a-44dd-9b19-58215d6598e3.jpg?v=1795880949514"
+  },
+  {
+   "artist": "SZA",
+   "album": "SOS",
+   "year": 2022,
+   "label": "Top Dawg Entertainment",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/8fb1dccd-cefb-4a78-b92c-9a304eae0329.jpg?v=1795880976110"
+  },
+  {
+   "artist": "Taylor Swift",
+   "album": "Folklore",
+   "year": 2020,
+   "label": "Republic Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/651c1230-f27f-46f3-89f6-c3d342b0eec0.jpg?v=1795880977560"
+  },
+  {
+   "artist": "Frank Ocean",
+   "album": "Blond",
+   "year": 2016,
+   "label": "Self-released",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/4b7c22d1-6ba0-4114-8849-0afdef2fe391.jpg?v=1795880926929"
+  },
+  {
+   "artist": "Amy Winehouse",
+   "album": "Back to Black",
+   "year": 2006,
+   "label": "Universal Republic Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/c1d716a4-98b8-488d-8632-dc421e1119b4.jpg?v=1795880886008"
+  },
+  {
+   "artist": "Kendrick Lamar",
+   "album": "GNX",
+   "year": 2024,
+   "label": "pgLang",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/ffddf072-59fb-4d71-9b1d-d372974bb92f.jpg?v=1795880946657"
+  },
+  {
+   "artist": "Beyoncé",
+   "album": "Lemonade",
+   "year": 2016,
+   "label": "Parkwood Entertainment",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/a037e0ee-31db-4ff7-bdf8-6205007ff2ed.jpg?v=1795880892115"
+  },
+  {
+   "artist": "The Beatles",
+   "album": "Abbey Road",
+   "year": 1969,
+   "label": "Apple Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/a08f95fb-426a-466c-94c9-73d6e0eb529f.jpg?v=1795880979742"
+  },
+  {
+   "artist": "Pink Floyd",
+   "album": "Dark Side Of The Moon",
+   "year": 1973,
+   "label": "Harvest",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/227cd07b-27dc-41cf-aa24-ded4f2279893.jpg?v=1795880964683"
+  },
+  {
+   "artist": "Stevie Wonder",
+   "album": "Songs In The Key Of Life",
+   "year": 1976,
+   "label": "Motown",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/cb27d3de-7e49-4694-bc41-2f7b1d35c88d.jpg?v=1795880972976"
+  },
+  {
+   "artist": "Prince",
+   "album": "Purple Rain",
+   "year": 1984,
+   "label": "Warner Bros. Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/d51522ed-a40e-4268-ad74-92b6bf78347a.jpg?v=1795880965245"
+  },
+  {
+   "artist": "Bad Bunny",
+   "album": "Debí Tirar Más Fotos",
+   "year": 2025,
+   "label": "Rimas Entertainment",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/fb54f061-066d-41cc-af43-dc44f5287404.jpg?v=1795880888389"
+  },
+  {
+   "artist": "Doja Cat",
+   "album": "Planet Her",
+   "year": 2021,
+   "label": "Kemosabe Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/d5553a75-ace1-41a4-9321-1cfaef76b353.jpg?v=1795880917549"
+  },
+  {
+   "artist": "Lauryn Hill",
+   "album": "The Miseducation of Lauryn Hill",
+   "year": 1998,
+   "label": "Ruffhouse Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/baabf14e-2eb4-4e3c-b5e4-fc8a72eae5a1.jpg?v=1795880949886"
+  },
+  {
+   "artist": "Frank Ocean",
+   "album": "Channel Orange",
+   "year": 2012,
+   "label": "Def Jam",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/3aac7a5b-4d40-43b6-985e-27d0f4a42b59.jpg?v=1795880927340"
+  },
+  {
+   "artist": "Michael Jackson",
+   "album": "Thriller",
+   "year": 1982,
+   "label": "Epic",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/346d89c4-e7f9-47dc-bc12-3fcd8fd808d7.jpg?v=1795880958865"
+  },
+  {
+   "artist": "Solange",
+   "album": "A Seat At The Table",
+   "year": 2016,
+   "label": "Saint Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/5b529621-496f-4ba0-9e05-4c78d9e3133e.jpg?v=1795880969786"
+  },
+  {
+   "artist": "The Clash",
+   "album": "London Calling",
+   "year": 1979,
+   "label": "Epic",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/f0a8a21f-01ec-49f7-9230-ce1a2f841320.jpg?v=1795880982504"
+  },
+  {
+   "artist": "Childish Gambino",
+   "album": "Awaken, My Love!",
+   "year": 2016,
+   "label": "Glassnote",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/467fbfc5-19cd-4e77-9008-8876db0c8680.jpg?v=1795880908288"
+  },
+  {
+   "artist": "Bruce Springsteen",
+   "album": "Born To Run",
+   "year": 1975,
+   "label": "Columbia",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/5b46d241-5927-4e2f-9231-168142a1ae07.jpg?v=1795880904741"
+  },
+  {
+   "artist": "Adele",
+   "album": "21",
+   "year": 2011,
+   "label": "XL Recordings",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/8a9cced8-6f31-41aa-8b24-36c83929cc93.jpg?v=1795880884557"
+  },
+  {
+   "artist": "Vampire Weekend",
+   "album": "Modern Vampires Of The City",
+   "year": 2013,
+   "label": "XL Recordings",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/ffd2339a-dc9a-4de0-b4c9-3d0f3e396de3.jpg?v=1795880991573"
+  },
+  {
+   "artist": "Jazmine Sullivan",
+   "album": "Heaux Tales",
+   "year": 2021,
+   "label": "RCA",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/a0198eba-eb54-4f77-a5ae-cfc9a4a7e3c1.jpg?v=1795880937097"
+  },
+  {
+   "artist": "Bob Marley & The Wailers",
+   "album": "Catch A Fire",
+   "year": 1973,
+   "label": "Island Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/06821b0d-30f2-48ae-8df1-5d400faea565.jpg?v=1795880900904"
+  },
+  {
+   "artist": "Fugees",
+   "album": "The Score",
+   "year": 1996,
+   "label": "Columbia",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/cfe31cea-e271-4127-92c0-36f9b2888984.jpg?v=1795880927943"
+  },
+  {
+   "artist": "U2",
+   "album": "The Joshua Tree",
+   "year": 1987,
+   "label": "Island Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/032fb5dc-32da-4341-ae74-5a57926a5947.jpg?v=1795880988538"
+  },
+  {
+   "artist": "Chris Stapleton",
+   "album": "Starting Over",
+   "year": 2020,
+   "label": "Mercury Nashville",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/ce7e2c54-817b-40f1-97c5-1d3df28738ed.jpg?v=1795880911582"
+  },
+  {
+   "artist": "Brandi Carlile",
+   "album": "By The Way I Forgive You",
+   "year": 2018,
+   "label": "Elektra",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/fe84ae6e-fd21-4ce5-96b5-f56ce98eb1d6.jpg?v=1795880903532"
+  },
+  {
+   "artist": "RAYE",
+   "album": "This Music May Contain Hope.",
+   "year": 2026,
+   "label": "Human Re Sources",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/f18a8cf3-3c9b-42fc-ac14-976dcc96a2ce.jpg?v=1795880967029"
+  },
+  {
+   "artist": "Orville Peck",
+   "album": "Stampede",
+   "year": 2024,
+   "label": "Warner Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/8f1f34f8-33bd-4ffb-8bb7-af825e8ed5bd.jpg?v=1795880962597"
+  },
+  {
+   "artist": "D'Angelo",
+   "album": "Voodoo",
+   "year": 2000,
+   "label": "Virgin",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/c332226a-7a6c-41b9-a636-8c4916d839b3.jpg?v=1795880914010"
+  },
+  {
+   "artist": "Led Zeppelin",
+   "album": "II",
+   "year": 1969,
+   "label": "Atlantic",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/c1430348-873f-4f52-bf1d-83947c026952.jpg?v=1795880951118"
+  },
+  {
+   "artist": "David Bowie",
+   "album": "Diamond Dogs",
+   "year": 1974,
+   "label": "RCA Victor",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/5a04ce3b-d209-4cb5-b0fa-957962412558.jpg?v=1795880915201"
+  },
+  {
+   "artist": "Mumford & Sons",
+   "album": "Sigh No More",
+   "year": 2009,
+   "label": "Gentlemen Of The Road",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/e34d6ff1-2c3c-47de-b648-c17bdcce9278.jpg?v=1795880959242"
+  },
+  {
+   "artist": "Taylor Swift",
+   "album": "Midnights",
+   "year": 2022,
+   "label": "Republic Records",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/605bcd1b-72d3-4fd7-bc28-acf80592fd17.jpg?v=1795880976444"
+  },
+  {
+   "artist": "Lou Reed",
+   "album": "Transformer",
+   "year": 1972,
+   "label": "RCA Victor",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/d6018f29-8e67-43c9-a257-c675a52dd5c7.jpg?v=1795880953789"
+  },
+  {
+   "artist": "Chance the Rapper",
+   "album": "Coloring Book",
+   "year": 2016,
+   "label": "Self-released",
+   "source": "https://ppbwntqurqzibrbtmvvb.supabase.co/storage/v1/object/public/album-covers/afa1aa18-7fd7-4b09-b6f1-dc61b5b33b74/af649987-0cda-4dbd-b079-f318aefa507b.jpg?v=1795880906196"
+  }
+ ]
+}
