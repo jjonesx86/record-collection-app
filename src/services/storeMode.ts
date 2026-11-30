@@ -42,13 +42,8 @@ export function matchOwn(records: VinylRecord[], result: Pick<DiscogsResult, 'ar
   };
 }
 
-/**
- * Spotify search for the album. Opens the Spotify app on phones that have it,
- * the web player otherwise. No API or keys needed.
- */
-export function spotifyUrl(artist: string, album: string): string {
-  return `https://open.spotify.com/search/${encodeURIComponent(`${artist} ${album}`.replace(/\s+/g, ' ').trim())}`;
-}
+// Moved to listenLinks.ts (Spotify + Apple Music on every album page).
+export { spotifyUrl } from './listenLinks';
 
 // ── Shopping list ───────────────────────────────────────────────────────────
 

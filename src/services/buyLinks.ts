@@ -1,5 +1,5 @@
 /**
- * "Where to buy" links for wish-list albums, in this order: Easy Street,
+ * "Where to buy" links for every album (wish list or not, since Nov 2026), in this order: Easy Street,
  * Amazon, Discogs (Walmart was removed at the owner's request). Plain links,
  * no APIs, no affiliate tags (owner's choice, Nov 2026).
  *

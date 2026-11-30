@@ -430,11 +430,17 @@ supabase/
   re-importing a backup only adds what's missing. Tracklists aren't exported;
   the background job refills them.
 
-## Where to buy (wish lists)
+## Listen + where to buy (every album)
 
-- Wish-list albums show a compact "Buy:" row (`src/components/BuyLinks.tsx`,
-  links built in `src/services/buyLinks.ts`) in the public page's album
-  sheet and on the album page, in this order: **Easy Street** (Easy Street
+- **Every album** (wish list or not, since Nov 30, 2026 — the owner wanted
+  public-page visitors to be able to buy) shows a **"Listen:"** row (Spotify,
+  Apple Music: search links from `src/services/listenLinks.ts` —
+  `open.spotify.com/search/…` and `music.apple.com/us/search?term=…`, which
+  open the apps on phones; no API keys, so they land on search results, not
+  the exact album) and a compact **"Buy:"** row (`src/components/BuyLinks.tsx`
+  exports `BuyLinks` and `ListenLinks`; buy links built in
+  `src/services/buyLinks.ts`) on the album page, the collection page's album
+  view and (Listen only) the scan card, in this order: **Easy Street** (Easy Street
   Records, the family's favourite store, first by the owner's choice: its
   vinyl search `easystreetonline.com/Search?terms=<artist album>&availability=purchase&condition=any&formats=Vinyl`; the cloud
   environment can't reach that host, so it's untested from here), **Amazon**
@@ -447,9 +453,8 @@ supabase/
 
 - **Every barcode scan shows an answer card first** (`ScanResultCard`), not
   the add form: cover (flips to the tracklist, looked up in the background),
-  title, year · label, **Listen on Spotify** (`spotifyUrl`: an
-  `open.spotify.com/search/<artist album>` link — opens the app on phones; the
-  owner chose Spotify), then in order: gold **"On your wish list!"** with
+  title, year · label, a **Listen:** row (Spotify + Apple Music search
+  links, `ListenLinks`), then in order: gold **"On your wish list!"** with
   **I bought it!** (moves it to the collection → counts as a wish-list win),
   **"In your collection"** (this exact pressing = same `discogs_id`, else
   "a different pressing (yours: year · label)"), and the family's "Also in /
@@ -712,3 +717,6 @@ supabase/
 The owner isn't a full-time developer and may come back after long gaps.
 Explain dashboard steps (Supabase, Expo) click by click, give SQL ready to
 paste, and keep this file up to date when decisions or setup change.
+After opening a PR, ask "Merge PR #N?" with the question tool (options
+"Merge it" / "Not yet") so the owner can tap instead of typing "merge it";
+merge only on their answer.

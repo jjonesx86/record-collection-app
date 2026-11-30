@@ -18,7 +18,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { deleteRecord, fetchSavedTracklist, moveToCollection, updateRecord, saveCover, uploadAlbumCoverPhoto } from '../../src/services/supabase';
 import { findAlbumArt, findTracklist } from '../../src/services/albumLookup';
 import { AlbumArtImage } from '../../src/components/AlbumArtImage';
-import { BuyLinks } from '../../src/components/BuyLinks';
+import { BuyLinks, ListenLinks } from '../../src/components/BuyLinks';
 import { HeroGlow } from '../../src/components/HeroGlow';
 import { FlipCover } from '../../src/components/FlipCover';
 import { WhoHasIt } from '../../src/components/WhoHasIt';
@@ -374,9 +374,10 @@ export default function RecordDetailScreen() {
                   {movingToCollection ? 'Moving…' : 'I bought this!'}
                 </Text>
               </TouchableOpacity>
-              <BuyLinks record={record} theme="dark" />
             </>
           ) : null}
+          <ListenLinks artist={record.artist} album={record.album} />
+          <BuyLinks record={record} theme="dark" />
 
           {/* The tracklist lives on the back of the cover (tap to flip). This line
               reports a Find/Refresh started from the ⋯ menu while the cover is up. */}
