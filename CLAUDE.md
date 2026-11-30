@@ -237,8 +237,12 @@ app/
   (tabs)/home.tsx       the user's collection
   (tabs)/explore.tsx    Explore: your group's collections; a card opens /c?id=<user id>
   (tabs)/add/           index, manual, scan (store mode: scan → ScanResultCard)
-  (tabs)/account.tsx    Settings (/account): profile, group, public link, CSV export + import,
-                        album details, account, Danger Zone
+  (tabs)/account.tsx    Settings (/account), top to bottom (clean-up Nov 30 2026): profile card
+                        (photo, name edited in place, email), Group, Sharing (public link),
+                        Your collection (Review N suggestions — only when there are any —,
+                        CSV export + import), Account (Email & password ›, Sign out),
+                        Admin (admins only), About, Danger Zone LAST
+  account-security.tsx  Settings → Account → Email & password
   collection/[id].tsx   record detail / edit / delete / move wishlist→collection
   group.tsx             Settings → Group: members, invite link/QR, owner tools, leave
   join.tsx              invite link /join?code= (works signed out)
@@ -255,7 +259,7 @@ app/
                         gift claiming ("I'm getting this")
   stats.tsx             collection stats, linked from the Collection header
   admin.tsx, admin/     admin tools (/admin; admin/user, admin/group): site owner only, 2FA code
-  review.tsx            review suggested album details (Settings → Album Details)
+  review.tsx            review suggested album details (Settings → Your collection → Review…)
   privacy.tsx, terms.tsx
 src/
   services/supabase.ts  ALL database/auth/storage calls go through here
@@ -420,7 +424,7 @@ supabase/
 
 ## CSV export / import (backups)
 
-- Settings → Collection Data → **Export to CSV (backup)** downloads
+- Settings → Your collection → **Export to CSV (backup)** downloads
   `vinyly-<collection>-<date>.csv` with columns Artist, Album, Genre, Year,
   Label, Wish List (Yes/blank), Discogs ID, Cover URL, Added, fetched fresh
   from the database (`src/services/csvExport.ts`, browser download in
@@ -587,7 +591,13 @@ supabase/
 - **`Alert.alert` does nothing on web.** Use `notify()` / `confirmThen()` from
   `src/services/notify.ts`, or an in-page dialog. (It had silently broken
   "I bought this!", duplicate confirmations and many Settings messages.)
-- Settings keeps "Delete Entire Catalog" alone in a red Danger Zone.
+- Settings keeps "Delete Entire Catalog" and "Delete My Account" in a red
+  Danger Zone, always the LAST section (Sign out lives under Account). The
+  old "Fetch Missing Art" / "Refresh All Art" buttons and the "Album details"
+  status section were removed (owner, Nov 30 2026): the background jobs fill
+  covers and details, each album's ⋯ menu can refresh its own art, and the
+  job numbers are in the admin Jobs tab. An admin "re-fetch every cover for
+  a collection" would need a replace mode in the job; build only if needed.
 
 ## Sign-in pages (Nov 2026)
 

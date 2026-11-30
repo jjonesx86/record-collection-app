@@ -75,13 +75,13 @@ const text = async p => (await p.innerText('body')).replace(/\s+/g, ' ');
 
   // 4. Public link on the test account, against the real unique index
   await p.goto(BASE + '/account'); await p.waitForTimeout(4000);
-  check('public link starts off', (await text(p)).includes('Off: only your group sees your collection'));
+  check('public link starts off', (await text(p)).includes('Turn on for a link you can send to people without an account'));
   await p.getByRole('switch').click(); await p.waitForTimeout(2500);
   t = await text(p);
-  check('turn on → slug vinylytestcollection', (await p.getByPlaceholder('jonesfamily').inputValue()) === 'vinylytestcollection' && t.includes('Public link is on'), t.slice(0, 200));
-  await p.getByPlaceholder('jonesfamily').fill(REAL_SLUG); await p.getByText('Save Link Name').click(); await p.waitForTimeout(2500);
+  check('turn on → slug vinylytestcollection', (await p.getByLabel('Link name').inputValue()) === 'vinylytestcollection' && t.includes('Public link is on'), t.slice(0, 200));
+  await p.getByLabel('Link name').fill(REAL_SLUG); await p.getByText('Save', { exact: true }).click(); await p.waitForTimeout(2500);
   check('real unique index rejects the family link name', (await text(p)).includes('already taken'));
-  await p.getByPlaceholder('jonesfamily').fill('vinyly-test'); await p.getByText('Save Link Name').click(); await p.waitForTimeout(2500);
+  await p.getByLabel('Link name').fill('vinyly-test'); await p.getByText('Save', { exact: true }).click(); await p.waitForTimeout(2500);
   check('rename to vinyly-test saved', (await text(p)).includes('Link name saved'));
   const anon = await newPage();
   await anon.goto(BASE + '/c?u=vinyly-test'); await anon.waitForTimeout(4000);
