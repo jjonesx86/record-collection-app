@@ -123,7 +123,8 @@ collections of the people in their **group** (family and friends).
   summary (pg_cron `signup-digest`, 16:07 UTC). Needs function secret
   **`RESEND_API_KEY`** (a Resend API key with "Sending access" for
   vinyly.ai, entered by the owner in Supabase → Edge Functions → Secrets).
-  Without it nothing is sent and sign-ups wait for the digest. The trigger
+  Without it nothing is sent and sign-ups wait for the digest. Key set by the owner
+  and a test email confirmed arriving on Nov 30, 2026. The trigger
   never blocks account creation (errors become warnings).
 
 ## Admin tools (Dec 2026)
