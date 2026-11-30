@@ -21,6 +21,7 @@ import { LANDING_ALBUMS } from '../src/components/landing/covers';
 import { colors, radius, type, webHover, MAX_WIDTH_WIDE } from '../src/theme';
 import { afterSignInPath } from '../src/services/invite';
 import { Seo, SITE_URL } from '../src/components/Seo';
+import { DataCredits } from '../src/components/DataCredits';
 import { CoverWall } from '../src/components/CoverWall';
 import { EXAMPLE_HREF as EXAMPLE } from '../src/components/AuthShell';
 import { GiftMock, GroupMock, ScanMock, ShareMock, ShopMock } from '../src/components/landing/Mocks';
@@ -344,7 +345,7 @@ function Landing() {
           <Link href="/privacy" style={styles.footerLink}>Privacy</Link>
           <Link href="/terms" style={styles.footerLink}>Terms</Link>
         </View>
-        <Text style={styles.fine}>Album data from Discogs and MusicBrainz.</Text>
+        <DataCredits center />
       </View>
     </ScrollView>
   );

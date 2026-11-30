@@ -1,9 +1,10 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../src/theme';
+import { DISCOGS_NOTICE } from '../src/components/DataCredits';
 import { Seo } from '../src/components/Seo';
 
-const LAST_UPDATED = 'November 29, 2026';
+const LAST_UPDATED = 'November 30, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -78,6 +79,13 @@ export default function TermsOfService() {
         <Body>
           Vinyly relies on Supabase, Discogs, MusicBrainz, Cover Art Archive and Cloudflare, and their terms apply to those services. Links to Spotify and to stores (such as Easy Street Records, Amazon and Discogs) are for convenience only. We're not affiliated with them, don't earn anything from them, and aren't responsible for their content or purchases you make there. Album data from third parties may be incomplete or wrong.
         </Body>
+      </Section>
+
+      <Section title="Album Information and Cover Art">
+        <Body>
+          Album details (artists, titles, years, labels, genres and tracklists) come from Discogs and MusicBrainz, and cover images from Discogs and the Cover Art Archive, unless you add your own. Cover art belongs to the record labels, artists and photographers who own it; Vinyly shows it only to identify albums, and will remove an image at its rights holder’s request.
+        </Body>
+        <Body>{DISCOGS_NOTICE}</Body>
       </Section>
 
       <Section title="Disclaimer of Warranties">

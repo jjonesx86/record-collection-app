@@ -638,6 +638,11 @@ supabase/
   with high priority. The only network calls on `/` are the saved-session
   check (signed-in visitors) — none for visitors. The sign-in pages' cover
   wall is still live (`cover_wall`).
+- **Data credits** (`src/components/DataCredits.tsx`): linked Discogs /
+  MusicBrainz / Cover Art Archive credit + Discogs' not-affiliated notice
+  (from memory of their API terms; not yet checked against the live terms —
+  discogs.com isn't reachable from the cloud environment) in the landing
+  footer and Settings → About; Terms has "Album Information and Cover Art".
 - Claims to keep true: "free" (the owner removed "no ads" to keep ads
   possible; don't promise no ads or no affiliate links). The FAQ
   text is also the FAQPage JSON-LD (one array), so edit it in one place.
