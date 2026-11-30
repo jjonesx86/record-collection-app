@@ -30,7 +30,7 @@ import {
 import { Stack, router, useLocalSearchParams, Href } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { cachedMemberCollection, cachedPublicCollection, fetchGiftClaims, fetchMemberCollection, fetchPublicCollection, fetchTracklist, getCurrentUser, GiftClaim, PublicCollection } from '../src/services/supabase';
+import { cachedMemberCollection, cachedPublicCollection, fetchExampleCollection, fetchGiftClaims, fetchMemberCollection, fetchPublicCollection, fetchTracklist, getCurrentUser, GiftClaim, PublicCollection } from '../src/services/supabase';
 import { GiftClaimBox } from '../src/components/GiftClaim';
 import type { Track } from '../src/types';
 import { useSearch } from '../src/hooks/useSearch';
@@ -116,6 +116,17 @@ function PublicCollectionScreen() {
       return;
     }
     let cancelled = false;
+    // /c?u=example = the site owner's collection under whatever its link is called now.
+    if (slug === 'example') {
+      fetchExampleCollection()
+        .then((ex) => {
+          if (cancelled) return;
+          if (ex?.slug) router.replace(`/c?u=${encodeURIComponent(ex.slug)}` as Href);
+          else setStatus('not-found');
+        })
+        .catch(() => { if (!cancelled) setStatus('error'); });
+      return () => { cancelled = true; };
+    }
     // ?a=<album id> (from Explore's Recent Activity) opens that album's sheet.
     let albumId = typeof params.a === 'string' ? params.a : '';
     if (!albumId && typeof window !== 'undefined') {

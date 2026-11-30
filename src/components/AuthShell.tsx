@@ -9,10 +9,12 @@ import { Href, router } from 'expo-router';
 import { CoverWall } from './CoverWall';
 import { colors, radius } from '../theme';
 
-/** The public collection shown by "See an example collection" (owner's choice). */
-// The owner's own public link (renamed from jonesfamilycollection on Nov 29,
-// 2026). If they rename it again, update this too.
-export const EXAMPLE_SLUG = 'megjeffcollection';
+/**
+ * "See an example collection": the site owner's own collection (owner's
+ * choice). `/c?u=example` looks up their current public link name (RPC
+ * example_collection), so renaming the link never breaks it.
+ */
+export const EXAMPLE_HREF = '/c?u=example';
 
 /**
  * Layout shared by sign-in, create account, forgot and reset password:
@@ -65,7 +67,7 @@ function Pitch({ compact }: { compact?: boolean }) {
         ))}
       </View>
       <TouchableOpacity
-        onPress={() => router.push(`/c?u=${EXAMPLE_SLUG}` as Href)}
+        onPress={() => router.push(EXAMPLE_HREF as Href)}
         accessibilityRole="link"
         style={[styles.example, compact && { alignSelf: 'center' }]}
       >

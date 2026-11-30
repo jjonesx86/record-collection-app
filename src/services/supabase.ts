@@ -477,6 +477,26 @@ export async function fetchCoverWall(max = 36): Promise<string[]> {
   return ((data ?? []) as { album_art_url: string }[]).map((r) => r.album_art_url);
 }
 
+export interface ExampleAlbum { artist: string; album: string; year: number | null; label: string | null; art: string; wish: boolean }
+export interface ExampleCollection { slug: string; name: string; albums: ExampleAlbum[] }
+let examplePromise: Promise<ExampleCollection | null> | null = null;
+/**
+ * The site owner's collection, used as "the example collection" (landing
+ * page pictures, "See an example collection"): RPC example_collection, null
+ * while their public link is off. One request per page load.
+ */
+export function fetchExampleCollection(): Promise<ExampleCollection | null> {
+  if (!examplePromise) {
+    examplePromise = (async () => {
+      const { data, error } = await db().rpc('example_collection', { max_albums: 40 });
+      if (error) throw error;
+      return (data as ExampleCollection | null) ?? null;
+    })();
+    examplePromise.catch(() => { examplePromise = null; });
+  }
+  return examplePromise;
+}
+
 export interface WhoHas {
   user_id: string;
   collection_name: string;
