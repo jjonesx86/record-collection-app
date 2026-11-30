@@ -17,7 +17,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8099';
 const SHOTS = process.env.SHOTS || '/tmp';
 // The owner's public link and collection name (they change: check
 // user_profiles if the first check fails).
-const REAL_SLUG = process.env.REAL_SLUG || 'megjeffcollection';
+const REAL_SLUG = process.env.REAL_SLUG || 'megandjeffscollection';
 const REAL_NAME = process.env.REAL_NAME || "Meg and Jeff's Collection";
 const env = {
   TEST_EMAIL: process.env.TEST_EMAIL, TEST_PASSWORD: process.env.TEST_PASSWORD,

@@ -11,8 +11,8 @@ collections of the people in their **group** (family and friends).
   now (constraint `one_group_per_person` on `group_members`; drop it and add
   group labels to Explore to allow several). The owner's own group is
   **"Jones Family & Friends"** (everyone who had an account on Nov 29; owner =
-  the owner's account, renamed "Meg and Jeff's Collection" on Nov 29 with public
-  link `megjeffcollection`). The test accounts are in "Vinyly Test
+  the owner's account, "Meg and Jeff's Collection", public link
+  `megandjeffscollection` since Nov 30 — links use `/c?u=example`). The test accounts are in "Vinyly Test
   Group".
 - Owner's decisions: everything is shared within a group (keep it simple);
   **anyone in a group can invite**; open sign-up, but you can't browse or
@@ -609,10 +609,11 @@ supabase/
   the card. Covers come from RPC `cover_wall` (anon allowed, security
   definer → only collections with a public link, i.e. opted in; round-robin
   across collections so the big one doesn't fill the wall; thumbnails only).
-- "See an example collection →" opens `/c?u=megjeffcollection` (was
-  jonesfamilycollection until the owner renamed it on Nov 29, 2026; if they
-  rename their public link again, update `EXAMPLE_SLUG` and the e2e defaults)
-  (`EXAMPLE_SLUG`; the owner chose their own collection as the showcase).
+- "See an example collection →" opens `/c?u=example` (`EXAMPLE_HREF` in
+  `AuthShell.tsx`): `c.tsx` asks RPC `example_collection()` for the site
+  owner's (app_admins) current public link name and replaces the URL, so
+  renaming or re-toggling the link never breaks it (it broke twice by hand-
+  kept slugs). With the owner's public link off it shows "not found".
 - `PasswordField` = password box with a show/hide eye.
 
 ## Landing page + SEO (Nov 30, 2026)
@@ -625,7 +626,13 @@ supabase/
   with a saved Supabase session gets the splash and goes into the app
   (`afterSignInPath()`); the recovery-hash hand-off to /auth/reset stays.
   `/` is in `PUBLIC_PAGES`. The manifest's `start_url` is `/home`.
-- Claims to keep true: "free", "no ads", "no affiliate links". The FAQ
+- Real covers: the mock pictures pre-render with colour swatches, then
+  (after load + idle) `example_collection(40)` fills them with random
+  covers and titles from the owner's public collection (thumbnails). The
+  owner asked for real art (Nov 30): album art in a catalog is normal; the
+  risk is only a takedown request, answered by removing that record.
+- Claims to keep true: "free" (the owner removed "no ads" to keep ads
+  possible; don't promise no ads or no affiliate links). The FAQ
   text is also the FAQPage JSON-LD (one array), so edit it in one place.
 - `src/components/Seo.tsx` (`expo-router/head`): title, description,
   canonical, Open Graph/Twitter tags, optional JSON-LD and noindex, written

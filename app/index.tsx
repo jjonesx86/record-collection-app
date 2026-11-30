@@ -15,19 +15,19 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Href, Link } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCollectionStore } from '../src/store/collectionStore';
-import { getCurrentUser, fetchUserProfile } from '../src/services/supabase';
+import { getCurrentUser, fetchExampleCollection, fetchUserProfile, ExampleAlbum } from '../src/services/supabase';
 import { colors, radius, type, webHover, MAX_WIDTH_WIDE } from '../src/theme';
 import { afterSignInPath } from '../src/services/invite';
 import { Seo, SITE_URL } from '../src/components/Seo';
 import { CoverWall } from '../src/components/CoverWall';
-import { EXAMPLE_SLUG } from '../src/components/AuthShell';
-import { GiftMock, GroupMock, ScanMock, ShareMock, ShopMock } from '../src/components/landing/Mocks';
+import { EXAMPLE_HREF as EXAMPLE } from '../src/components/AuthShell';
+import { ExampleAlbums, GiftMock, GroupMock, ScanMock, ShareMock, ShopMock } from '../src/components/landing/Mocks';
 
 const TITLE = 'Vinyly — catalog your vinyl records and share them with family & friends';
 const DESCRIPTION =
   'Vinyly is a free web app for vinyl record collectors. Scan a barcode to add an album, keep a wish list, ' +
   'see what your family and friends own, and claim gifts so nobody buys the same record twice.';
-const EXAMPLE_HREF = `/c?u=${EXAMPLE_SLUG}` as Href;
+const EXAMPLE_HREF = EXAMPLE as Href;
 
 function webRedirect(path: string) {
   if (typeof window !== 'undefined') window.location.href = path;
@@ -115,7 +115,7 @@ const FEATURES: { icon: Icon; title: string; text: string; gold?: boolean }[] = 
 
 const FAQ: { q: string; a: string }[] = [
   { q: 'What is Vinyly?', a: 'Vinyly is a web app for cataloging a vinyl record collection and sharing it with family and friends. You add records by scanning their barcodes, searching by artist and title, typing them in or importing a spreadsheet, keep a wish list, and see the collections and wish lists of the people in your group.' },
-  { q: 'Is Vinyly free?', a: 'Yes. Creating an account and using every feature is free, with no ads.' },
+  { q: 'Is Vinyly free?', a: 'Yes. Creating an account and using every feature is free.' },
   { q: 'Do I need to download an app?', a: 'No. Vinyly runs in the web browser on your phone, tablet or computer, including the barcode scanner, which uses your phone’s camera. On a phone you can add it to your home screen so it opens like an app.' },
   { q: 'Who can see my record collection?', a: 'Only the people in your group: family and friends you invite. Collections are private otherwise, and nobody can browse or search for groups. If you want to, you can turn on a public link that lets anyone with the link view your collection, and switch it off again at any time.' },
   { q: 'How do groups work?', a: 'Create a group, then share its invite link or QR code. Everyone in the group sees each other’s collections and wish lists, and anyone in the group can invite more people. You can be in one group at a time, and leaving a group never deletes your records.' },
@@ -195,8 +195,29 @@ function Splash() {
   );
 }
 
+/**
+ * Real covers for the pictures: the site owner's public collection, fetched
+ * after the page has loaded and the browser is idle (like the cover wall),
+ * so they never slow down the first paint. Pre-rendered with swatches.
+ */
+function useExampleAlbums(): ExampleAlbum[] {
+  const [albums, setAlbums] = useState<ExampleAlbum[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    const go = () => fetchExampleCollection().then((c) => { if (!cancelled && c) setAlbums(c.albums); }).catch(() => {});
+    const idle = (cb: () => void) =>
+      ('requestIdleCallback' in window ? (window as unknown as { requestIdleCallback: (f: () => void, o?: object) => number }).requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
+    if (document.readyState === 'complete') idle(go);
+    else window.addEventListener('load', () => idle(go), { once: true });
+    return () => { cancelled = true; };
+  }, []);
+  return albums;
+}
+
 function Landing() {
+  const albums = useExampleAlbums();
   return (
+    <ExampleAlbums.Provider value={albums}>
     <ScrollView style={styles.page} contentContainerStyle={{ paddingBottom: 24 }}>
       {/* Hero, over the drifting wall of real covers from shared collections */}
       <View style={styles.hero}>
@@ -342,6 +363,7 @@ function Landing() {
         <Text style={styles.fine}>Album data from Discogs and MusicBrainz.</Text>
       </View>
     </ScrollView>
+    </ExampleAlbums.Provider>
   );
 }
 
