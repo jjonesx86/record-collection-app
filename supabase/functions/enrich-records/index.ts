@@ -20,6 +20,8 @@
 //
 // Auth: header x-sync-secret (same Vault secret as sync-covers).
 // Optional body { "user_id": "<uuid>" } limits a run to one user (testing).
+// Work order: each person's oldest first, taking turns across people (RPCs
+// enrich_todo / tracklist_todo), so one big import doesn't hold up others.
 import { adminClient } from '../_shared/covers.ts';
 import { findAppleAlbum } from '../_shared/apple.ts';
 
@@ -413,13 +415,8 @@ async function fillTracklist(rec: TrackRec): Promise<{ tracklist: Track[]; music
 }
 
 async function tracklistPass(onlyUser?: string): Promise<Record<string, number>> {
-  let query = admin
-    .from('records')
-    .select('id, artist, album, discogs_id, musicbrainz_id, tracklist_tries')
-    .is('tracklist', null)
-    .lt('tracklist_tries', MAX_TRIES);
-  if (onlyUser) query = query.eq('user_id', onlyUser);
-  const { data, error } = await query.order('tracklist_tries').order('created_at').limit(TRACK_BATCH);
+  // Never-tried first, taking turns across people (RPC tracklist_todo).
+  const { data, error } = await admin.rpc('tracklist_todo', { max_rows: TRACK_BATCH, only_user: onlyUser ?? null });
   if (error) return { tracklist_error: 1 };
   const out: Record<string, number> = {};
   for (const rec of (data ?? []) as TrackRec[]) {
@@ -459,14 +456,10 @@ Deno.serve(async (req) => {
   const skip = new Set((seen ?? []).filter((s) => s.status !== 'error' || s.tries >= MAX_TRIES).map((s) => s.record_id));
   const tries = new Map((seen ?? []).map((s) => [s.record_id, s.tries as number]));
 
-  let query = admin
-    .from('records')
-    .select('id, user_id, artist, album, year, label, genre, album_art_url, discogs_id, musicbrainz_id')
-    .or('year.is.null,label.is.null,label.eq."",genre.is.null,genre.eq."",album_art_url.is.null,album_art_url.not.like."https://*"');
-  if (onlyUser) query = query.eq('user_id', onlyUser);
-  const { data: rows, error } = await query.order('created_at').limit(skip.size + 50);
+  // Missing details, not yet handled, taking turns across people (RPC enrich_todo).
+  const { data: rows, error } = await admin.rpc('enrich_todo', { max_rows: BATCH, only_user: onlyUser ?? null });
   if (error) return json({ error: error.message }, 500);
-  const todo = (rows as Rec[]).filter((r) => !skip.has(r.id)).slice(0, BATCH);
+  const todo = ((rows ?? []) as Rec[]).filter((r) => !skip.has(r.id));
 
   const results: Record<string, number> = {};
   for (const rec of todo) {

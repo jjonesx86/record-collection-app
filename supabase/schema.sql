@@ -1588,3 +1588,94 @@ begin
 end $$;
 revoke all on function public.apple_lookup_allowed(text, integer) from public, anon, authenticated;
 grant execute on function public.apple_lookup_allowed(text, integer) to service_role;
+
+-- ── Fair background job queues (Dec 2026) ──────────────────────────────────
+-- Each person's oldest waiting album first, taking turns across people, so one
+-- big import doesn't hold up everyone else. Used by sync-covers (covers_todo),
+-- enrich-records (enrich_todo, tracklist_todo) and make-thumbs (thumbs_todo,
+-- which also puts profile photos first). Server-only.
+create or replace function public.covers_todo(max_rows integer default 20, only_user uuid default null)
+returns table(id uuid, user_id uuid, album_art_url text)
+language sql stable security definer set search_path = '' as $$
+  with c as (
+    select r.id, r.user_id, r.album_art_url, r.created_at,
+           row_number() over (partition by r.user_id order by r.created_at) as turn
+    from public.records r
+    where r.album_art_url like 'https://%'
+      and r.album_art_url not like '%/storage/v1/object/public/album-covers/%'
+      and (only_user is null or r.user_id = only_user)
+      and not exists (select 1 from public.cover_sync_failures f
+                      where f.record_id = r.id and f.source_url = r.album_art_url and f.tries >= 3)
+  )
+  select c.id, c.user_id, c.album_art_url from c order by c.turn, c.created_at limit max_rows;
+$$;
+
+create or replace function public.enrich_todo(max_rows integer default 4, only_user uuid default null)
+returns table(id uuid, user_id uuid, artist text, album text, year integer, label text, genre text,
+              album_art_url text, discogs_id text, musicbrainz_id text)
+language sql stable security definer set search_path = '' as $$
+  with c as (
+    select r.*, row_number() over (partition by r.user_id order by r.created_at) as turn
+    from public.records r
+    where (r.year is null or r.label is null or r.label = '' or r.genre is null or r.genre = ''
+           or r.album_art_url is null or r.album_art_url not like 'https://%')
+      and (only_user is null or r.user_id = only_user)
+      and not exists (select 1 from public.record_enrichment e
+                      where e.record_id = r.id and (e.status <> 'error' or e.tries >= 3))
+  )
+  select c.id, c.user_id, c.artist, c.album, c.year, c.label, c.genre, c.album_art_url, c.discogs_id, c.musicbrainz_id
+  from c order by c.turn, c.created_at limit max_rows;
+$$;
+
+create or replace function public.tracklist_todo(max_rows integer default 6, only_user uuid default null)
+returns table(id uuid, artist text, album text, discogs_id text, musicbrainz_id text, tracklist_tries integer)
+language sql stable security definer set search_path = '' as $$
+  with c as (
+    select r.id, r.user_id, r.artist, r.album, r.discogs_id, r.musicbrainz_id, r.tracklist_tries, r.created_at,
+           row_number() over (partition by r.user_id, r.tracklist_tries order by r.created_at) as turn
+    from public.records r
+    where r.tracklist is null and r.tracklist_tries < 3
+      and (only_user is null or r.user_id = only_user)
+  )
+  select c.id, c.artist, c.album, c.discogs_id, c.musicbrainz_id, c.tracklist_tries
+  from c order by c.tracklist_tries, c.turn, c.created_at limit max_rows;
+$$;
+
+create or replace function public.thumbs_todo(max_rows integer default 10)
+returns table(bucket_id text, name text, thumb_name text)
+language sql stable security definer set search_path = '' as $$
+  with urls as (
+    select album_art_url as u from public.records
+      where album_art_url like '%/storage/v1/object/public/album-covers/%'
+    union
+    select profile_image_url from public.user_profiles
+      where profile_image_url like '%/storage/v1/object/public/profile-images/%'
+  ), parsed as (
+    select split_part(split_part(split_part(u, '?', 1), '/storage/v1/object/public/', 2), '/', 1) as bucket_id,
+           regexp_replace(split_part(split_part(u, '?', 1), '/storage/v1/object/public/', 2), '^[^/]+/', '') as name,
+           coalesce(substring(u from '[?&][vt]=([0-9]+)'), '0') as ver
+    from urls
+  ), named as (
+    select p.*, regexp_replace(p.name, '\.[A-Za-z0-9]+$', '') || '.' || p.ver as base from parsed p
+  ), todo as (
+    select n.bucket_id, n.name, n.base,
+           row_number() over (partition by n.bucket_id, split_part(n.name, '/', 1) order by n.name) as turn
+    from named n
+    where exists (select 1 from storage.objects o where o.bucket_id = n.bucket_id and o.name = n.name)
+      and (
+        not exists (select 1 from storage.objects t where t.bucket_id = n.bucket_id and t.name = n.base || '.thumb.jpg')
+        or not exists (select 1 from storage.objects t where t.bucket_id = n.bucket_id and t.name = n.base || '.sm.jpg')
+      )
+      and not exists (select 1 from public.thumb_failures f
+                      where f.bucket_id = n.bucket_id and f.name = n.name and f.tries >= 3)
+  )
+  select t.bucket_id, t.name, t.base || '.thumb.jpg'
+  from todo t
+  order by t.bucket_id desc, t.turn, t.name
+  limit max_rows;
+$$;
+
+revoke all on function public.covers_todo(integer, uuid), public.enrich_todo(integer, uuid),
+  public.tracklist_todo(integer, uuid), public.thumbs_todo(integer) from public, anon, authenticated;
+grant execute on function public.covers_todo(integer, uuid), public.enrich_todo(integer, uuid),
+  public.tracklist_todo(integer, uuid), public.thumbs_todo(integer) to service_role;
