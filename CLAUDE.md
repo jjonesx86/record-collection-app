@@ -126,6 +126,13 @@ collections of the people in their **group** (family and friends).
   Without it nothing is sent and sign-ups wait for the digest. Key set by the owner
   and a test email confirmed arriving on Nov 30, 2026. The trigger
   never blocks account creation (errors become warnings).
+- **`apple-music` abuse guards** (it's public, verify_jwt off): 30 calls a
+  minute per visitor (SHA-256 hash of the IP in `apple_lookup_hits`, kept an
+  hour; RPC `apple_lookup_allowed`; over → 429 and the app keeps its search
+  link; if the counter itself fails, requests are let through), artist/album
+  ≤ 300 characters, `cover: true` only with a signed-in user's token.
+  Testing it from the cloud environment needs ONE connection (Python
+  `http.client` tunnel): the proxy changes the outgoing IP between requests.
 
 ## Admin tools (Dec 2026)
 

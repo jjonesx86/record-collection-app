@@ -1562,3 +1562,29 @@ select cron.schedule('signup-digest', '7 16 * * *', $cron$
     body := '{"digest": true}'::jsonb, timeout_milliseconds := 60000)
   where exists (select 1 from public.signup_notices where emailed_at is null);
 $cron$);
+
+-- ── apple-music rate limit (Dec 2026) ───────────────────────────────────────
+-- Per-visitor limit for the public apple-music function: 30 calls a minute.
+-- Visitors are stored only as a hash of their IP address, kept for an hour.
+create table if not exists public.apple_lookup_hits (
+  visitor text not null,
+  minute timestamptz not null,
+  hits integer not null default 1,
+  primary key (visitor, minute)
+);
+alter table public.apple_lookup_hits enable row level security;  -- no policies: server only
+
+create or replace function public.apple_lookup_allowed(p_visitor text, p_limit integer default 30)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  insert into public.apple_lookup_hits as h (visitor, minute) values (p_visitor, date_trunc('minute', now()))
+    on conflict (visitor, minute) do update set hits = h.hits + 1
+    returning h.hits into n;
+  if random() < 0.02 then
+    delete from public.apple_lookup_hits where minute < now() - interval '1 hour';
+  end if;
+  return n <= p_limit;
+end $$;
+revoke all on function public.apple_lookup_allowed(text, integer) from public, anon, authenticated;
+grant execute on function public.apple_lookup_allowed(text, integer) to service_role;
