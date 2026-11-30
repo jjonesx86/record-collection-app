@@ -396,6 +396,19 @@ supabase/
   `tracklist_tries`) when artist/album change (also clears `musicbrainz_id`)
   or `discogs_id` changes, so it is looked up again. To force a re-check:
   `update records set tracklist = null, tracklist_tries = 0 where id = '…';`
+- **Apple cover fallback** (Nov 30 2026): when Discogs and MusicBrainz /
+  Cover Art Archive give no cover, Apple's official art (iTunes Search API,
+  free, no key; 1000 px from `artworkUrl100` → `1000x1000bb.jpg`) is used,
+  but only for a sure match: same artist and same title (ignoring
+  "(Deluxe…)", "[Remastered]", " - EP"). Never a suggestion. Shared code in
+  `supabase/functions/_shared/apple.ts` (also the Apple Music links), used by
+  `enrich-records` (step 4; a close Discogs match for the other details still
+  goes to Review) and by the app's `findAlbumArt` (`albumLookup.ts` →
+  `fetchAppleCover` → `apple-music` with `cover: true`). `mzstatic.com` is
+  an allowed cover host, so the cover jobs copy it into our storage. Google
+  image search was considered and rejected (paid after 100/day, random web
+  images, unclear rights). Deploy `enrich-records` and `apple-music` with
+  `_shared/apple.ts` (enrich-records also needs `_shared/covers.ts`).
 - Own photo as cover: album page → "Use My Own Photo" → `uploadAlbumCoverPhoto`
   (`supabase.ts`). `src/services/coverPhoto.ts` crops to a centred
   square, max 1000×1000 JPEG, before upload to `album-covers/<user_id>/<record_id>.jpg`.

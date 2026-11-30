@@ -6,6 +6,7 @@
 //      Discogs search, close match         → suggestion for the owner
 //      nothing? Discogs keyword search     → suggestion for the owner
 //   3. MusicBrainz album, exact match      → year (+ CAA cover)       → confident
+//   4. still no cover? Apple (iTunes), same artist + same title → cover only
 // Confident matches fill EMPTY fields only — existing values are never changed.
 // Uncertain matches are stored in record_enrichment.suggestion for the owner to
 // accept or skip in the app. Year = original release year (Discogs master year,
@@ -20,6 +21,7 @@
 // Auth: header x-sync-secret (same Vault secret as sync-covers).
 // Optional body { "user_id": "<uuid>" } limits a run to one user (testing).
 import { adminClient } from '../_shared/covers.ts';
+import { findAppleAlbum } from '../_shared/apple.ts';
 
 const BATCH = 4;
 const TRACK_BATCH = 6;
@@ -113,7 +115,7 @@ type Fields = Partial<Pick<Rec, 'year' | 'label' | 'genre' | 'album_art_url' | '
 interface Candidate {
   fields: Fields; // everything the source knows, before filtering to empty fields
   match: { artist: string; title: string; year?: number };
-  source: 'discogs' | 'musicbrainz';
+  source: 'discogs' | 'musicbrainz' | 'apple';
 }
 
 /** Keep only fields that are empty on the record. */
@@ -305,11 +307,32 @@ async function enrich(rec: Rec): Promise<{ status: string; source?: string; fill
     }
   }
 
+  // Last resort for the cover only: Apple's official art for a sure match
+  // (same artist, same title). Never a suggestion: no match → no cover.
+  const coverYet = confident ? onlyMissing(rec, confident.fields).album_art_url : undefined;
+  if (!isHttps(rec.album_art_url) && !coverYet) {
+    try {
+      const { art } = await findAppleAlbum(rec.artist, rec.album);
+      if (art) {
+        confident = confident
+          ? { ...confident, fields: { ...confident.fields, album_art_url: art } }
+          : { source: 'apple', match: { artist: rec.artist, title: rec.album }, fields: { album_art_url: art } };
+      }
+    } catch { /* Apple unavailable: try again next time the record is checked */ }
+  }
+
   if (confident) {
     const fields = onlyMissing(rec, confident.fields);
     if (Object.keys(fields).length) {
       const { error } = await admin.from('records').update(fields).eq('id', rec.id);
       if (error) throw new Error(error.message);
+    }
+    // Apple filled only the cover: a close Discogs match for the other
+    // details still goes to the owner as a suggestion.
+    if (confident.source === 'apple' && close) {
+      const rest = onlyMissing(rec, close.fields);
+      delete rest.album_art_url;
+      if (hasDetail(rest)) return { status: 'suggested', source: close.source, filled: Object.keys(fields), suggestion: { fields: rest, match: close.match } };
     }
     if (Object.keys(fields).length) {
       return { status: 'filled', source: confident.source, filled: Object.keys(fields) };

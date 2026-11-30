@@ -1,10 +1,12 @@
 /**
  * One place for "look this album up": Discogs first (exact pressings, labels),
  * MusicBrainz + Cover Art Archive as the backup when Discogs finds nothing or
- * fails (busy, network). Screens should call these, not the source clients.
+ * fails (busy, network). Covers have a third source: Apple (official art,
+ * same artist + same title only). Screens should call these, not the source clients.
  */
 import * as discogs from './discogs';
 import * as musicbrainz from './musicbrainz';
+import { fetchAppleCover } from './supabase';
 import { DiscogsResult, Track, VinylRecord } from '../types';
 
 export type Query = { artist?: string; album?: string };
@@ -40,7 +42,10 @@ export async function lookupBarcode(barcode: string): Promise<DiscogsResult[]> {
   }
 }
 
-/** Cover art URL: Discogs, then Cover Art Archive for a clearly matching album. */
+/**
+ * Cover art URL: Discogs, then Cover Art Archive for a clearly matching
+ * album, then Apple's official art for an exact artist + title match.
+ */
 export async function findAlbumArt(query: { artist: string; album: string }): Promise<string | undefined> {
   try {
     const url = await discogs.findAlbumArt(query);
@@ -50,10 +55,12 @@ export async function findAlbumArt(query: { artist: string; album: string }): Pr
   }
   try {
     const album = await musicbrainz.findAlbum(query);
-    return album?.musicbrainz_id ? await musicbrainz.findCover(album.musicbrainz_id) : undefined;
+    const url = album?.musicbrainz_id ? await musicbrainz.findCover(album.musicbrainz_id) : undefined;
+    if (url) return url;
   } catch {
-    return undefined;
+    // fall through to Apple
   }
+  return (await fetchAppleCover(query.artist, query.album)) ?? undefined;
 }
 
 /**

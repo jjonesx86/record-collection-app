@@ -448,6 +448,19 @@ export function fetchAppleMusicUrl(artist: string, album: string): Promise<strin
   return p;
 }
 
+/**
+ * Last-resort cover: Apple's official art (1000 px) for a sure match — same
+ * artist, same title — via edge function apple-music. null if none.
+ */
+export async function fetchAppleCover(artist: string, album: string): Promise<string | null> {
+  try {
+    const { data, error } = await db().functions.invoke('apple-music', { method: 'POST', body: { artist, album, cover: true } });
+    return error ? null : (data as { art?: string | null } | null)?.art ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ── Gift claiming ("I'm getting this") ──────────────────────────────────────
 // Claims on the wish lists of the other people in your group. The database
 // never returns claims on your own wish list, so the surprise stays a surprise.
