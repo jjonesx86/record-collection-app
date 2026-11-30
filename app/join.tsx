@@ -7,6 +7,7 @@ import { AlreadyInGroupError, fetchGroupPreview, fetchMyGroup, getCurrentUser, j
 import { clearPendingInvite, inviteCodeFrom, setPendingInvite } from '../src/services/invite';
 import { errorMessage } from '../src/services/notify';
 import { colors, column, radius, type, webHover, SAFE_BOTTOM } from '../src/theme';
+import { Seo } from '../src/components/Seo';
 
 /**
  * Invite link: vinyly.ai/join?code=<code> (a static page with a query param,
@@ -73,6 +74,7 @@ export default function JoinScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={SAFE_BOTTOM}>
+      <Seo title="Join a group on Vinyly" description="You’ve been invited to share record collections on Vinyly." path="/join" noindex />
       <View style={styles.inner}>
         <View style={styles.iconCircle}>
           <Ionicons name="people" size={30} color={colors.accent} />

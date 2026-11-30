@@ -1,8 +1,8 @@
 {
   "name": "Vinyly",
   "short_name": "Vinyly",
-  "description": "Your family vinyl record collection",
-  "start_url": "/",
+  "description": "Catalog your vinyl records and share them with family and friends",
+  "start_url": "/home",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1a1a2e",

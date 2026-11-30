@@ -1,0 +1,25 @@
+# Vinyly
+
+> Vinyly (https://vinyly.ai) is a free web app for cataloging a vinyl record collection and sharing it with family and friends. It runs in any browser (phone, tablet or computer); there is no app to install.
+
+## What it does
+
+- Add records by scanning the barcode with a phone camera, searching by artist and title (Discogs, with MusicBrainz as a fallback), typing them in, or importing a CSV spreadsheet (Artist and Album columns required).
+- Covers, release year, label, genre and tracklists are filled in automatically in the background.
+- Keep a wish list separate from the collection.
+- Groups: create a group and invite family and friends with a link or QR code. Everyone in a group sees each other's collections and wish lists. Collections are private to the group; groups can't be browsed or searched.
+- Store mode: scanning a record in a shop shows whether it is on your wish list, already in your collection (same or different pressing), and who in your group owns or wants it. "I bought it!" moves it from the wish list to the collection.
+- Shop tab: everyone's wish lists in one list, sorted alphabetically like record-store bins, usable offline.
+- Gift claiming: "I'm getting this" on someone's wish-list album tells the rest of the group it's taken; the person who wants it never sees the claim.
+- Explore: the group's collections, recent activity and a leaderboard (top collector this month, weekly streaks, wish-list wins).
+- Optional public link (https://vinyly.ai/c?u=<name>) that lets anyone view a collection without an account; off by default.
+- Every album has Listen links (Apple Music, Spotify) and Buy links (a record store, Amazon, Discogs marketplace). No affiliate links.
+- Collection stats, CSV export for backups, and self-service account deletion.
+
+## Links
+
+- [Home page](https://vinyly.ai/): overview, example flows and FAQ
+- [Create an account](https://vinyly.ai/auth/signup)
+- [Example collection](https://vinyly.ai/c?u=megjeffcollection)
+- [Privacy policy](https://vinyly.ai/privacy)
+- [Terms of service](https://vinyly.ai/terms)

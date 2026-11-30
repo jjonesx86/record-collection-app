@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../src/theme';
+import { Seo } from '../src/components/Seo';
 
 const LAST_UPDATED = 'November 29, 2026';
 
@@ -29,6 +30,7 @@ function Bullet({ children }: { children: string }) {
 export default function PrivacyPolicy() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Seo title="Privacy Policy · Vinyly" description="What Vinyly collects, who can see your record collection, and how to delete your account." path="/privacy" />
       <Text style={styles.appName}>Vinyly</Text>
       <Text style={styles.title}>Privacy Policy</Text>
       <Text style={styles.updated}>Last updated: {LAST_UPDATED}</Text>

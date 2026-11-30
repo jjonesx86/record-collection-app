@@ -13,6 +13,7 @@ import { signIn } from '../../src/services/supabase';
 import { colors, radius, type } from '../../src/theme';
 import { AuthShell, PasswordField } from '../../src/components/AuthShell';
 import { errorMessage } from '../../src/services/notify';
+import { Seo } from '../../src/components/Seo';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -38,6 +39,7 @@ export default function LoginScreen() {
 
   return (
     <AuthShell pitch>
+      <Seo title="Sign in · Vinyly" description="Sign in to Vinyly to see your vinyl record collection, wish list and your group’s collections." path="/auth/login" />
       <View style={styles.header}>
         <Image source={require('../../assets/logo-web.jpg')} style={styles.logo} resizeMode="contain" />
         <Text style={styles.appName}>Vinyly</Text>
