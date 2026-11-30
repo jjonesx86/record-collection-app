@@ -123,8 +123,16 @@ collections of the people in their **group** (family and friends).
   summary (pg_cron `signup-digest`, 16:07 UTC). Needs function secret
   **`RESEND_API_KEY`** (a Resend API key with "Sending access" for
   vinyly.ai, entered by the owner in Supabase → Edge Functions → Secrets).
-  Without it nothing is sent and sign-ups wait for the digest. The trigger
+  Without it nothing is sent and sign-ups wait for the digest. Key set by the owner
+  and a test email confirmed arriving on Nov 30, 2026. The trigger
   never blocks account creation (errors become warnings).
+- **`apple-music` abuse guards** (it's public, verify_jwt off): 30 calls a
+  minute per visitor (SHA-256 hash of the IP in `apple_lookup_hits`, kept an
+  hour; RPC `apple_lookup_allowed`; over → 429 and the app keeps its search
+  link; if the counter itself fails, requests are let through), artist/album
+  ≤ 300 characters, `cover: true` only with a signed-in user's token.
+  Testing it from the cloud environment needs ONE connection (Python
+  `http.client` tunnel): the proxy changes the outgoing IP between requests.
 
 ## Admin tools (Dec 2026)
 
@@ -685,8 +693,7 @@ supabase/
   wall is still live (`cover_wall`).
 - **Data credits** (`src/components/DataCredits.tsx`): linked Discogs /
   MusicBrainz / Cover Art Archive credit + Discogs' not-affiliated notice
-  (from memory of their API terms; not yet checked against the live terms —
-  discogs.com isn't reachable from the cloud environment) in the landing
+  (checked against Discogs' API terms by the owner, Nov 30 2026) in the landing
   footer and Settings → About; Terms has "Album Information and Cover Art".
 - Claims to keep true: "free" (the owner removed "no ads" to keep ads
   possible; don't promise no ads or no affiliate links). The FAQ
