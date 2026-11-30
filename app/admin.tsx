@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Href, router } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { adminRpc } from '../src/services/supabase';
 import { AdminGate, UnlockedNote, useAdmin } from '../src/components/admin/AdminGate';
@@ -84,6 +85,26 @@ function Overview({ openUsers }: { openUsers: (f: UserFilter) => void }) {
       <Message error={error} />
       {!data ? <ActivityIndicator color={colors.accent} style={{ marginTop: 30 }} /> : (
         <>
+          {data.alerts?.length ? (
+            <View style={styles.alertsBox}>
+              <Text style={[s.sectionLabel, { color: colors.gold, marginTop: 0 }]}>NEEDS A LOOK</Text>
+              {data.alerts.map((a, i) => (
+                <TouchableOpacity
+                  key={i}
+                  onPress={() => {
+                    if (a.kind === 'signups' || !a.id) openUsers('All');
+                    else router.push({ pathname: a.kind === 'group' ? '/admin/group' : '/admin/user', params: { id: a.id } } as Href);
+                  }}
+                  style={styles.alertRow}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="warning-outline" size={16} color={colors.gold} />
+                  <Text style={[styles.alertText, { flex: 1 }]}>{a.text}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.gold} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
           <Text style={s.sectionLabel}>PEOPLE</Text>
           <View style={styles.stats}>
             <Stat label="Accounts" value={data.users} />
@@ -333,6 +354,8 @@ const styles = StyleSheet.create({
   inner: { ...column(900) },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   alert: { marginTop: 10, backgroundColor: colors.goldSoft, borderRadius: radius.md, padding: 12 },
+  alertsBox: { backgroundColor: colors.goldSoft, borderRadius: radius.md, padding: 12, marginBottom: 12, gap: 4 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   alertText: { color: colors.gold, fontSize: 14, fontWeight: '600' },
   chart: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', padding: 14, height: 140 },
   barCol: { alignItems: 'center', flex: 1, gap: 4 },

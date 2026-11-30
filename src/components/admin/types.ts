@@ -28,6 +28,8 @@ export type AdminOverview = {
   users: number; confirmed: number; unconfirmed: number; unconfirmed_old: number; blocked: number;
   signups_7d: number; signups_30d: number; active_7d: number; groups: number; no_group: number;
   albums: number; wishlist: number; public_links: number;
+  /** Near a limit (80%, or half the hourly one) or a sign-up spike; [] = all fine. */
+  alerts: { kind: 'user' | 'group' | 'signups'; id: string | null; text: string }[];
   signups_by_week: { week: string; n: number }[];
 };
 

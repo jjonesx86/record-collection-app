@@ -139,7 +139,11 @@ collections of the people in their **group** (family and friends).
 - **Settings → Admin tools** (`/admin`, shown only to admins) for the site
   owner: **Overview** (accounts, sign-ups per week, unconfirmed/blocked,
   groups, albums; a gold warning for accounts that never confirmed their
-  email after 2 days = likely spam), **Users** (search + filters → `/admin/user?id=`),
+  email after 2 days = likely spam; a gold **"Needs a look"** box at the top
+  (RPC `admin_alerts`, part of `admin_overview`) when anyone is at 80% of
+  a limit — collection, wish list, group size, gift claims, groups made
+  today — or added 300+ albums in the last hour, or there were more than 5
+  sign-ups in 24 h; each line opens that person's / group's admin page), **Users** (search + filters → `/admin/user?id=`),
   **Groups** (→ `/admin/group?id=`), **Jobs** (background job backlog and
   failures, last pg_cron runs, "Retry everything that gave up") and **Log**.
   User page: confirm email / resend confirmation / password reset email /
