@@ -87,10 +87,18 @@ collections of the people in their **group** (family and friends).
   Emails → Templates by the owner (no API access to auth settings here).
   If emails stop, check Supabase auth logs and that Resend's DNS records are
   still verified.
+  **DMARC** (DNS at **GoDaddy**): TXT `_dmarc` = `v=DMARC1; p=none;`, added
+  by the owner Dec 1, 2026 and confirmed valid on MXToolbox ("Policy Not
+  Enabled" is expected with p=none). Consider `p=quarantine` after a month of
+  good delivery. DNS lookups (dig, DoH) are blocked from the cloud
+  environment — ask the owner to check with mxtoolbox.com.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
-  (Nov 29, 2026). No contact email (the domain has no mailboxes; removed by
-  the owner's choice). Add a Contact section back if one is set up.
+  (Nov 29, 2026). **Contact: support@vinyly.ai** (mailbox set up by the owner
+  Dec 1, 2026): `SUPPORT_EMAIL` / `ContactLink` in
+  `src/components/ContactLink.tsx`, used in Privacy and Terms ("Contact Us",
+  and Terms' image-removal line), the landing footer and FAQ ("How do I get
+  help?"), Settings → About ("Contact support") and `public/llms.txt`.
 - Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
   in localStorage).
 
@@ -714,8 +722,10 @@ supabase/
 - `public/robots.txt` (app paths disallowed), `sitemap.xml`, `llms.txt`
   (plain-text summary for AI assistants; keep it in step with features),
   `og-image.png` (share picture, made by `python3 scripts/og-image.py`).
-- After launch: add the site to Google Search Console / Bing Webmaster Tools
-  and submit the sitemap (owner, needs DNS or HTML-file verification).
+- **Google Search Console: set up by the owner Dec 1, 2026** (sitemap
+  submitted as the full URL `https://vinyly.ai/sitemap.xml` — a Domain
+  property has no URL prefix, so plain `sitemap.xml` is "invalid"). Bing
+  Webmaster Tools can import from it in one click (not done yet).
 
 ## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 

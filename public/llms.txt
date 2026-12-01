@@ -23,3 +23,4 @@
 - [Example collection](https://vinyly.ai/c?u=example)
 - [Privacy policy](https://vinyly.ai/privacy)
 - [Terms of service](https://vinyly.ai/terms)
+- Contact: support@vinyly.ai

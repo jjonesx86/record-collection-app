@@ -1,10 +1,11 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../src/theme';
+import { ContactLink } from '../src/components/ContactLink';
 import { DISCOGS_NOTICE } from '../src/components/DataCredits';
 import { Seo } from '../src/components/Seo';
 
-const LAST_UPDATED = 'November 30, 2026';
+const LAST_UPDATED = 'December 1, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -83,7 +84,7 @@ export default function TermsOfService() {
 
       <Section title="Album Information and Cover Art">
         <Body>
-          Album details (artists, titles, years, labels, genres and tracklists) come from Discogs and MusicBrainz, and cover images from Discogs and the Cover Art Archive, unless you add your own. Cover art belongs to the record labels, artists and photographers who own it; Vinyly shows it only to identify albums, and will remove an image at its rights holder’s request.
+          Album details (artists, titles, years, labels, genres and tracklists) come from Discogs and MusicBrainz, and cover images from Discogs and the Cover Art Archive, unless you add your own. Cover art belongs to the record labels, artists and photographers who own it; Vinyly shows it only to identify albums, and will remove an image at its rights holder’s request (email support@vinyly.ai).
         </Body>
         <Body>{DISCOGS_NOTICE}</Body>
       </Section>
@@ -110,6 +111,12 @@ export default function TermsOfService() {
         <Body>
           You can delete your account at any time (Settings → Delete My Account). We may suspend or delete accounts that break these terms.
         </Body>
+      </Section>
+
+      <Section title="Contact Us">
+        <Text style={styles.body}>
+          Questions about these terms, or a request to remove something? Email <ContactLink />.
+        </Text>
       </Section>
 
 
