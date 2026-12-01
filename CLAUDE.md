@@ -87,6 +87,11 @@ collections of the people in their **group** (family and friends).
   Emails → Templates by the owner (no API access to auth settings here).
   If emails stop, check Supabase auth logs and that Resend's DNS records are
   still verified.
+  **DMARC** (DNS at **GoDaddy**): TXT `_dmarc` = `v=DMARC1; p=none;`, added
+  by the owner Dec 1, 2026 and confirmed valid on MXToolbox ("Policy Not
+  Enabled" is expected with p=none). Consider `p=quarantine` after a month of
+  good delivery. DNS lookups (dig, DoH) are blocked from the cloud
+  environment — ask the owner to check with mxtoolbox.com.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
   (Nov 29, 2026). No contact email (the domain has no mailboxes; removed by
