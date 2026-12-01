@@ -1,9 +1,10 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../src/theme';
+import { ContactLink } from '../src/components/ContactLink';
 import { Seo } from '../src/components/Seo';
 
-const LAST_UPDATED = 'November 29, 2026';
+const LAST_UPDATED = 'December 1, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -102,6 +103,12 @@ export default function PrivacyPolicy() {
         <Body>
           We may update this policy from time to time and will change the date at the top when we do. Continuing to use Vinyly after a change means you accept the updated policy.
         </Body>
+      </Section>
+
+      <Section title="Contact Us">
+        <Text style={styles.body}>
+          Questions about your privacy or your data? Email <ContactLink />.
+        </Text>
       </Section>
 
 

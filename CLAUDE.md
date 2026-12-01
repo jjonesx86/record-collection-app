@@ -94,8 +94,11 @@ collections of the people in their **group** (family and friends).
   environment — ask the owner to check with mxtoolbox.com.
 - Privacy and Terms (`app/privacy.tsx`, `app/terms.tsx`) were rewritten for
   groups, public links, self-service deletion, Turnstile and store links
-  (Nov 29, 2026). No contact email (the domain has no mailboxes; removed by
-  the owner's choice). Add a Contact section back if one is set up.
+  (Nov 29, 2026). **Contact: support@vinyly.ai** (mailbox set up by the owner
+  Dec 1, 2026): `SUPPORT_EMAIL` / `ContactLink` in
+  `src/components/ContactLink.tsx`, used in Privacy and Terms ("Contact Us",
+  and Terms' image-removal line), the landing footer and FAQ ("How do I get
+  help?"), Settings → About ("Contact support") and `public/llms.txt`.
 - Signing out also clears the Shop tab's offline copy (`vinyly-shopping-*`
   in localStorage).
 

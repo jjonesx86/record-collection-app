@@ -22,6 +22,7 @@ import { colors, radius, type, webHover, MAX_WIDTH_WIDE } from '../src/theme';
 import { afterSignInPath } from '../src/services/invite';
 import { Seo, SITE_URL } from '../src/components/Seo';
 import { DataCredits } from '../src/components/DataCredits';
+import { SUPPORT_MAILTO } from '../src/components/ContactLink';
 import { CoverWall } from '../src/components/CoverWall';
 import { EXAMPLE_HREF as EXAMPLE } from '../src/components/AuthShell';
 import { GiftMock, GroupMock, ScanMock, ShareMock, ShopMock } from '../src/components/landing/Mocks';
@@ -126,6 +127,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: 'Where does the album information come from?', a: 'Album details come from Discogs, with MusicBrainz and the Cover Art Archive as a fallback. Vinyly fills in missing covers, years, labels, genres and tracklists in the background, and you can always edit them or use your own photo as the cover.' },
   { q: 'Can I import a collection I already keep in a spreadsheet?', a: 'Yes. Import a CSV file with at least Artist and Album columns (Genre, Year, Label and Wish List are picked up too). You can also export your whole collection to CSV as a backup at any time.' },
   { q: 'Can I delete my account?', a: 'Yes. Settings → Delete My Account removes your account, your records, your photos and your group membership.' },
+  { q: 'How do I get help?', a: 'Email support@vinyly.ai with questions, problems or ideas. The privacy policy and terms also explain how your information is handled.' },
 ];
 
 const JSON_LD = {
@@ -344,6 +346,7 @@ function Landing() {
           <Link href="/auth/login" style={styles.footerLink}>Sign in</Link>
           <Link href="/privacy" style={styles.footerLink}>Privacy</Link>
           <Link href="/terms" style={styles.footerLink}>Terms</Link>
+          <Text style={styles.footerLink} {...({ href: SUPPORT_MAILTO } as object)} accessibilityRole="link">Contact</Text>
         </View>
         <DataCredits center />
       </View>

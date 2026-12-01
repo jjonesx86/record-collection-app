@@ -18,6 +18,7 @@ import { readAsText } from '../../src/services/fileSystem';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DataCredits } from '../../src/components/DataCredits';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '../../src/components/ContactLink';
 import { parseCsv, ImportPreview, MAX_IMPORT } from '../../src/services/csvImport';
 import {
   upsertRecords,
@@ -696,6 +697,12 @@ export default function SettingsScreen() {
             <Ionicons name="document-text-outline" size={20} color={colors.accent} style={styles.rowIcon} />
             <Text style={styles.sectionRowText}>Terms of Service</Text>
             {chevron}
+          </TouchableOpacity>
+          <View style={styles.sectionDivider} />
+          <TouchableOpacity style={styles.sectionRow} onPress={() => { if (typeof window !== 'undefined') window.location.href = SUPPORT_MAILTO; }} activeOpacity={0.7} accessibilityRole="link">
+            <Ionicons name="mail-outline" size={20} color={colors.accent} style={styles.rowIcon} />
+            <Text style={styles.sectionRowText}>Contact support</Text>
+            <Text style={styles.rowValue} numberOfLines={1}>{SUPPORT_EMAIL}</Text>
           </TouchableOpacity>
         </View>
         <View style={styles.credits}><DataCredits /></View>
