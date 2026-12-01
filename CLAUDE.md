@@ -714,8 +714,10 @@ supabase/
 - `public/robots.txt` (app paths disallowed), `sitemap.xml`, `llms.txt`
   (plain-text summary for AI assistants; keep it in step with features),
   `og-image.png` (share picture, made by `python3 scripts/og-image.py`).
-- After launch: add the site to Google Search Console / Bing Webmaster Tools
-  and submit the sitemap (owner, needs DNS or HTML-file verification).
+- **Google Search Console: set up by the owner Dec 1, 2026** (sitemap
+  submitted as the full URL `https://vinyly.ai/sitemap.xml` — a Domain
+  property has no URL prefix, so plain `sitemap.xml` is "invalid"). Bing
+  Webmaster Tools can import from it in one click (not done yet).
 
 ## Explore: Leaderboard, Recent Activity + "who has it" (Nov 2026)
 
